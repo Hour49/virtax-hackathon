@@ -90,10 +90,11 @@ class Waiting(unittest.TestCase):
         for before, during in ((4.01, 1.0), (1.0, 4.01), (1.0, None)):
             self.assertIn("says nothing about the busy computer", waiting.counts_for(before, during))
 
-    def test_which_programs_of_others_used_the_most(self):
-        load = [{"at": 10, "most": {"node": 9}}, {"at": 20, "most": {"node": 1, "python": 3}}, {"at": 30, "most": {"python": 1}}, {"at": 31}]
-        self.assertEqual(waiting.most_used(load, 15, 30), [("python", 2.0), ("node", 0.5)])
-        self.assertEqual(waiting.most_used(load, 50, 60), [])
+    def test_how_much_of_the_other_programs_has_no_name(self):
+        load = [{"at": 10, "others": 9, "most": {"node": 9}}, {"at": 20, "others": 6, "most": {"node": 1, "python": 3, "another program": 1}},
+                {"at": 30, "others": 2, "most": {"python": 1}}, {"at": 31, "others": 5}]
+        self.assertEqual(waiting.by_name(load, 15, 30), "python 2.0, node 0.5, without a name here 1.5")
+        self.assertEqual(waiting.by_name(load, 50, 60), "")
 
 
 if __name__ == "__main__":

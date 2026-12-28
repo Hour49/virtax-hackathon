@@ -14,8 +14,8 @@ from collections import Counter
 from pathlib import Path
 
 HERTZ = os.sysconf("SC_CLK_TCK")
-# The file is public, and other projects use this computer. So only these names are written down.
-KNOWN = {"bash", "brave", "cargo", "cc", "chrome", "claude", "containerd", "dockerd", "ffmpeg", "firefox", "git", "ld", "node", "php", "postgres",
+# The file is public, and other projects use this computer. So only these names are written down. They don't say whose work it was.
+KNOWN = {"bash", "cargo", "cc", "chrome", "claude", "containerd", "dockerd", "ffmpeg", "firefox", "git", "ld", "node", "php", "postgres",
          "python", "rustc", "uv"}
 
 

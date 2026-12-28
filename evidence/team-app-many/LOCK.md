@@ -70,7 +70,7 @@ It showed two mistakes in `waiting.py`, both repaired before `measure quiet` beg
 - It waits up to 10 minutes for a load under 4, and **then it starts also above it**.
 - If the load is above 4 at the start, or other programs use more than 4 threads while everybody saves, it answers only whether it is the lock, for a computer with that load. It says nothing about the busy computer then. The plan above said so from the start.
 - The limits of 80 %, 40 % and 12 of 15 moments stay as they are, and so does the one of 5 %.
-- `load.py` also writes down which programs of others used the most, by general names such as `node` or `cargo`. Any other name is "another program".
+- `load.py` also writes down which other programs used the most, by general names such as `node` or `cargo`. Any other name is "another program". A part of the work has no name, and the names don't say whose work it was: tests of ours can be in it too.
 - It is one run, and it counts whatever comes out.
 
 **We decided this after the trial had printed "not the lock".** The trial still doesn't count.

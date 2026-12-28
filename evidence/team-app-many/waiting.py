@@ -120,18 +120,21 @@ def says(parts, saves, lost):
 
 
 def others(load, begin, end):
-    """Threads that programs of other people used between these two, on average."""
+    """Threads that all programs but this run used between these two, on average."""
     own = [line["others"] for line in load if begin <= line["at"] <= end and line["others"] is not None]
     return mean(own) if own else None
 
 
-def most_used(load, begin, end):
-    """The names of those programs, with their threads on average."""
-    lines = [line["most"] for line in load if begin <= line["at"] <= end and "most" in line]
+def by_name(load, begin, end):
+    """Those threads by the names in LOAD, and how many have none: programs that ended between two looks, small ones, and unknown names."""
+    lines = [line for line in load if begin <= line["at"] <= end and "most" in line and line["others"] is not None]
+    if not lines:
+        return ""
     used = Counter()
     for line in lines:
-        used.update(line)
-    return [(name, threads / len(lines)) for name, threads in used.most_common(3)]
+        used.update({name: threads / len(lines) for name, threads in line["most"].items() if name != "another program"})
+    rest = max(0, mean(line["others"] for line in lines) - sum(used.values()))
+    return ", ".join([f"{name} {threads:.1f}" for name, threads in used.most_common()] + [f"without a name here {rest:.1f}"])
 
 
 def counts_for(before, during):
@@ -168,9 +171,9 @@ def main():
     if ask.load:
         load, begin = read(ask.load), min(press["at"] for press in presses)
         end = max(press["at"] + press["ms"] for press in presses)
-        print(f"load of the last minute before the run: {load[0]['load']}; programs of others while everybody saved: {others(load, begin, end)} threads")
-        if names := most_used(load, begin, end):
-            print("the most of that: " + ", ".join(f"{name} {threads:.1f}" for name, threads in names))
+        print(f"load of the last minute before the run: {load[0]['load']}; other programs, also ours that are not this run, while everybody saved: {others(load, begin, end):.1f} threads")
+        if names := by_name(load, begin, end):
+            print(f"of these: {names}")
         print(counts_for(load[0]["load"], others(load, begin, end)))
     if ask.keep:
         Path(ask.keep).write_text("".join(json.dumps(press) + "\n" for press in presses), encoding="utf-8")
