@@ -56,6 +56,8 @@ ATTACK_PAGE = (
     ("attacks", "evidence/attacks/results/offline-2026-12-24-2246.json"),
 )
 GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
+# The same way with the second app.
+TEAM_APP = "evidence/team-app-wishes/live/team-app-*.txt"
 GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # it is counted as planted, and never as one that passed or did not pass.
@@ -335,9 +337,9 @@ def ok_and_all(path):
     return len(lines) - lines.count("FAILED"), len(lines)
 
 
-def ways(root):
+def ways(root, runs=GOLDEN_1):
     """The stored runs from a sentence to a yes, and those that passed."""
-    stored = files(root, GOLDEN_1)
+    stored = files(root, runs)
     return stored, [path for path in stored if text(path).endswith("\nended with: 0\n") and len(set(ok_and_all(path))) == 1]
 
 
@@ -659,10 +661,10 @@ def the_newest_that_failed(root, run):
 
 
 def our_ways(root):
-    _, passed = ways(root)
-    sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
+    passed = [run for runs in (GOLDEN_1, TEAM_APP) for run in ways(root, runs)[1]]
+    wishes = len({wish["words"] for run in passed for wish in wishes_of(run)})
     return [
-        Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
+        Count("Only these {} wishes have gone the whole way", [(wishes, "different wishes in the runs of both apps that passed", "evidence/*/*/*-wishes.json")]),
     ]
 
 

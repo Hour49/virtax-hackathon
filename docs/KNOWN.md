@@ -502,7 +502,7 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run four times, and it passed each time:** 24 and 25 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run four times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below): 24 and 25 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
@@ -679,9 +679,12 @@ State them plainly. The README and the video script are written from this file.
   - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
   - If a recorded answer ever failed its test, the page would say "We asked the AI three times and got no answer that we could use. Please ask again." Asking again would not help: the demo has one answer for each question, and no second one.
 
-- **A second app runs from a package, but only in containers so far** ([spec 10](specs/10-app-packages.md)). Its one run on virtax, on
-  28 December 2026, failed at the first page by a mistake of ours, before anybody could make a wish
-  ([what happened](../evidence/team-app-wishes/README.md#on-virtax)). The app is ours too, and its people are invented.
+- **A second app runs from a package, and on virtax that is shown with one wish only** ([spec 10](specs/10-app-packages.md)). It had two runs there,
+  both on 28 December 2026. The first one failed at the first page, by a mistake of ours. The second one passed: two test programs in the place
+  of people made the same wish, one kept it, and one said no ([both runs](../evidence/team-app-wishes/README.md#on-virtax)).
+  The app is ours too, and its people are invented.
+  - Not shown on virtax: an update of this app, and many people at once. The wish says "what is due first on top": its own test checked that there,
+    on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
   - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.
   - Its saves run one after the other, for the whole app. How many a second that allows is not measured.

@@ -8,7 +8,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Four runs, on 24 and 25 December 2026, with two sentences. All four passed** |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Four runs, on 24 and 25 December 2026, with two sentences. All four passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed |
 
 ## The second half: the wish goes through an update
 
@@ -141,7 +141,7 @@ Both wishes were ready at the first try. The AI got 5 questions, two of them abo
 
 The [kept files](results/golden-1-2026-12-25-065015) are those of the other runs, the two pages with the cards, and the ledger itself.
 
-**Four runs are four runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
+**Four runs of the class app are four runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
 
 ## How it is run
 

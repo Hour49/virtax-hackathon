@@ -33,11 +33,29 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 
 ## On virtax
 
-**One run, on 28 December 2026, and it failed.** At commit `30ca1122`, from 11:49:26 UTC, 215 seconds: 9 checks, 7 failed ([output](live/team-app-2026-12-28-114926.txt), [what `control` said](live/team-app-2026-12-28-114926-control.txt)). Virtax had started the machines, and `control` was ready. All four people signed in, and in place of the app each saw its page "Page unavailable" ([Ravi's](live/team-app-2026-12-28-114926-ravi.png)). Nobody could make a wish, so the AI was never asked. The other failures follow from that.
+**Two runs, both on 28 December 2026. The first one failed by a mistake of ours, and the second one passed.** Test programs were in the place of the people, each signed in to Chromium by itself.
+
+The command is `APP=team-app evidence/golden-1/live.sh`, in the VM of [`infra`](../../infra). The first line of each output leaves out `APP=team-app`. Without it, the class app runs.
+
+### The second run: passed
+
+At commit `c0902e48`: 30 checks behind the pages and 32 in Chromium, 0 failed ([output](live/team-app-2026-12-28-123615.txt), [what `control` said](live/team-app-2026-12-28-123615-control.txt), [both wishes, with the test and code that the AI wrote for Ravi](live/team-app-2026-12-28-123615-wishes.json)).
+
+- **One wish,** `waiting-for`: two sentences of the person, and nothing else from us. Ravi made it, tried it and kept it ([his app afterwards](live/team-app-2026-12-28-123615-ravi.png)). Greta made the same one, tried it and said no ([her trial](live/team-app-2026-12-28-123615-greta.png)). Linnea made none, and had the normal app all the time.
+- **The real AI** was asked three times, because both wishes have the same test. Each answer passed at the first try. $1.14 at list prices, on a subscription, so nobody paid that.
+- **Emeka, a colleague, added two tasks before each look.** Only the one that was ticked came onto the page of the wish.
+- **What is due first on top:** the wish's own test checked that on virtax, with four tasks from the invented data of the package. In the browser all tasks that they ticked were due on the same day.
+- **Not shown on virtax:** `busy-people` and `paste-a-list`, an update of this app, and many people at once. One run that passed doesn't say how often it works, and we had written the test programs for this wish.
+- **What we saw in the AI's code:** the page asks once for each task that the person can see, because small records can't be listed. We didn't measure what that costs with many tasks.
+- Beside it, a CI job of another project ran on the same computer. So the times in the output say nothing.
+
+### The first run: failed
+
+At commit `30ca1122`: 9 checks, 7 failed ([output](live/team-app-2026-12-28-114926.txt), [what `control` said](live/team-app-2026-12-28-114926-control.txt)). Virtax had started the machines, and `control` was ready. All four people signed in, and in place of the app each saw its page "Page unavailable" ([Ravi's](live/team-app-2026-12-28-114926-ravi.png)). Nobody could make a wish, so the AI was never asked. The other failures follow from that.
 
 **The mistake was ours.** `control` was asked for data in the words of the package, and refused all of it. The program that starts `control` for this run had not told it the contract of the package, so it knew only the addresses of the class app. `control` itself does that right.
 
-**Why the rehearsal had passed:** in containers, another program of ours started `control`, and that one had the contract. Since then the rehearsal starts the program of the live run, and no program can leave the contract out any more. What is still different there:
+**Why the rehearsal had passed:** in containers, another program of ours started `control`, and that one had the contract. Since then the rehearsal starts the program of the live run, and no program can leave the contract out any more. What was still different there:
 
 | | In the rehearsal | On virtax |
 |---|---|---|
