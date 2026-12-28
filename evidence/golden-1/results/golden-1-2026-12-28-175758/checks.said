@@ -1,0 +1,11 @@
+    ok  all rows are as before the wish that has to be stopped: wanted and got 'parent-1 d8cffaf792c28e6766cf31798d300dda -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  the ledger says of pupil-3's wish that it was not built, and it has no build: wanted and got 'not_built null'

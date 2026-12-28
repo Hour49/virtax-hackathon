@@ -11,8 +11,9 @@ State them plainly. The README and the video script are written from this file.
   were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
-- The stored runs, the film and the recorded wishes are from before that question. No whole wish has run with it on virtax or with a real AI. A wish that was open
-  when `control` was updated goes on without it.
+- **A whole wish has run once on virtax with that question and a real AI** ([28 December](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)), with a sentence that we had chosen and that had been built before. In the same run
+  the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured. So it shows that the stop works there, and not how
+  often the AI judges right. All other stored runs, the film and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
@@ -428,7 +429,8 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax six times, with a real AI and one sentence each, and a test program made the clicks: with the class app four times as golden path 1 (below) and once with an update after it, and once with our second app.
+- The pages for wishes have run on virtax seven times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below) and once with an update after it, and once with our second app.
+  In the fifth of the five there was a second sentence, which the AI had to stop.
   A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
@@ -526,11 +528,11 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run four times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below): 24 and 25 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
-  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. Test programs in Chromium were in the place of
+  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. The fifth run had the first sentence again, with the question "Is it okay?" before the test, and a third person whose harmful wish was stopped there (above). A CI job of another project ran beside its start. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
 - **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
@@ -660,7 +662,7 @@ State them plainly. The README and the video script are written from this file.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
-    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards.
+    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
   - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
