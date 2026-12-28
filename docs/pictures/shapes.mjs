@@ -32,7 +32,7 @@ for (const p of STAGES) {
 }
 const made = {
   about: 'Written by shapes.mjs from site/src/one-tree.js and site/src/one-diagram.js: change those files, never this one. '
-    + 'draw.py reads it. "okay" is the drawing with the phase "Is it okay?".',
+    + 'draw.py reads it. "okay" is the drawing with the phase "Checking your wish".',
   from: { 'one-tree.js': sha('one-tree.js'), 'one-diagram.js': sha('one-diagram.js') },
   tree: { box: BOX, crown, stages },
   diagram: {
