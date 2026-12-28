@@ -19,7 +19,7 @@ version, of a trial, of the normal app, of another browser, and a made-up name. 
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 It goes the way without scripts.
 
-`npm run widget` asks, tries, keeps and refuses a wish through the widget (spec 12), at 1280, 390 and 360 px, with the keyboard, without motion and without scripts. The whole program is real, with fakes for virtax, the databases and the AI. `node widget.js firefox` takes one browser.
+`npm run widget` asks, tries, keeps and refuses a wish through the widget (spec 12), at 1280, 390 and 360 px, with the keyboard, without motion and without scripts, and points at a place in the app. The whole program is real, with fakes for virtax, the databases and the AI. `node widget.js firefox` takes one browser.
 
 `npm run point` is the trial of spec 12, part 2b: can somebody click on a place in the app, although no page in a frame has a script? Our page, our server and the app are stand-ins. On 28 December 2026 all 21 rows were as expected in Chromium 159 and in Firefox 159 (one run each on one computer, at 18:38). What it printed is in [point-2026-12-28.txt](point-2026-12-28.txt).
 

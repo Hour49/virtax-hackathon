@@ -8,6 +8,7 @@ use control::manage::wishes::words::WORDS;
 use http::{Request, Response};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
+use yours_testkit::fleet::{FleetCall, FleetFault};
 
 const WISH: &str = "/wish";
 const YES: &str = "/trial/yes";
@@ -225,6 +226,79 @@ fn a_change_that_could_not_start_is_not_kept() {
     });
 }
 
+/// The strip is there, and nothing in it keeps anything. No `data-goes`, or the page would open itself for ever.
+#[track_caller]
+fn has_no_button(page: &Shown, at: &str) {
+    assert_eq!(said(page, "data-state"), "trying", "{at}");
+    assert_eq!(said(page, "data-goes"), "", "{at}");
+    let yes = page.all(&format!("form[action=\"{YES}\"]"), "action");
+    assert!(yes.is_empty(), "{at}: {}", page.html);
+}
+
+/// Our page is there before the machine is, or in its place. Then nobody has seen the change. The form is the right one, from a
+/// tab that shows it. As soon as the change is there, this page has the button too. (Found by vx-read.)
+#[test]
+fn a_change_that_nobody_has_seen_yet_is_not_kept() {
+    play(async {
+        let faults = [FleetFault::StillStarting, FleetFault::CannotStart];
+        for fault in [None, Some(faults[0]), Some(faults[1])] {
+            let at = format!("{fault:?}");
+            let town = Town::new().await;
+            let ben = town.signs_in(BEN).await;
+            let wish = wishes(&town, &ben, STEPS).await;
+            let seen = Tab::new(&town, &ben, TRY).await;
+            let strip = seen.looks(&town, &ben, WISH).await;
+            let frame = town.opens_a_frame(&ben, TRY).await.unwrap();
+            let view = frame.view.clone();
+            let tab = Tab { host: TRY, view };
+            if let Some(fault) = fault {
+                town.stage().fleet.faults.next(FleetCall::Lease, fault);
+                assert_ne!(frame.loads(&town, "/").await.status(), 200, "{at}");
+                assert_eq!(town.stage().fleet.faults.left(), 0, "{at}");
+            }
+            let page = tab.looks(&town, &ben, WISH).await;
+            has_no_button(&page, &at);
+            let says = "You can keep it as soon as you see it here.";
+            assert!(page.text().contains(says), "{at}: {}", page.text());
+            let before = town.rows().await;
+            let view = [(VIEW, tab.view.as_str())];
+            let page = tab.sends(&town, &ben, (&strip, YES), &view).await;
+            assert_eq!(page.status, 409, "{at}: {}", page.text());
+            is_stale(&page, &at);
+            assert_eq!(town.rows().await, before, "{at}");
+
+            assert_eq!(frame.loads(&town, "/").await.status(), 200, "{at}");
+            let strip = tab.looks(&town, &ben, WISH).await;
+            let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+            assert_eq!(said(&page, "data-state"), "kept", "{at}");
+            let now = town.row(BEN).await;
+            assert_eq!(*now.version(), AppVersion::Wish(wish), "{at}");
+        }
+    });
+}
+
+/// The page is from before the ledger said it, and its frame has shown the change. (Found by vx-read: the yes was a 200, and the
+/// version was theirs.)
+#[test]
+fn a_change_that_cannot_start_any_more_is_not_kept_by_an_open_page() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let wish = wishes(&town, &ben, STEPS).await;
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let strip = tab.looks(&town, &ben, WISH).await;
+        let stage = town.stage();
+        stage
+            .change_version(wish.as_str(), |row| row.cannot_start = true)
+            .await;
+        let before = town.rows().await;
+        let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        assert_eq!(page.status, 409, "{}", page.text());
+        is_stale(&page, "a yes");
+        assert_eq!(town.rows().await, before);
+    });
+}
+
 /// A browser has one cookie for all tabs. Ben's page still says "You are Ben", and then Ana signs in beside it. The last one is
 /// Ben again, in another session: our page can't tell the difference, and it doesn't have to.
 #[test]
@@ -306,6 +380,61 @@ fn a_right_form_on_the_page_of_somebody_else_does_nothing() {
         let page = tab.sends(&town, &ben, (&why, NO), &bigger).await;
         gives_back(&page, "Bigger.");
         assert_eq!(town.rows().await, before);
+    });
+}
+
+/// **Red without the rule.** Both pages are Ben's. But `app` answers only for a page on `app`, and `try` for one on `try`.
+#[test]
+fn a_page_of_one_address_is_none_on_the_other() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        let write = app.looks(&town, &ben, WISH).await;
+        wishes(&town, &ben, STEPS).await;
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let why = tab.looks(&town, &ben, "/wish?no").await;
+        let before = town.rows().await;
+        for (on, view) in [(&app, tab.view.as_str()), (&tab, app.view.as_str())] {
+            for path in [WISH, "/wish?no"] {
+                let request = ben.browser.get(on.host, &in_view(path, view));
+                is_stale(&shown(answer(&town, request).await), on.host);
+            }
+        }
+        let foreign = [(WORDS, CLOCK), (VIEW, tab.view.as_str())];
+        let page = app.sends(&town, &ben, (&write, WISH), &foreign).await;
+        gives_back(&page, CLOCK);
+        let remove = [("then", "remove"), (VIEW, app.view.as_str())];
+        let page = tab.sends(&town, &ben, (&why, NO), &remove).await;
+        is_stale(&page, "no");
+        assert_eq!(town.rows().await, before);
+        // Each on its own page works.
+        let page = tab.sends(&town, &ben, (&why, NO), &remove[..1]).await;
+        assert_eq!(said(&page, "data-state"), "over");
+    });
+}
+
+/// A person has 32 open pages at most, and the 33rd ends the oldest. The app in that one answers nothing any more, so its panel
+/// doesn't either. **Red without the rule.**
+#[test]
+fn a_page_that_has_ended_has_to_be_opened_again() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let first = Tab::new(&town, &ben, APP).await;
+        let write = first.looks(&town, &ben, WISH).await;
+        let second = Tab::new(&town, &ben, APP).await;
+        for _ in 0..31 {
+            Tab::new(&town, &ben, APP).await;
+        }
+        let page = first.looks(&town, &ben, WISH).await;
+        is_stale(&page, "the first page");
+        let words = [(WORDS, STEPS)];
+        let page = first.sends(&town, &ben, (&write, WISH), &words).await;
+        gives_back(&page, STEPS);
+        assert_eq!(town.made().await, []);
+        let page = second.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&page, "data-state"), "write", "only the oldest ends");
     });
 }
 

@@ -10,6 +10,7 @@ mod forms;
 mod locks;
 pub mod no_ai;
 pub mod panel;
+pub mod place;
 pub mod places;
 pub mod stands;
 mod widget;
@@ -21,6 +22,7 @@ use crate::router::field;
 use forms::Decision;
 use http::{Method, Request, Response};
 use locks::Locks;
+use place::{KnownNames, Spotted};
 use stands::{Answers, Built, Facts, Now, Page, Unclear};
 use std::sync::Arc;
 use words::parts::hidden;
@@ -56,6 +58,8 @@ pub struct Parts {
     pub trials: Arc<Trials>,
     /// It hears about each new wish, and knows which ones wait.
     pub wishing: Arc<Wishing>,
+    /// For "Show us the place".
+    pub names: Arc<dyn KnownNames>,
     /// Without an AI nobody can make a wish. All the rest works.
     pub has_ai: bool,
     /// `Ai::note`, where the program is put together.
@@ -81,6 +85,10 @@ struct Asks<'a> {
     place: Place,
     /// The first label of the address in the frame beside the panel. Empty on `manage`, which has no frame.
     view: &'a str,
+    /// The place in the app that the wish is about.
+    spotted: Spotted,
+    /// The page in the frame can be asked for again, so somebody can show us a place on it.
+    can_point: bool,
 }
 
 impl Asks<'_> {
@@ -128,6 +136,8 @@ impl Wishes {
             session: &session,
             place: Place::Manage,
             view: "",
+            spotted: Spotted::Nothing,
+            can_point: false,
         };
         match at {
             (&Method::GET, "/") => self.first(asks).await,

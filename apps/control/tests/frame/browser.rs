@@ -285,7 +285,11 @@ impl Browser {
         waiting.insert(new);
         let policy = directives(&header(answer, "content-security-policy"));
         let named = known.iter().map(|address| format!("https://{address}"));
-        assert_eq!(policy["frame-src"], named.collect::<Vec<_>>().join(" "));
+        // The frame in which somebody points at a place comes after them (spec 12, part 2).
+        let named: Vec<_> = named
+            .chain(all(&html, "[data-point]", "data-point"))
+            .collect();
+        assert_eq!(policy["frame-src"], named.join(" "));
     }
 
     /// What is in a cookie is nowhere else: not in the page, and not in an address. But the addresses of our frames are in a page

@@ -1,6 +1,7 @@
 //! The buttons of these pages that change something. **Nothing changes before `Frame::is_deed` has said that it is
 //! our own button, pressed in this session, for exactly this deed.**
 
+use super::place::Spotted;
 use super::stands::{Facts, NotHere, Now, Unclear};
 use super::words::{CARD, NUMBER, NotSent, Shows, VERSION, WORDS};
 use super::{Answer, Asks, THE_APP, Wishes};
@@ -142,6 +143,12 @@ impl Wishes {
         if words.trim().is_empty() {
             return not_sent(NotSent::Empty);
         }
+        let words = match &asks.spotted {
+            // Stored answers of the AI are for the words to the letter.
+            Spotted::Nothing => words,
+            Spotted::At(spot) => format!("{}\n{words}", spot.line()),
+            Spotted::Unknown => return not_sent(NotSent::NoSuchPlace),
+        };
         let Ok(words) = WishWords::new(words) else {
             return not_sent(NotSent::TooLong);
         };

@@ -115,22 +115,26 @@ impl Frame {
         }))
     }
 
-    /// The closed frame with the app, below our bar. The policy names its address, and those that "back" can bring this browser to.
+    /// The closed frame with the app, below our bar. The policy names its address, those that "back" can bring this browser to, and
+    /// on `app` that of the second frame.
     fn around(&self, headers: &HeaderMap, view: &View, title: &str, bar: &str) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
         let earlier = self.earlier(headers, view);
         let mut frames = vec![origin.clone()];
         frames.extend(earlier.iter().map(|label| self.origin(label)));
+        let point = view.point.as_ref();
+        let point = point.map(|address| format!("{}://{address}", self.settings.scheme));
+        frames.extend(point.clone());
         let mut sandbox = SANDBOX.to_vec();
         if self.outside.router.settings().app_has_scripts {
             sandbox.push(ALLOW_SCRIPTS);
         }
         let body = format!(
-            "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>{}",
+            "<div class=\"app\">{bar}<div class=\"frames\"><iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div></div>{}",
             sandbox.join(" "),
             escape(&origin),
             escape(view.enter.expose()),
-            self.widget(),
+            self.widget(point.as_deref()),
         );
         let page = Page {
             status: StatusCode::OK,
