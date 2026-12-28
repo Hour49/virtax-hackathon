@@ -3,7 +3,7 @@
 use crate::browser::{APP, MANAGE, NASTY, Shown, TRY, assert_harmless, assert_ours, header};
 use crate::buttons::kept;
 use crate::stage::{BEN, play};
-use crate::town::{CLOCK, LINES, Person, SCRIPTS, STEPS, Town, fields, typed};
+use crate::town::{CLOCK, LINES, Person, SCRIPTS, STEPS, Town, fields, in_view, typed};
 use control::frame::FORM_ID;
 use control::manage::wishes::words::{NUMBER, WORDS};
 use http::{HeaderValue, Request, Response};
@@ -43,7 +43,13 @@ async fn sends(town: &Town, request: Request<Vec<u8>>) -> Shown {
 }
 
 async fn looks(town: &Town, who: &Person, host: &str, path: &str) -> Shown {
-    sends(town, who.browser.get(host, path)).await
+    // Our script asks from a page, and each look here is one in a new tab.
+    let view = town.opens_a_tab(who, host).await;
+    let path = match view.filter(|_| path.starts_with(WISH)) {
+        Some(view) => in_view(path, &view),
+        None => path.to_owned(),
+    };
+    sends(town, who.browser.get(host, &path)).await
 }
 
 type Fields = Vec<(String, String)>;
@@ -155,7 +161,9 @@ fn what_the_ai_decided_is_there_before_the_yes() {
         }
         // "Not like this" has the sentence in the field already.
         let links = page.all("a", "href");
-        assert!(links.contains(&"/wish?no&card=2".to_owned()), "{links:?}");
+        let is_of_the_card =
+            |link: &String| link.starts_with("/wish?") && link.ends_with("&no&card=2");
+        assert!(links.iter().any(is_of_the_card), "{links:?}");
         let page = looks(&town, &ben, TRY, "/wish?no&card=2").await;
         is(&page, "why");
         assert_eq!(typed(&page), crate::town::DECIDED[1]);

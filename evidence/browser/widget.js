@@ -69,13 +69,39 @@ async function everySize(tab, state, name) {
 /** Sends the wish and waits, with the panel closed, until the button says that it is ready. */
 async function asks(tab) {
   await button(tab).click();
-  await piece(tab, "write").locator("textarea").fill(WISH);
-  await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+  // After a wish that is over, the same field stands below what became of it.
+  await tab.locator("section.wish textarea").fill(WISH);
+  await tab.locator("section.wish").getByRole("button", { name: "Send", exact: true }).click();
   await tab.locator('section.wish:is([data-state="line"],[data-state="working"])').waitFor();
   await tab.keyboard.press("Escape");
   await says(tab, "Building");
   await button(tab).filter({ hasText: "Ready: try it" }).waitFor({ timeout: 90_000 });
 }
+
+/** And goes to the page on which they try it. */
+async function asksAndTries(tab) {
+  await asks(tab);
+  await button(tab).click();
+  await piece(tab, "ready").getByRole("link", { name: "Try it" }).click();
+  await piece(tab, "trying").waitFor();
+}
+
+/** The page is loaded once more after this, or another one in its place. */
+async function opensAnew(tab, act) {
+  const opened = tab.waitForEvent("framenavigated", (frame) => frame === tab.mainFrame());
+  await act();
+  await opened;
+}
+
+/** Something that waits until we say so. */
+function gate() {
+  let open;
+  const opened = new Promise((done) => (open = done));
+  return { open, opened };
+}
+
+/** The browser says that a form was refused. That is so in these stories. */
+const isRefused = (text) => text.includes("409");
 
 const STORIES = {
   async "ask, try and keep, and nobody else has it"(browser, app, name) {
@@ -171,6 +197,151 @@ const STORIES = {
     await context.close();
   },
 
+  async "an old page keeps nothing, and opens itself anew"(browser, app) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-2");
+    await asksAndTries(tab);
+    const [looked, other] = [await context.newPage(), await context.newPage()];
+    for (const one of [looked, other]) {
+      await one.goto(tab.url());
+      await piece(one, "trying").waitFor();
+    }
+    // They remove it in another tab, ask again, and try the new one.
+    await piece(other, "trying").getByRole("link", { name: "No", exact: true }).click();
+    await piece(other, "why").getByRole("button", { name: "Just remove it" }).click();
+    await other.waitForURL((url) => url.hostname === "app.localhost");
+    await asks(other);
+
+    await opensAnew(tab, () => piece(tab, "trying").getByRole("button", { name: "Keep it" }).click());
+    // A look finds it out, too.
+    await opensAnew(looked, () => piece(looked, "trying").getByRole("link", { name: "No", exact: true }).click());
+    for (const one of [tab, looked]) {
+      await piece(one, "trying").waitFor();
+      assert.equal(new URL(one.url()).hostname, "try.localhost");
+      await inTheApp(one).getByRole("link", { name: "Steps" }).waitFor();
+    }
+    await other.goto(app);
+    await inTheApp(other).locator("h1").waitFor();
+    assert.equal(await inTheApp(other).getByRole("link", { name: "Steps" }).count(), 0, "the press on the old page kept something");
+    await piece(tab, "trying").getByRole("button", { name: "Keep it" }).click();
+    await tab.waitForURL(app);
+    await inTheApp(tab).getByRole("link", { name: "Steps" }).waitFor();
+    assert.deepEqual(wrong.filter((text) => !isRefused(text)), []);
+    await context.close();
+  },
+
+  // The strip comes by itself, at a place that a version knows. So it could put its own "Next" there, and somebody would press
+  // what has just appeared. The clock of the browser stands still here and goes only when we say so.
+  async "a yes counts only after half a second in sight"(browser, app) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-2");
+    await asks(tab);
+    await button(tab).click();
+    await context.clock.install();
+    await context.clock.pauseAt(Date.now() + 60_000);
+    await piece(tab, "ready").getByRole("link", { name: "Try it" }).click();
+    await piece(tab, "trying").waitFor();
+    const sent = [];
+    tab.on("request", (one) => one.method() === "POST" && sent.push(one.url()));
+    const keep = piece(tab, "trying").getByRole("button", { name: "Keep it" });
+    const points = async () => {
+      const { x, y, width, height } = await keep.boundingBox();
+      await tab.mouse.click(x + width / 2, y + height / 2);
+    };
+    const isTooEarly = async (when) => {
+      await points();
+      await keep.evaluate((one) => one.focus());
+      await tab.keyboard.press("Enter");
+      await tab.evaluate(() => {});
+      assert.deepEqual(sent, [], `${when}: it counted`);
+      assert.equal(await piece(tab, "trying").count(), 1, when);
+    };
+    await isTooEarly("as it appears");
+    await context.clock.runFor(450);
+    await isTooEarly("after 450 ms");
+    // Closed and opened again: it was out of sight.
+    await tab.keyboard.press("Escape");
+    await context.clock.runFor(1_000);
+    await button(tab).click();
+    await isTooEarly("as it is opened");
+    await context.clock.runFor(450);
+    // In another tab for a while.
+    await tab.evaluate(() => {
+      window.isAway = true;
+      Object.defineProperty(document, "hidden", { get: () => window.isAway });
+      Object.defineProperty(document, "visibilityState", { get: () => (window.isAway ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await context.clock.runFor(1_000);
+    await tab.evaluate(() => {
+      window.isAway = false;
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await isTooEarly("as they come back to the tab");
+    await context.clock.runFor(450);
+    await isTooEarly("450 ms after they came back");
+    await context.clock.runFor(50);
+    await points();
+    await tab.waitForURL(app);
+    assert.equal(sent.length, 1);
+    await inTheApp(tab).getByRole("link", { name: "Steps" }).waitFor();
+    assert.deepEqual(wrong, []);
+    await context.close();
+  },
+
+  async "the answer to a look never replaces the one to a form"(browser, app) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-2");
+    await asksAndTries(tab);
+    await piece(tab, "trying").getByRole("link", { name: "No", exact: true }).click();
+    const why = piece(tab, "why");
+    // Blanks are no reason, so the form comes back and says so.
+    await why.locator("textarea").fill(" ");
+    const [form, look] = [gate(), gate()];
+    const looks = [];
+    await tab.route((url) => url.pathname === "/trial/no", (route) => form.opened.then(() => route.continue()));
+    await tab.route((url) => url.pathname === "/wish", (route) => {
+      looks.push(route.request());
+      return look.opened.then(() => route.continue());
+    });
+    await why.getByRole("button", { name: "Send, and build it again" }).click();
+    // While the form is on its way, a look begins: by a link, and because the tab is seen again.
+    await why.getByRole("link", { name: "Try some more" }).evaluate((one) => one.click());
+    await tab.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+    form.open();
+    await why.locator(".problem").waitFor();
+    look.open();
+    for (const one of looks) await (await one.response()).finished();
+    await tab.evaluate(() => new Promise((done) => setTimeout(() => setTimeout(done))));
+    assert.equal(await why.locator(".problem").count(), 1, "an older look took the place of the answer");
+    // And the next look counts again.
+    await why.getByRole("link", { name: "Try some more" }).click();
+    await piece(tab, "trying").waitFor();
+    assert.deepEqual(wrong, []);
+    await context.close();
+  },
+
+  // A browser has one session for all of its tabs.
+  async "an open tab sends nothing in the name of the next person"(browser, app, name) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-2");
+    await button(tab).click();
+    await piece(tab, "write").locator("textarea").fill(WISH);
+    const other = await context.newPage();
+    await other.goto(app);
+    await other.getByRole("button", { name: "Sign out" }).click();
+    await other.locator('form[action="/sign-in"] [value="pupil-3"]').click();
+    await inTheApp(other).locator("h1").waitFor();
+
+    await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+    await piece(tab, "stale").waitFor();
+    assert.equal(await piece(tab, "stale").locator("textarea").inputValue(), WISH, "what they typed is gone");
+    assert.equal(await piece(tab, "stale").locator("form").count(), 0, "it can be sent once more");
+    await everySize(tab, "stale", name);
+    await opensAnew(tab, () => piece(tab, "stale").getByRole("link", { name: "Open again" }).click());
+    await says(tab, "Make a wish");
+    const isSignedIn = (one) => one.locator("header strong").first().textContent();
+    assert.equal(await isSignedIn(tab), await isSignedIn(other));
+    assert.deepEqual(wrong.filter((text) => !isRefused(text)), []);
+    await context.close();
+  },
+
   async "without motion the ring stands still"(browser, app) {
     const { context, tab } = await signsIn(browser, app, "parent-1", { reducedMotion: "reduce" });
     await button(tab).click();
@@ -195,7 +366,11 @@ const STORIES = {
 async function visit(name) {
   const browser = await BROWSERS[name]();
   const failed = [];
-  for (const [story, plays] of Object.entries(STORIES)) {
+  const waiting = Object.entries(STORIES);
+  const goesOn = async () => {
+    const next = waiting.shift();
+    if (!next) return;
+    const [story, plays] = next;
     // A program of its own for each, so that no wish waits for one of another story.
     const program = await starts();
     try {
@@ -206,7 +381,10 @@ async function visit(name) {
       console.log(`NOT ${name}: ${story}: ${String(error.message).split("\n").slice(0, 4).join("\n    ")}`);
     }
     program.end();
-  }
+    await goesOn();
+  };
+  // Three at a time: most of a story is waiting for a wish to be built.
+  await Promise.all([goesOn(), goesOn(), goesOn()]);
   console.log(`${name} ${browser.version()}: ${Object.keys(STORIES).length - failed.length} of ${Object.keys(STORIES).length} stories passed`);
   await browser.close();
   return failed.length === 0;

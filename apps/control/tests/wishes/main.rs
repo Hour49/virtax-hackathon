@@ -30,6 +30,7 @@ mod sign_out;
 mod town;
 mod widget;
 mod widget_more;
+mod widget_view;
 
 // What goes on while nobody looks, and what a stop does to it.
 mod more_work;
