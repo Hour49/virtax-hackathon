@@ -18,9 +18,7 @@ in the six passes before, three of four did, and in our first test, with scripts
 
 **What we use of virtax:** snapshots of a running machine with its memory, forks, a kernel and a closed network for each version, `WhoIs`, and sleep. [What for](#what-virtax-does-here).
 
-[![A frame of the film: four windows of the school app above the ground line, and below it the machines that run them](docs/pictures/film.jpg)](https://wishtree.bogdantruta.com/film)
-
-*[The film](https://wishtree.bogdantruta.com/film). Each shot says whether it is recorded, a replay of a stored run or a drawing. The voice is an AI voice.*
+[![The three-minute film, AI voice](docs/pictures/film.jpg)](https://wishtree.bogdantruta.com/film)
 
 **See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures),
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
