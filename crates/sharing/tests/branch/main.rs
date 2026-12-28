@@ -4,6 +4,7 @@
 
 mod first;
 mod meanwhile;
+mod other_trial;
 mod rules;
 mod town;
 mod way;

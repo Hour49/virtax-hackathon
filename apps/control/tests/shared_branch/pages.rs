@@ -453,6 +453,15 @@ fn the_owner_reads_every_file_above_the_button() {
             code.contains("public/app.css"),
             "the button is below the code"
         );
+        // And they can't miss that there is more of it: the page scrolls, and no box in it.
+        let rules = page.html.split('}').filter(|rule| rule.contains(".code"));
+        let rules: Vec<_> = rules.collect();
+        assert!(!rules.is_empty() && page.html.contains("<pre class=\"code\""));
+        for rule in rules {
+            for word in ["height", "overflow:", "overflow-y", "line-clamp"] {
+                assert!(!rule.contains(word), "{word} in {rule}");
+            }
+        }
     });
 }
 

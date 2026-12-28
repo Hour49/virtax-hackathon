@@ -97,6 +97,39 @@ fn what_nobody_sees_stands_there_as_its_number() {
     }
 }
 
+/// Every blank that isn't the usual one. PHP takes each byte from 0x80 up as part of a name, so `$is_mine` with one of them behind it
+/// is another variable, and both look the same. U+2800 is a braille letter without a dot, and no blank for Unicode.
+fn unusual_blanks() -> Vec<char> {
+    let all = (0..=0x10_ffff).filter_map(char::from_u32);
+    let blanks = all.filter(|letter| letter.is_whitespace() && !" \t\n".contains(*letter));
+    blanks.chain(['\u{2800}']).collect()
+}
+
+/// Red without the rule: the owner reads `$is_mine` twice, and only one of them is it.
+#[test]
+fn a_blank_that_is_not_the_usual_one_stands_there_as_its_number() {
+    let blanks = unusual_blanks();
+    for known in [
+        '\u{a0}', '\u{2003}', '\u{2028}', '\u{2029}', '\u{202f}', '\u{3000}',
+    ] {
+        assert!(blanks.contains(&known), "{known:?}");
+    }
+    for blank in blanks {
+        let number = format!("U+{:04X}", u32::from(blank));
+        // At the end of a name, and within a text.
+        let content = format!("$is_mine{blank} = true;\n$is_mine = 'Due{blank}date';\n");
+        let edit = Block::Edit {
+            file: FilePath::new("pages/home.php").unwrap(),
+            find: Text::new(content.clone()).unwrap(),
+            replace: content.clone(),
+        };
+        let seen = letters(&shown(vec![new("pages/steps.php", &content), edit]));
+        assert!(!seen.contains(blank), "{number}");
+        let name = format!("$is_mine{number} = true;\n$is_mine = 'Due{number}date';\n");
+        assert_eq!(seen.matches(&name).count(), 3, "{number} in {seen:?}");
+    }
+}
+
 /// A file can have markup in it that looks like the end of our page.
 #[test]
 fn the_code_is_text_and_no_markup() {
