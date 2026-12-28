@@ -16,7 +16,7 @@ export async function films(tab, folder) {
   mkdirSync(folder, { recursive: true });
   const writes = (file, line) => appendFileSync(join(folder, file), `${line}\n`);
   const orSays = (what) => (error) => writes("trouble", `${what}: ${error.message.split("\n")[0]}`);
-  let [count, wakes] = [0, () => {}];
+  let [count, wakes, isOver] = [0, () => {}, false];
 
   const reads = async (frame) => {
     await frame.waitForLoadState();
@@ -27,6 +27,8 @@ export async function films(tab, folder) {
 
   const browser = await tab.context().newCDPSession(tab);
   browser.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    // One that was on its way can come after the end, and film.py takes a film without an end for one that was cut off.
+    if (isOver) return;
     const name = `${String(++count).padStart(5, "0")}.jpg`;
     writeFileSync(join(folder, name), Buffer.from(data, "base64"));
     writes("times", `${name} ${metadata.timestamp}`);
@@ -52,6 +54,7 @@ export async function films(tab, folder) {
     async ends() {
       await this.isDrawn();
       await browser.send("Page.stopScreencast").catch(orSays("the end"));
+      isOver = true;
       writes("times", `end ${Date.now() / 1000}`);
       return count;
     },
