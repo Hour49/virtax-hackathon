@@ -26,3 +26,8 @@ It reads pages and fills in forms like Chromium 147, but it knows no styles and 
 
 What stands in a `textarea` or a `select` is the value of that field and never text of the page, for `expect_text` as for
 `expect_absent`. The same holds for the `value` of an `input`.
+
+## For the app of a package
+
+`Runner::of` takes the app's names and people from its package ([spec 10](../../docs/specs/10-contract-format.md)). `examples/play_package.rs` plays
+checks against the app with the stand-in of `guests/team-app/stub`, without our server.

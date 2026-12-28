@@ -144,13 +144,22 @@ pub struct Known {
 }
 
 impl Known {
+    /// The class app's.
     pub fn read() -> Result<Self, serde_json::Error> {
         let app = include_str!("../../../contracts/check/app-names.json");
         let seed = include_str!("../../../contracts/seed.json");
         let seed: Seed = serde_json::from_str(seed)?;
+        Self::of(app, seed.people.into_iter().map(|person| person.id))
+    }
+
+    /// Those of any app. `names` is a document like `contracts/check/app-names.json`.
+    pub fn of(
+        names: &str,
+        people: impl IntoIterator<Item = PersonId>,
+    ) -> Result<Self, serde_json::Error> {
         Ok(Self {
-            app: serde_json::from_str(app)?,
-            people: seed.people.into_iter().map(|person| person.id).collect(),
+            app: serde_json::from_str(names)?,
+            people: people.into_iter().collect(),
         })
     }
 
