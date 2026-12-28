@@ -13,6 +13,8 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
 use tokio::sync::{Barrier, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::sleep;
@@ -192,14 +194,14 @@ impl Somebody {
         }
     }
 
-    /// The app in the frame of this page.
+    /// The app in the frame of this page. The address of the frame works once, so a browser that waits loads the page
+    /// again that it came to.
     async fn looks_into(&mut self, ours: &Page) -> Page {
-        loop {
-            let page = self.browser.looks_into(ours).await;
-            if !self.has_to_wait(&page).await {
-                return self.looks_at(page);
-            }
+        let mut page = self.browser.looks_into(ours).await;
+        while self.has_to_wait(&page).await {
+            page = self.browser.loads_again(&page).await;
         }
+        self.looks_at(page)
     }
 
     /// That page looks again by itself (docs/KNOWN.md, "a first visit can get"). Here a second later.
@@ -751,4 +753,72 @@ fn a_row_of_another_team_on_a_page_is_noticed() {
     assert_eq!(who.on("Board Hang the lamps vx-site-r0-ravi"), [""; 0]);
     assert_eq!(who.on("Print the map"), ["Print the map"]);
     assert_eq!(who.on("said: vx-press-r0-vera."), ["vx-press-r0-vera."]);
+}
+
+/// One person's page and the frame in it, as the router answers: the code works once, and then the app still starts once.
+async fn starts_once(server: TcpListener) {
+    let (mut code_is_used, mut has_started) = (false, false);
+    let port = server.local_addr().unwrap().port();
+    loop {
+        let (mut browser, _) = server.accept().await.unwrap();
+        let mut request = String::new();
+        let mut part = [0; 4096];
+        let is_whole = |request: &str| {
+            let (head, body) = request.split_once("\r\n\r\n")?;
+            let mut lines = head.lines();
+            let long = lines.find_map(|line| line.strip_prefix("Content-Length: "))?;
+            Some(body.len() >= long.parse().unwrap())
+        };
+        while is_whole(&request) != Some(true) {
+            let read = browser.read(&mut part).await.unwrap();
+            request.push_str(std::str::from_utf8(&part[..read]).unwrap());
+        }
+        let is_known = request.contains("view=known");
+        let answer = if request.contains("Host: app.") {
+            format!(
+                "200 OK\r\n\r\n<form method=\"post\" action=\"/\"><button value=\"ravi\">Ravi</button></form>\
+                 <iframe src=\"http://view.localhost:{port}/_enter?code=1\"></iframe>"
+            )
+        } else if request.starts_with("GET /_enter") && !code_is_used {
+            code_is_used = true;
+            "303 See Other\r\nLocation: /\r\nSet-Cookie: view=known\r\n\r\n".to_owned()
+        } else if !request.starts_with("GET / ") || !is_known {
+            "403 Forbidden\r\n\r\n<h1>This page is not open here</h1>".to_owned()
+        } else if !has_started {
+            has_started = true;
+            "503 Service Unavailable\r\n\r\n<h1>The app is starting</h1>".to_owned()
+        } else {
+            "200 OK\r\n\r\n<h1>Good morning</h1>".to_owned()
+        };
+        let answer = format!("HTTP/1.1 {answer}");
+        browser.write_all(answer.as_bytes()).await.unwrap();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn whoever_comes_while_the_app_starts_uses_the_code_of_the_frame_once() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = server.local_addr().unwrap();
+    tokio::spawn(starts_once(server));
+    let mut browser = Person::signs_in("ravi", address).await;
+    let ours = browser.opens_ours().await;
+    let mut ravi = Somebody {
+        id: "ravi",
+        home: ours.clone(),
+        browser,
+        has: Has::Normal,
+        teams: Vec::new(),
+        not_theirs: NotTheirs {
+            own: BTreeSet::new(),
+            tasks: Arc::default(),
+        },
+        pages: 0,
+        waited: 0,
+    };
+    let app = ravi.looks_into(&ours).await;
+    assert_eq!(
+        (app.status, app.heading()),
+        (200, "Good morning".to_owned())
+    );
+    assert_eq!((ravi.pages, ravi.waited), (1, 1));
 }
