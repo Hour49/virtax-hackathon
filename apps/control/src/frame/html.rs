@@ -1,4 +1,4 @@
-//! How our pages look. Every text from outside goes through `escape`, and no page has a script.
+//! How our pages look. Every text from outside goes through `escape`.
 
 /// The name of the whole thing. It ends the title of each page of ours, so that a tab says it.
 const NAME: &str = "Wishtree";

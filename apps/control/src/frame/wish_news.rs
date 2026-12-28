@@ -4,6 +4,7 @@ use super::answers::set_cookie;
 use super::html::escape;
 use super::news::{self, News, REMEMBERED};
 use super::whose::short;
+use super::widget::OLD;
 use super::{Answer, Frame, TOLD_WISH_COOKIE};
 use crate::router::cookie;
 use http::HeaderMap;
@@ -86,9 +87,11 @@ impl Frame {
                 (says.to_owned(), Some(link))
             }
         };
+        // The widget says how a wish stands, and nothing about an update.
+        let is_old = if link.is_some() { OLD } else { "" };
         let link = link.map(|(to, text)| format!(" <a href=\"{}\">{text}</a>", escape(&to)));
         format!(
-            "<p class=\"notice\" role=\"status\">{}{}</p>",
+            "<p class=\"notice {is_old}\" role=\"status\">{}{}</p>",
             escape(&says),
             link.unwrap_or_default()
         )
