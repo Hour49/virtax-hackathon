@@ -47,6 +47,8 @@ export function places(p, { shared = 'next', okay = false } = {}) {
   return { tip: at(Math.max(0.02, ease(p))), phases: stations(okay).map((s) => ({ n: s.n, name: s.name, above: !!s.above, ...at(s.u) })), others: [0.26, 0.52, 0.78].map((u, i) => { const q = at(u); return { x: q.x, y: q.y + 74 + 6 * i } }), fresh: { x: 272, y: 62 }, trunk: { x: TURN - 260, y: 566 } }
 }
 const text = (x, y, words, size, weight = 640, anchor = 'middle') => `<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor}" font-size="${f(size)}" font-weight="${weight}" fill="${C.line}">${words}</text>`
+/** The name of a phase above the twig: in two lines that end at its number, between the twig and the trunk. */
+const named = (q, name, size, active) => name.split(/ (.+)/).slice(0, 2).map((line, i) => text(q.x + 14, q.y - 46 - (1 - i) * 25 * size, line, 21 * size, active ? 700 : 600, 'end')).join('')
 /** `size` makes the words larger, for a tree that stands small on a phone. There only the phase of now has its name. `left` is the free room beside the picture, in its units: the name of the wish may stand there. */
 export function layers(p, { size = 1, words = true, now = Math.round(p * 2) / 2, shared = 'next', okay = false, name = 'Mira', left = 0 } = {}) {
   const real = shared === 'real', ask = ease(p), own = ease(p - 4), along = ease(p - 6), others = ease(p - 5) * (real ? 1 : 1 - along), t = twigAt(p, real, size > 1.35), all = stations(okay)
@@ -80,7 +82,7 @@ export function layers(p, { size = 1, words = true, now = Math.round(p * 2) / 2,
   if (gone > 0.02) for (const s of all) {
     const k = ease((p - s.from) / (s.p - s.from) * 1.5); if (k < 0.02) continue
     const q = bent(t.c, s.u, 14, 9), r = 17 * k * Math.sqrt(size), active = now === s.p, d = s.above ? -1 : 1
-    said += `<g opacity="${gone.toFixed(2)}"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(r)}" fill="${active ? C.line : C.wood}" stroke="${C.line}" stroke-width="2.6"/><text x="${f(q.x)}" y="${f(q.y + 6.5 * Math.sqrt(size))}" text-anchor="middle" font-size="${f(19 * Math.sqrt(size))}" font-weight="700" fill="${active ? C.wood : C.line}" opacity="${k.toFixed(2)}">${s.n}</text>${size < 1.35 || active ? `<path d="M${f(q.x)} ${f(q.y + d * r)}V${f(q.y + d * 38)}" stroke="${C.line}" stroke-width="2"/>${text(q.x - (s.above ? 62 * size : 0), s.above ? q.y - 46 : q.y + 40 + 20 * size, s.name, 21 * size, active ? 700 : 600)}` : ''}</g>`
+    said += `<g opacity="${gone.toFixed(2)}"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(r)}" fill="${active ? C.line : C.wood}" stroke="${C.line}" stroke-width="2.6"/><text x="${f(q.x)}" y="${f(q.y + 6.5 * Math.sqrt(size))}" text-anchor="middle" font-size="${f(19 * Math.sqrt(size))}" font-weight="700" fill="${active ? C.wood : C.line}" opacity="${k.toFixed(2)}">${s.n}</text>${size < 1.35 || active ? `<path d="M${f(q.x)} ${f(q.y + d * r)}V${f(q.y + d * 38)}" stroke="${C.line}" stroke-width="2"/>${s.above ? named(q, s.name, size, active) : text(q.x, q.y + 40 + 20 * size, s.name, 21 * size, active ? 700 : 600)}` : ''}</g>`
   }
   // What was tested stays so: one tick on the branch, with its word, as long as nobody else stands there.
   const kept = ease(own * 2 - 1) * (1 - others) * (1 - along)
