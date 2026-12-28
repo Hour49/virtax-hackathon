@@ -21,12 +21,15 @@ mod make;
 mod more_pages;
 mod next_update;
 mod no_ai;
+mod okay;
 mod old_version;
 mod on_top;
 mod others;
 mod porter;
 mod sign_out;
 mod town;
+mod widget;
+mod widget_more;
 
 // Others use a change that one person has kept (spec 13).
 #[path = "../shared_branch/code.rs"]

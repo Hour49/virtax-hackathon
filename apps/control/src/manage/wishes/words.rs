@@ -7,8 +7,8 @@
 //! they share. Text from outside becomes markup only there.
 
 mod answers;
-mod first;
-mod parts;
+pub(super) mod first;
+pub(super) mod parts;
 
 use super::forms::Ends;
 use super::places::Unsure;
@@ -102,6 +102,8 @@ pub enum Shows<'a> {
 pub enum NotSent {
     Empty,
     TooLong,
+    /// Characters that nobody sees were in it. The form has them no more, or nobody could ever send it.
+    Unseen,
     /// The form is from another session.
     TooOld,
     /// We don't know if it arrived. The same form counts once, so it keeps its number.
@@ -154,7 +156,7 @@ fn why_not_here(why: NotHere) -> &'static str {
 const SECONDS: Option<NonZeroU8> = NonZeroU8::new(10);
 
 /// What the pages differ in.
-struct Told {
+pub(super) struct Told {
     says: Says,
     /// The title, too: whoever has many tabs open sees nothing else of the page.
     heading: &'static str,
@@ -252,7 +254,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
 }
 
 /// How a page is answered that tells of this.
-fn says(problem: Option<&Problem>) -> Says {
+pub(super) fn says(problem: Option<&Problem>) -> Says {
     match problem {
         None => Says::Fine,
         Some(Problem::NoSuchWish) => Says::NotThere,

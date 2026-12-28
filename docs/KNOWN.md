@@ -5,6 +5,14 @@ State them plainly. The README and the video script are written from this file.
 ## Wishes, their checks and hostile pages
 
 - The numbers in SPEC.md are targets, not results.
+- **"Is it okay?" is the first wall and never the only one** ([spec 11](specs/11-wish-okay.md)). An AI judges the words of a wish before anything is built, and
+  it can be fooled: by a harmful wish in friendly words, or by two harmless wishes that do harm together. It judges what a wish is for and not the code that comes
+  out of it. We measured it in one run, on 28 December, with [30 sentences](../evidence/wish-okay/README.md), each asked once: none of 15 good ones was stopped, and all 15 bad ones
+  were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
+  expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
+  and ask again, as often as they like, and each question counts for the cap that all share.
+- The stored runs, the film and the recorded wishes are from before that question. No whole wish has run with it on virtax or with a real AI. A wish that was open
+  when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
@@ -29,7 +37,9 @@ State them plainly. The README and the video script are written from this file.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
-- A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame. It can also draw a false wish widget
+  there. A press in it does nothing on our server, but what somebody types there reaches the machine of that version. And it can ask its user to press the
+  real "Keep it": what a yes changes stands above that button, and nothing else stops it.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
@@ -491,8 +501,8 @@ State them plainly. The README and the video script are written from this file.
 - Making a disk from the Pixelfed image took 58 to 146 seconds (three times, busy desktop, not for publishing). It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
-- Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December: 51 of 51 checks in each run of a
-  test program made from the parts of `control`, and all six attacks also got nothing at the real `control` with its database
+- Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December, and once more on 28 December: 51 of 51 checks in each of three runs of a
+  test program made from the parts of `control`. On 24 December all six attacks also got nothing at the real `control` with its database
   in a machine. `control` ran outside the VM, and the attacks came through a plain client and not a browser. The runs with a
   defence off always use the test program, because `control` has no switches. A test program also put the hostile versions
   in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
@@ -628,9 +638,9 @@ State them plainly. The README and the video script are written from this file.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
   offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
-  runs on virtax. In the last three runs we could also show that the size of a fork is why: without that defence both attacks worked
+  runs on virtax. In the last four runs we could also show that the size of a fork is why: without that defence both attacks worked
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
-  before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
+  before those four runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
   person. Sessions that have run out count too, and are deleted only when newer ones push them out.

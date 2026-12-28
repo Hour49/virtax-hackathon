@@ -1,0 +1,328 @@
+//! The answers of the widget on `app` and `try` (spec 12). **The decisions are those of the pages on `manage`:** what may be
+//! done, and when, is in `forms` and `stands`. Here is only what another address has to answer.
+
+use super::forms::{Decision, Taken, only_seen, plain_lines};
+use super::stands::Now;
+use super::widget::{self, AGAIN, BECAUSE, Piece, THEN};
+use super::words::{Around, Shows, WORDS};
+use super::{Answer, Asks, THE_APP, USE, WISH, Wishes, card_at};
+use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
+use crate::router::field;
+use crate::shell::site::{Answered, NoAnswer, Site};
+use http::request::Parts as Head;
+use http::{Method, Request, Response};
+use std::sync::Arc;
+use yours_core::ids::VersionId;
+use yours_core::version::WishWords;
+use yours_wishes::accept::{Problem, Stands};
+
+/// `app.<host>` or `try.<host>`: our page around the app, and the addresses of the widget.
+pub struct AroundTheApp {
+    pub frame: Arc<Frame>,
+    pub wishes: Arc<Wishes>,
+    pub place: Place,
+}
+
+impl Site for AroundTheApp {
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async move {
+            let at = (request.method(), request.uri().path());
+            if !is_of_the_widget(self.place, at) {
+                return self.frame.answer(request).await;
+            }
+            match self.frame.widget_session(&request, self.place).await {
+                Ok(session) => {
+                    let asks = &Asks {
+                        request: &request,
+                        session: &session,
+                        place: self.place,
+                    };
+                    self.wishes.in_the_panel(asks).await
+                }
+                Err(answer) => *answer,
+            }
+        })
+    }
+
+    fn in_place_of_an_answer(&self, head: &Head, why: NoAnswer) -> Response<Vec<u8>> {
+        self.frame.in_place_of_an_answer(head, why)
+    }
+}
+
+/// **Each address takes only its own buttons.** Everything else goes on to our page around the app, which has no such address.
+fn is_of_the_widget(place: Place, at: (&Method, &str)) -> bool {
+    match place {
+        Place::App => [
+            (&Method::GET, WISH),
+            (&Method::POST, WISH),
+            (&Method::POST, USE),
+        ]
+        .contains(&at),
+        Place::Try => [
+            (&Method::GET, WISH),
+            (&Method::POST, TRIAL_YES),
+            (&Method::POST, TRIAL_NO),
+        ]
+        .contains(&at),
+        Place::Manage => false,
+    }
+}
+
+impl Wishes {
+    /// Only for what `is_of_the_widget` let through.
+    async fn in_the_panel(&self, asks: &Asks<'_>) -> Answer {
+        match (asks.request.method(), asks.request.uri().path()) {
+            (&Method::POST, WISH) => self.wish(asks).await,
+            (&Method::POST, USE) => self.use_app(asks).await,
+            (&Method::POST, TRIAL_YES) => self.keeps(asks).await,
+            (&Method::POST, TRIAL_NO) => self.says_no(asks).await,
+            _ if asks.place == Place::Try => self.trial_now(asks, None).await,
+            _ => self.wish_now(asks).await,
+        }
+    }
+
+    fn piece(
+        &self,
+        asks: &Asks<'_>,
+        number: &str,
+        piece: impl FnOnce(&Around<'_>) -> Piece,
+    ) -> Answer {
+        let piece = self.around(Some(asks), number, None, piece);
+        self.parts.frame.widget_answer(piece.says, piece.markup())
+    }
+
+    /// What `made` shows on `manage`, for the panel on `app`.
+    pub(super) fn made_on_app(&self, shows: &Shows<'_>, asks: &Asks<'_>, number: &str) -> Answer {
+        let manage = self.parts.frame.manage_address();
+        self.piece(asks, number, |around| {
+            widget::on_app(shows, &manage, around)
+        })
+    }
+
+    /// After a form on `app` that worked. `to` is where `manage` goes on.
+    pub(super) async fn goes_on(&self, asks: &Asks<'_>, to: &str) -> Answer {
+        if asks.place == Place::Manage {
+            return self.parts.frame.manage_goes_to(to);
+        }
+        if to != THE_APP {
+            return self.wish_now(asks).await;
+        }
+        let page = match self.facts(asks.person()).await {
+            Ok(facts) => facts.page_of_the_app(),
+            Err(unclear) => return self.parts.frame.manage_failed(&unclear),
+        };
+        let shows = Shows::OnlyTheApp { page: &page };
+        let manage = self.parts.frame.manage_address();
+        // The app in the frame is the one of before.
+        self.piece(asks, &self.number(), |around| {
+            widget::on_app(&shows, &manage, around).goes()
+        })
+    }
+
+    /// `GET /wish` on `app`.
+    async fn wish_now(&self, asks: &Asks<'_>) -> Answer {
+        let facts = match self.facts(asks.person()).await {
+            Ok(facts) => facts,
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
+        let page = match self.page(&facts).await {
+            Ok(page) => self.with_an_earlier_one(&facts, page, asks).await,
+            Err(unclear) => Err(unclear),
+        };
+        let page = match page {
+            Ok(page) => page,
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
+        let is_kept = asks.query("kept").is_some() && matches!(page.now, Now::Own { .. });
+        let (frame, person) = (&self.parts.frame, asks.person());
+        let wish = facts.wish().map(|wish| &wish.id);
+        let headers = asks.request.headers();
+        let was_read = wish.is_some_and(|wish| frame.was_read(headers, person, wish));
+        let shows = Shows::First {
+            page: &page,
+            still: false,
+            problem: None,
+        };
+        let manage = frame.manage_address();
+        let mut answer = self.piece(asks, &self.number(), |around| {
+            if is_kept {
+                return widget::kept();
+            }
+            widget::on_app(&shows, &manage, around).unless_read(was_read)
+        });
+        if let (Some(wish), Some(_)) = (wish, asks.query("read")) {
+            frame.remember_read(&mut answer, person, wish);
+        }
+        answer
+    }
+
+    /// `GET /wish` on `try`. `why`: their yes did not work.
+    async fn trial_now(&self, asks: &Asks<'_>, why: Option<&Problem>) -> Answer {
+        let page = match self.stands(asks.person()).await {
+            Ok(page) => page,
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
+        let manage = self.parts.frame.manage_address();
+        self.piece(asks, "", |around| {
+            let Now::Ready { words, trying, .. } = &page.now else {
+                return widget::nothing_to_try(around);
+            };
+            if asks.query("no").is_none() {
+                return widget::trying(words, trying, why, &manage, around);
+            }
+            let card = asks
+                .card()
+                .and_then(|number| card_at(&trying.cards, number));
+            let typed = card.map_or("", |card| card.as_str());
+            widget::no_because(&trying.wish, typed, None, around)
+        })
+    }
+
+    /// "Keep it", at once. The first answer counts.
+    async fn keeps(&self, asks: &Asks<'_>) -> Answer {
+        let (wish, said) = match self.decided(asks, Decision::Yes).await {
+            Ok(decided) => decided,
+            Err(answer) => return answer,
+        };
+        match said {
+            Ok(Stands::Accepted) => self.piece(asks, "", |_| widget::kept().goes()),
+            Err(Problem::NoSuchWish) => self.parts.frame.manage_has_no_such_page(),
+            Err(why @ (Problem::Updating | Problem::TooManyRecords | Problem::Later { .. })) => {
+                tracing::warn!(%wish, "a yes in the widget did not work");
+                self.trial_now(asks, Some(&why)).await
+            }
+            // It had ended before.
+            Ok(Stands::Ended | Stands::Trying(_))
+            | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
+                self.trial_now(asks, None).await
+            }
+        }
+    }
+
+    /// "Just remove it", and "Send, and build it again".
+    async fn says_no(&self, asks: &Asks<'_>) -> Answer {
+        let wish = match self.is_decided_about(asks, Decision::No) {
+            Ok(wish) => wish,
+            Err(answer) => return answer,
+        };
+        if asks.sent(THEN) == AGAIN {
+            return self.asks_again(asks, &wish).await;
+        }
+        match self.parts.trials.no(asks.person(), &wish).await {
+            Ok(Stands::Ended) => self.piece(asks, "", |_| widget::removed().goes()),
+            Err(Problem::NoSuchWish) => self.parts.frame.manage_has_no_such_page(),
+            Err(why @ (Problem::Updating | Problem::TooManyRecords | Problem::Later { .. })) => {
+                self.no_again(
+                    asks,
+                    &wish,
+                    &asks.sent(BECAUSE),
+                    (Says::Failed, &why.to_string()),
+                )
+            }
+            Ok(Stands::Accepted | Stands::Trying(_))
+            | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
+                self.trial_now(asks, None).await
+            }
+        }
+    }
+
+    /// The question comes once more, with what they typed.
+    fn no_again(
+        &self,
+        asks: &Asks<'_>,
+        wish: &VersionId,
+        typed: &str,
+        why: (Says, &str),
+    ) -> Answer {
+        self.piece(asks, "", |around| {
+            widget::no_because(wish, typed, Some(why), around)
+        })
+    }
+
+    /// The trial ends and a new wish begins, from the old words and what the person says about them. **Everything about the
+    /// new one is looked at before the old one ends.** What still goes wrong after that gives the whole text back.
+    ///
+    /// The number of the new wish follows from the old one. So the same text counts once, also if we stopped in between.
+    async fn asks_again(&self, asks: &Asks<'_>, wish: &VersionId) -> Answer {
+        // Only the form that comes after a trial has the whole text in it.
+        let sent_whole = field(asks.request.body(), WORDS);
+        let is_whole = sent_whole.is_some();
+        let sent = sent_whole.unwrap_or_else(|| asks.sent(BECAUSE));
+        let typed = &only_seen(&sent);
+        let refused = |says, why: &str| {
+            self.piece(asks, "", |around| match is_whole {
+                true => widget::whole(wish, typed, (says, why), around),
+                false => widget::no_because(wish, typed, Some((says, why)), around),
+            })
+        };
+        let facts = match self.facts(asks.person()).await {
+            Ok(facts) => facts,
+            Err(unclear) => {
+                tracing::error!(%unclear, "a no in the widget can't be looked at");
+                return refused(
+                    Says::Failed,
+                    "Something went wrong on our side. Please send it again.",
+                );
+            }
+        };
+        let Some(old) = facts.mine().find(|one| one.id == *wish) else {
+            return self.parts.frame.manage_has_no_such_page();
+        };
+        if *typed != sent {
+            return refused(Says::NotUnderstood, widget::UNSEEN);
+        }
+        if typed.trim().is_empty() {
+            return refused(Says::NotUnderstood, widget::SAY_WHAT);
+        }
+        let typed_lines = plain_lines(typed);
+        let text = match is_whole {
+            true => typed_lines,
+            false => widget::not_like_this(old.words.as_str(), &typed_lines),
+        };
+        let Ok(words) = WishWords::new(text) else {
+            return refused(Says::NotUnderstood, widget::TOO_LONG);
+        };
+        if !self.parts.has_ai {
+            return refused(Says::NotPossible, widget::NO_AI);
+        }
+        if let Some(why) = facts.not_here() {
+            return refused(Says::NotPossible, widget::not_here_says(why));
+        }
+        match self.parts.trials.no(asks.person(), wish).await {
+            // Also if it had ended before anybody could try it.
+            Ok(Stands::Ended)
+            | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
+                self.sends_again(asks, wish, words).await
+            }
+            Ok(Stands::Accepted | Stands::Trying(_)) => {
+                refused(Says::NotPossible, widget::YES_BEFORE)
+            }
+            Err(Problem::NoSuchWish) => self.parts.frame.manage_has_no_such_page(),
+            Err(why @ (Problem::Updating | Problem::TooManyRecords | Problem::Later { .. })) => {
+                refused(Says::Failed, &why.to_string())
+            }
+        }
+    }
+
+    async fn sends_again(&self, asks: &Asks<'_>, wish: &VersionId, words: WishWords) -> Answer {
+        let why = match self
+            .take(asks.person(), &format!("no {wish}"), words.clone())
+            .await
+        {
+            Ok(Taken::Yes) => {
+                self.parts.wishing.wake();
+                return self.piece(asks, "", |_| widget::sent_again(&words).goes());
+            }
+            Ok(Taken::OneIsOpen) => (Says::NotPossible, widget::ONE_AT_A_TIME),
+            Ok(Taken::NotHere(why)) => (Says::NotPossible, widget::not_here_says(why)),
+            Ok(Taken::NoAi) => (Says::NotPossible, widget::NO_AI),
+            Err(unclear) => {
+                tracing::error!(%unclear, "nobody knows if a wish was written down");
+                (Says::Failed, widget::NO_ANSWER)
+            }
+        };
+        self.piece(asks, "", |around| {
+            widget::whole(wish, words.as_str(), why, around)
+        })
+    }
+}

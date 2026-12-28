@@ -385,7 +385,7 @@ impl Demo<'_> {
         let wish = wishes.find(|wish| wish.role == Role::Parent);
         let wish = wish.map_or(String::new(), |wish| {
             format!(
-                "\nThen make a wish. No AI is asked: the answers were recorded on 24 December 2026.\n\
+                "\nThen make a wish. No AI is asked: the answers were recorded on 24 and 28 December 2026.\n\
                  \x20 4  sign Toma out       choose Iona Mără    \"Make a wish\", and type: {}\n",
                 wish.words
             )

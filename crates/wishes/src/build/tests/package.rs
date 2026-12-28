@@ -4,7 +4,7 @@ use super::code::CODE;
 use super::labels_of_today::plain_release;
 use super::runs::{CHECK, Setup, honest, wish};
 use super::support::{app, as_part, part, parts, settings};
-use crate::build::{Builder, Cards, End, No, Package, Somebody};
+use crate::build::{Builder, Cards, End, NewWish, No, NotYet, Package, Somebody};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::access::Role;
@@ -19,7 +19,7 @@ use yours_testkit::{club, run};
 
 const NAMES: &str = r#"{"links":["Boards"],"headings":["Boards"],"labels":["Start"]}"#;
 
-fn package() -> Package {
+pub fn package() -> Package {
     let somebody = |id: &str, name: &str, role| Somebody {
         id: person(id),
         name: name.to_owned(),
@@ -59,12 +59,22 @@ fn the_people_and_titles_come_from_the_folder() {
     assert!(titles.iter().all(|title| title.len() <= 200));
 }
 
-/// How the wish ends, and every question that was asked.
-fn asked(setup: &Setup) -> (End, Vec<Question>) {
+/// A wish in the app of this package.
+pub fn start_package(
+    setup: &Setup,
+    package: Package,
+    next: Vec<Package>,
+    wish: NewWish,
+) -> Result<End, NotYet> {
     let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
-    let builder = Builder::for_package(ports, settings(), package(), vec![]).unwrap();
-    let end = run(builder.start(wish())).unwrap();
-    (end, setup.fakes.model.asked())
+    let builder = Builder::for_package(ports, settings(), package, next).unwrap();
+    run(builder.start(wish))
+}
+
+/// How the wish ends, and every question but "Is it okay?".
+fn asked(setup: &Setup) -> (End, Vec<Question>) {
+    let end = start_package(setup, package(), vec![], wish()).unwrap();
+    (end, setup.questions())
 }
 
 fn names(question: &Question) -> Vec<String> {
@@ -158,11 +168,10 @@ fn a_wish_hears_about_the_contract_of_the_live_release() {
             contract: ContractVersion::try_from(contract).unwrap(),
             ..plain_release("release-1")
         });
-        let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
-        let builder = Builder::for_package(ports, settings(), package(), vec![next()]).unwrap();
-        run(builder.start(wish())).unwrap();
-        let questions = setup.fakes.model.asked();
-        assert_eq!(questions.len(), 2);
+        start_package(&setup, package(), vec![next()], wish()).unwrap();
+        let questions = setup.all_questions();
+        // If it is okay, the test and the code.
+        assert_eq!(questions.len(), 3);
         for question in &questions {
             assert_eq!(part(question, "ABOUT THE APP"), as_part(&about));
         }
@@ -182,8 +191,6 @@ fn a_wish_goes_on_if_nobody_has_written_the_first_release_down() {
         Recording::new("app-wish-code", CODE),
     ];
     let setup = Setup::new(app(), answers, honest);
-    let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
-    let builder = Builder::for_package(ports, settings(), package(), vec![next]).unwrap();
-    let end = run(builder.start(wish()));
+    let end = start_package(&setup, package(), vec![next], wish());
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
 }

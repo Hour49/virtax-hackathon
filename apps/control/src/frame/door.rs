@@ -29,6 +29,7 @@ impl Frame {
             title: "Welcome",
             body,
             frames: None,
+            script: None,
         }))
     }
 }
