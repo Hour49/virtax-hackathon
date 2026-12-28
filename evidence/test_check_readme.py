@@ -256,6 +256,9 @@ GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
 LIVE = "evidence/attacks/results/live-2026-12-24-0625.json"
 TEN_WISHES = "evidence/ten-wishes/run"
+# What the table says of runs after those of 24 December: the days, and half a sentence of each that did not come out well. Its tests are in test_check_hostile.py.
+THE_DAYS = re.compile(r"(?<= runs), on [\w, ]+(?=\.\*\*)")
+HALF_A_SENTENCE = re.compile(r" On \d+ \w+ \[(?:another run failed|a run on virtax broke off|\d+ of them ran again)\]\([^)]+\)[^.|]*\.")
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run"
 MOVED = f"{FIRST_TEST_2}/wish-06/move/result.json"
@@ -288,8 +291,12 @@ def without_lines(name, wanted):
 
 
 def one_attack_less():
-    """The one that never worked, in both runs. The page "Try to break it" shows one of these runs."""
-    return without_lines(GOLDEN_3, "MadeUpPassForItself, ") | without_lines(GOLDEN_3_ON_THE_PAGE, "MadeUpPassForItself, ")
+    """The one that never worked, in each run that passed. The page "Try to break it" shows one of these runs."""
+    runs = [str(path.relative_to(ROOT)) for path in (ROOT / GOLDEN_3).parent.glob("golden-3-*[0-9].txt")]
+    passed = [run for run in runs if read(run).endswith("\nended with: 0\n")]
+    if GOLDEN_3_ON_THE_PAGE not in passed:
+        raise AssertionError(f"{GOLDEN_3_ON_THE_PAGE} is none of the runs that passed: change this test")
+    return {name: text for run in passed for name, text in without_lines(run, "MadeUpPassForItself, ").items()}
 
 
 def the_open_attack_is_stopped(result):
@@ -831,7 +838,8 @@ class CheckReadme(unittest.TestCase):
             now = counts(said)
             self.assertEqual(len(now), len(before), said)
             moved |= {place for place, count in enumerate(now) if None not in (count, before[place]) and count != before[place]}
-        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved]
+        later = [place for found in (THE_DAYS, HALF_A_SENTENCE) for match in found.finditer(README) for place in range(*match.span())]
+        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved and begin not in later]
         self.assertEqual(len(still), 1, f"no change of a raw file moves these: {still}")
         self.assertIn(ONLY_A_NAME, still[0])
 
@@ -910,7 +918,8 @@ class CheckReadme(unittest.TestCase):
         texts = [str(path.relative_to(ROOT)) for folder in ("evidence", "experiments/pixelfed") for path in (ROOT / folder).rglob("README.md")]
         texts += ["evidence/first-test-2/RESULT.md", "evidence/ten-wishes/second-judge/compare.txt"]
         texts += [str(path.relative_to(ROOT)) for path in (ROOT / "evidence/first-test-2/run").glob("output-*")]
-        code, said = check(dict.fromkeys([text for text in texts if (ROOT / text).exists()], "nothing\n"))
+        # Only the links to the runs stay: a run that no text names is red.
+        code, said = check({text: "\n".join(["nothing", *re.findall(r"\(results/[^)]+\)", read(text))]) for text in texts if (ROOT / text).exists()})
         self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_a_row_without_a_raw_file_is_red(self):

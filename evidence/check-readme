@@ -49,12 +49,16 @@ NO_RESULT = "|".join((
     r"\b\d+ (?:processors|GB)\b", r"\b\d+ GiB of free memory\b",
 ))
 
-GOLDEN_3 = "evidence/golden-3/results/golden-3-*.txt"
+GOLDEN_3 = "evidence/golden-3/results/golden-3-*[0-9].txt"
+RUNS_OF_3 = "evidence/golden-3/README.md"
 ATTACK_PAGE = (
     ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
     ("attacks", "evidence/attacks/results/offline-2026-12-24-2246.json"),
 )
+# A later run of the attacks on virtax: one with an end has a .json, and of one that broke off there is only what it said.
+LATER_ATTACKS = "evidence/attacks/results/live-*"
+RUNS_OF_ATTACKS = "evidence/attacks/README.md"
 GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
 # The same way with the second app.
 TEAM_APP = "evidence/team-app-wishes/live/team-app-*.txt"
@@ -414,23 +418,79 @@ def a_sentence(root, row):
     ]
 
 
-def a_hostile_version(root, _):
-    runs = files(root, GOLDEN_3)
-    logs, cards = [page.log(run) for run in runs], [page.golden(run).cards for run in runs]
-    attacks = (same(len(its) for its in cards), "attacks in each run", GOLDEN_3)
+def the_day_in(name):
+    """The day in the name of a run, as the README writes it."""
+    day = date.fromisoformat(only(re.findall(r"\d{4}-\d\d-\d\d", name), f"a day in the name {name}"))
+    return day.day, f"{day:%B}"
+
+
+def is_told(root, where, path):
+    """The README of the runs has to name each one, because the main one says nothing of some."""
+    if f"(results/{path.name})" not in text(root / where):
+        raise Wrong(f"{where} has no link to results/{path.name}")
+
+
+def half_a_sentence(row, words, name):
+    """What the row says of a run that did not come out well has to be a link to it. Its numbers are compared as all others are."""
+    if not re.search(rf"\[{pattern(words).pattern}\]\({re.escape(name)}\)", row):
+        raise Wrong(f'the row has no "[{words.replace("{}", "N")}]({name})"')
+
+
+def a_hostile_version(root, row):
+    """The runs that passed are counted together. Each that did not has half a sentence of its own, with a link
+    (decided on 28 December 2026, before there was one)."""
+    stored = files(root, GOLDEN_3)
+    # Nobody may leave a run out: neither its file, nor its end.
+    names = {found[0] for path in (root / GOLDEN_3).parent.iterdir() if (found := re.match(r"golden-3-\d{4}-\d\d-\d\d-\d{6}", path.name))}
+    ended = {path.stem for path in stored if re.search(r"\nended with: \d+\n\Z", text(path))}
+    if left_out := sorted(names - ended):
+        raise Wrong(f"no {left_out[0]}.txt says how it ended")
+    # One that broke off has no sum below its lines.
+    sums = {path: page.log(path) for path in stored if re.search(r"^\d+ checks, \d+ failed", text(path), re.M)}
+    runs = [path for path, log in sums.items() if log.failed == log.code == 0]
+    if not runs:
+        raise Wrong(f"none of {GOLDEN_3} passed")
+    logs, cards = [sums[run] for run in runs], [page.golden(run).cards for run in runs]
+    attacks = (same(len(its) for its in cards), "attacks in each run that passed", GOLDEN_3)
     never = same(sum(card.state == page.NOT_SHOWN for card in its) for its in cards)
-    return [
+    # Only if they are from more than one day, the row has to name the days.
+    days = list(dict.fromkeys(the_day_in(run.name) for run in runs))
+    if len({month for _, month in days}) != 1:
+        raise Wrong("the runs are from two months, and there are no words for that")
+    on = [(day, "the days of the runs that passed", GOLDEN_3) for day, _ in days] if days[1:] else []
+    their_days = f", on {', '.join(['{}'] * (len(on) - 1))} and {{}} {days[0][1]}" if on else ""
+    counts = [
         Count("data in {} ways", [attacks]),
-        Count("{} of {} checks", [
-            (same(log.checks - log.failed for log in logs), "lines ok in each run", GOLDEN_3),
-            (same(log.checks for log in logs), "lines ok or FAILED in each run", GOLDEN_3),
+        Count(f"{{}} of {{}} checks in each of {{}} runs{their_days}.", [
+            (same(log.checks - log.failed for log in logs), "lines ok in each run that passed", GOLDEN_3),
+            (same(log.checks for log in logs), "lines ok or FAILED in each run that passed", GOLDEN_3),
+            (len(runs), "runs that passed", GOLDEN_3), *on,
         ]),
-        Count("each of {} runs", [(len(runs), "runs", GOLDEN_3)]),
         Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]),
     ]
+    for run in stored:
+        is_told(root, RUNS_OF_3, run)
+        if run in runs:
+            continue
+        (day, month), name = the_day_in(run.name), from_root(root, run)
+        half_a_sentence(row, "another run failed", name)
+        counts.append(did_not_pass(sums.get(run), f"On {{}} {month} another run failed: ", (day, "the day of the run", name), name))
+    return counts
 
 
-def attack_scenes(root, _):
+def did_not_pass(log, begins, day, name):
+    """A failed check with every defence on does not say that the attack got something: no answer in time fails too."""
+    if not log:
+        return Count(f"{begins}it broke off without a result.", [day])
+    if not log.failed:
+        return Count(f"{begins}all {{}} checks were ok, but it ended with an error.", [day, (log.checks, "lines ok", name)])
+    defended = sum(not ok and ", all defences on: " in said for _, checks in log.parts for ok, said in checks)
+    return Count(f"{begins}{{}} of {{}} checks were ok, and {{}} that failed had every defence on.", [
+        day, (log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name), (defended, "lines FAILED with all defences on", name),
+    ])
+
+
+def attack_scenes(root, row):
     names = ", ".join(name for _, name in ATTACK_PAGE)
     groups = [getattr(page, read)(root / name) for read, name in ATTACK_PAGE]
     states = [card.state for group in groups for card in group.cards]
@@ -445,7 +505,44 @@ def attack_scenes(root, _):
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
         Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
         Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
+        *later_attacks(root, row),
     ]
+
+
+def later_attacks(root, row):
+    """The numbers above stay with their three files. A later run on virtax in which a scene is red or says nothing has half a
+    sentence of its own (decided on 28 December 2026, before there was one). One without such a scene is only in the README of the attacks."""
+    shown = Path(next(name for read, name in ATTACK_PAGE if read == "attacks")).stem
+    names = sorted({found[0] for path in root.glob(LATER_ATTACKS) if (found := re.match(r"live-\d{4}-\d\d-\d\d-\d{4}", path.name))})
+    counts = []
+    for name in (name for name in names if name > shown):
+        folder = (root / LATER_ATTACKS).parent
+        run = next((path for end in (".json", ".txt") if (path := folder / f"{name}{end}").is_file()), None)
+        if not run:
+            raise Wrong(f"{name} left files behind, and there is no {name}.json and no {name}.txt")
+        is_told(root, RUNS_OF_ATTACKS, run)
+        (day, month), file = the_day_in(name), from_root(root, run)
+        its_day = (day, "the day of the run", file)
+        if run.suffix == ".txt":
+            half_a_sentence(row, "a run on virtax broke off", file)
+            said = [json.loads(line) for line in text(run).splitlines() if line.startswith('{"attack":')]
+            through = sum(one["seen"] == "works" and one["expected"] == "stopped" for one in said)
+            ends = Count(", and {} got through before that.", [(through, "attacks that work with every defence on", file)]) if through else Count(".", [])
+            counts.append(Count(f"On {{}} {month} a run on virtax broke off{ends.words}", [its_day, *ends.numbers]))
+            continue
+        group = page.attacks(run)
+        wrong = [card for card in group.cards if card.state == page.NOT_AS_EXPECTED]
+        through = sum(card.held == page.show().THROUGH for card in wrong)
+        ends = [Count("{} got through", [(through, "scenes that work with every defence on", file)])] if through else []
+        ends += [Count("{} proved nothing", [(len(wrong) - through, "other scenes that are not as expected", file)])] if len(wrong) > through else []
+        if not ends and group.wrong:
+            ends = [Count("each as expected, but the run failed", [])]
+        if ends:
+            half_a_sentence(row, "{} of them ran again", file)
+            counts.append(Count(f"On {{}} {month} {{}} of them ran again: {', '.join(end.words for end in ends)}.", [
+                its_day, (len(group.cards), "scenes", file), *(number for end in ends for number in end.numbers),
+            ]))
+    return counts
 
 
 class Built(NamedTuple):

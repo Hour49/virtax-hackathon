@@ -1,0 +1,213 @@
+"""Tests what evidence/check-readme wants of a later run of golden path 3 and of the attacks on virtax:
+`python3 evidence/test_check_hostile.py`. Decided on 28 December 2026, before there was such a run. See docs/specs/09-evidence.md,
+"The numbers in the README".
+
+The runs in here are made up from the stored ones of 24 December. They come after these alone: a later stored run, and what the README
+says of it, is taken away first, so these tests stay as they are when there is one."""
+import json
+import re
+import unittest
+
+from test_check_beside import red
+from test_check_counted import replaced
+from test_check_readme import GOLDEN_3, HALF_A_SENTENCE, LIVE, OUTSIDE, README, ROOT, THE_DAYS, failed, read
+from test_check_readme import check as ask
+from test_check_readme import counts
+
+RUNS, ATTACKS = "evidence/golden-3/README.md", "evidence/attacks/README.md"
+NEW = "evidence/golden-3/results/golden-3-2099-12-30-100000.txt"
+NEW_ATTACKS = "evidence/attacks/results/live-2099-12-30-1000"
+OF_24 = "in each of two runs.**"
+OF_BOTH_DAYS = "in each of three runs, on 24 and 30 December.**"
+HOSTILE, SCENES = "A hostile version", "31 attack scenes"
+WITH_ALL = "PassOfAnother, all defences on: gets nothing"
+WITHOUT_ONE = "OldPass, without [PageEnd]: works"
+
+
+# Everything as it was with the runs of 24 December alone.
+LATER = {str(path.relative_to(ROOT)): None for folder, first in (("golden-3", "golden-3-2026-12-25"), ("attacks", "live-2026-12-25"))
+         for path in (ROOT / f"evidence/{folder}/results").glob(f"{first[:-10]}*") if path.name >= first}
+README = re.sub(r"in each of \w+ runs\.\*\*", OF_24, THE_DAYS.sub("", HALF_A_SENTENCE.sub("", README)))
+
+
+def check(changes=None):
+    return ask(LATER | {"README.md": README} | (changes or {}))
+
+
+def told(where, name):
+    return {where: f"{read(where)}\n[file](results/{name.rpartition('/')[2]})\n"}
+
+
+def a_run(*wrong, code=None):
+    """A later run of golden path 3, in which these checks failed."""
+    said = read(GOLDEN_3)
+    for check_ in wrong:
+        said = replaced(said, (f"    ok  {check_}\n", f"FAILED  {check_}\n"))
+    code = bool(wrong) if code is None else code
+    return replaced(said, ("\n51 checks, 0 failed\n", f"\n51 checks, {len(wrong)} failed\n"), ("\nended with: 0\n", f"\nended with: {int(code)}\n"))
+
+
+def broke_off():
+    """The program says its checks only at its end."""
+    said = read(GOLDEN_3)
+    return f"{said[: said.index('    ok  Ana gets')]}FAILED, see above\n\nended with: 1\n"
+
+
+def with_a_run(run, *changes, more=None):
+    """What it says with this run stored and these changes in the README."""
+    return check({"README.md": replaced(README, *changes), NEW: run} | told(RUNS, NEW) | (more or {}))
+
+
+def half(words, name=NEW):
+    return (OF_24, f"{OF_24} On 30 December [another run failed]({name}){words}")
+
+
+def the_attacks(*seen, passed=None):
+    """A later run of the attacks, in which these rows came out otherwise: (attack, its beginning, is the defence on, what was seen)."""
+    result = json.loads(read(LIVE))
+    for attack, what, defended, saw in seen:
+        [row] = [row for row in result["rows"] if row["attack"] == attack and row["what"].startswith(what) and (not row["without"]) == defended]
+        row["seen"] = saw
+    result["passed"] = not seen if passed is None else passed
+    return json.dumps(result)
+
+
+def with_attacks(run, words=None, end=".json", more=None):
+    row = next(line for line in README.splitlines() if line.startswith(f"| **{SCENES}"))
+    changes = {"README.md": replaced(README, (row, f"{row.removesuffix(' |')}. {words} |")) if words else README, f"{NEW_ATTACKS}{end}": run}
+    return check(changes | told(ATTACKS, f"{NEW_ATTACKS}{end}") | (more or {}))
+
+
+class Asks(unittest.TestCase):
+    maxDiff = None
+
+    def is_right(self, answer):
+        code, said = answer
+        self.assertEqual((code, failed(said), red(said, OUTSIDE)), (0, [], []), said)
+        return said
+
+    def is_red(self, answer, row, words=""):
+        code, said = answer
+        self.assertEqual((code, {where.startswith(row) for where, _ in failed(said)}), (1, {True}), said)
+        self.assertIn(words, " ".join(line for _, line in failed(said)))
+
+
+class AThirdRunThatPassed(Asks):
+    def test_it_counts_with_the_two_and_the_row_names_the_days(self):
+        self.is_right(with_a_run(a_run(), (OF_24, OF_BOTH_DAYS)))
+
+    def test_any_other_number_or_day_is_red(self):
+        for words in (OF_24, "in each of three runs.**", OF_BOTH_DAYS.replace("three", "two"), OF_BOTH_DAYS.replace("30", "29"), OF_BOTH_DAYS.replace("24 and 30", "30")):
+            with self.subTest(words):
+                self.is_red(with_a_run(a_run(), (OF_24, words)), HOSTILE)
+
+    def test_it_can_not_be_said_to_have_failed(self):
+        self.is_red(with_a_run(a_run(), half(": 50 of 51 checks were ok, and 1 that failed had every defence on.")), HOSTILE)
+
+    def test_what_lies_beside_it_is_no_run(self):
+        beside = {NEW.replace(".txt", "-load.txt"): "10:00:00 12.1 40%\n"}
+        self.is_right(with_a_run(a_run(), (OF_24, OF_BOTH_DAYS), more=beside))
+        self.is_red(check(beside), HOSTILE, "says how it ended")
+
+    def test_a_second_run_on_the_same_day_does_not_name_it_twice(self):
+        again = NEW.replace("100000", "110000")
+        more = {again: a_run(), RUNS: f"{told(RUNS, NEW)[RUNS]}{told(RUNS, again)[RUNS]}"}
+        self.is_right(with_a_run(a_run(), (OF_24, OF_BOTH_DAYS.replace("three", "four")), more=more))
+
+
+class AThirdRunThatDidNotPass(Asks):
+    def test_the_two_stay_and_it_has_half_a_sentence(self):
+        for name, run, words in (
+            ("a defence that is on", a_run(WITH_ALL), ": 50 of 51 checks were ok, and 1 that failed had every defence on."),
+            ("one that is off", a_run(WITHOUT_ONE), ": 50 of 51 checks were ok, and 0 that failed had every defence on."),
+            ("both", a_run(WITH_ALL, WITHOUT_ONE), ": 49 of 51 checks were ok, and 1 that failed had every defence on."),
+            ("something was left behind", a_run(code=1), ": all 51 checks were ok, but it ended with an error."),
+            ("no result", broke_off(), ": it broke off without a result."),
+        ):
+            with self.subTest(name):
+                self.is_right(with_a_run(run, half(words)))
+                self.is_red(with_a_run(run), HOSTILE, "another run failed")
+                self.is_red(with_a_run(run, (OF_24, OF_BOTH_DAYS)), HOSTILE)
+
+    def test_its_numbers_its_day_and_its_link_are_compared(self):
+        words = ": 50 of 51 checks were ok, and 1 that failed had every defence on."
+        for name, change in (
+            ("more were ok", half(words.replace("50", "51"))), ("nothing about the defences", half(": 50 of 51 checks were ok.")),
+            ("no defence was on", half(words.replace("and 1", "and 0"))), ("it only broke off", half(": it broke off without a result.")),
+            ("another link", half(words, GOLDEN_3)), ("another day", tuple(text.replace("30 December", "29 December") for text in half(words))),
+        ):
+            with self.subTest(name):
+                self.is_red(with_a_run(a_run(WITH_ALL), change), HOSTILE)
+
+    def test_a_run_without_its_end_is_red(self):
+        self.is_red(with_a_run(a_run().replace("\nended with: 0\n", "")), HOSTILE, "says how it ended")
+
+    def test_a_run_that_is_not_there_can_not_be_told(self):
+        self.is_red(check({"README.md": replaced(README, half(": it broke off without a result."))}), HOSTILE)
+
+    def test_the_readme_of_the_runs_has_to_name_it(self):
+        for run, change in ((a_run(), (OF_24, OF_BOTH_DAYS)), (broke_off(), half(": it broke off without a result."))):
+            self.is_red(with_a_run(run, change, more={RUNS: read(RUNS)}), HOSTILE, f"{RUNS} has no link")
+
+
+class ALaterRunOfTheAttacks(Asks):
+    THROUGH = ("X7a", "the port", True, "works")
+    SILENT = ("X11b", "all of the processor", True, "no attack")
+    NOT_WITHOUT = ("X11b", "1024 MiB", False, "too little")
+    AGAIN = f"On 30 December [9 of them ran again]({NEW_ATTACKS}.json): "
+
+    def test_if_all_is_as_expected_the_row_stays_and_the_readme_of_the_attacks_names_it(self):
+        said = self.is_right(with_attacks(the_attacks()))
+        self.assertEqual(counts(said), counts(check()[1]))
+        self.is_red(with_attacks(the_attacks(), more={ATTACKS: read(ATTACKS)}), SCENES, f"{ATTACKS} has no link")
+
+    def test_a_scene_that_is_red_or_says_nothing_has_half_a_sentence(self):
+        for name, seen, words in (
+            ("got through", [self.THROUGH], "1 got through."), ("no attack", [self.SILENT], "1 proved nothing."),
+            ("not without its defence either", [self.NOT_WITHOUT], "1 proved nothing."),
+            ("all three", [self.THROUGH, self.SILENT, self.NOT_WITHOUT], "1 got through, 2 proved nothing."),
+        ):
+            with self.subTest(name):
+                run = the_attacks(*seen)
+                self.is_right(with_attacks(run, self.AGAIN + words))
+                self.is_red(with_attacks(run), SCENES, "ran again")
+
+    def test_a_run_that_failed_without_such_a_scene_is_told_too(self):
+        run = the_attacks(passed=False)
+        self.is_right(with_attacks(run, f"{self.AGAIN}each as expected, but the run failed."))
+        self.is_red(with_attacks(run), SCENES, "ran again")
+
+    def test_what_got_through_can_not_be_told_as_nothing(self):
+        run = the_attacks(self.THROUGH, self.SILENT)
+        for words in ("2 proved nothing.", "1 proved nothing.", "1 got through.", "each as expected, but the run failed.", "2 got through, 1 proved nothing."):
+            with self.subTest(words):
+                self.is_red(with_attacks(run, self.AGAIN + words), SCENES)
+        right = f"{self.AGAIN}1 got through, 1 proved nothing."
+        for old, new in (("30 December", "29 December"), ("[9 of", "[8 of"), (f"{NEW_ATTACKS}.json", LIVE)):
+            with self.subTest(new):
+                self.is_red(with_attacks(run, right.replace(old, new)), SCENES)
+
+    def test_one_that_broke_off(self):
+        words = f"On 30 December [a run on virtax broke off]({NEW_ATTACKS}.txt)"
+        rows = [json.dumps(row) for row in json.loads(the_attacks(self.THROUGH))["rows"]]
+        nobody = "\n".join(row for row in rows if '"X7a"' not in row)
+        self.is_right(with_attacks(f"{nobody}\nFAILED, see above\n", f"{words}.", end=".txt"))
+        self.is_red(with_attacks(f"{nobody}\nFAILED, see above\n", end=".txt"), SCENES, "broke off")
+        through = "\n".join(rows)
+        self.is_right(with_attacks(through, f"{words}, and 1 got through before that.", end=".txt"))
+        self.is_red(with_attacks(through, f"{words}.", end=".txt"), SCENES)
+        self.is_red(with_attacks(nobody, f"{words.replace(NEW_ATTACKS, 'evidence/attacks/results/live-2026-12-24-0550')}.", end=".txt"), SCENES, "broke off")
+
+    def test_a_run_that_left_only_its_load_is_red(self):
+        self.is_red(check({f"{NEW_ATTACKS}-load.txt": "10:00:00 12.1 40%\n"}), SCENES, "left files behind")
+
+    def test_a_file_that_is_no_result_is_red(self):
+        self.is_red(with_attacks("["), SCENES)
+
+    def test_a_sentence_without_a_run_is_red(self):
+        row = next(line for line in README.splitlines() if line.startswith(f"| **{SCENES}"))
+        self.is_red(check({"README.md": replaced(README, (row, f"{row.removesuffix(' |')}. {self.AGAIN}1 proved nothing. |"))}), SCENES)
+
+
+if __name__ == "__main__":
+    unittest.main()
