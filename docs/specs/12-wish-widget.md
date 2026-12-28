@@ -69,6 +69,8 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 | Of another session, or on another address | `stale`: "This page is from before", with "Open again", a usual link to `/`. No form and nothing of a wish. What somebody had just typed stands there to copy, in a field that can't be sent |
 | Unknown, ended or missing. After a restart of our program every view is unknown | The same. We don't guess |
 | On `try`, and another version is tried now | `stale` with `data-goes="try"`: the script opens this page anew, also after a look. Not if somebody had just typed something: it would be gone |
+| On `try`, and its frame has not shown a page of the app yet: the machine still starts, or our own page stands there because it did not start | `trying` without "Keep it", with "You can keep it as soon as you see it here." The script looks again after each load of the frame, so the button comes with the change. A yes is `stale`. An answer of the app counts, no redirect, and no page of ours |
+| On `try`, and since this page was opened the ledger says that the version can't start | A yes is `stale` |
 | On `try`, and it shows the normal app because the version could not start | `trying` without "Keep it". "No" stays. No `data-goes`, or the page would open itself for ever |
 
 `stale` is a 409 after a form and a 200 after a look. A look at a page of somebody else sets no cookie either.
