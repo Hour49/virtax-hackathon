@@ -4,7 +4,7 @@
 # it is judged, so that test_then_shared.py can show each rule red without a browser. Its names and rules are written there.
 #
 # **Nothing here ends the script early.** Whatever is missing, a machine or an answer, makes its check red, and the next ones are still asked.
-# It needs what `said_yes` has left (`before`, build-AUTHOR and used-AUTHOR), and WORDS, AUTHOR, JOINS, OWNER, OTHER_ROLES, SPENT, PROMPTS and NO_VIRTAX.
+# It needs what `said_yes` has left (`before`, build-AUTHOR and used-AUTHOR), and WORDS, AUTHOR, JOINS, OWNER, OTHER_ROLES, SPENT, PROMPTS and NO_VIRTAX. With virtax also AT, from in-the-vm.sh.
 
 MOMENTS='before offered read opened tries joined taken-back'
 SCHOOL=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/contracts/seed.json
@@ -49,16 +49,11 @@ of_virtax() { # MACHINE: PHASE NETWORK DISK ADDRESS
     vx machine get "$1" --json 2>>"$work/shared.said" | jq -r '[.phase, ([.shape.devices[] | select(.kind == "net")][0] | .network),
         ([.shape.devices[] | select(.kind == "block")][0] | .disk), ([.shape.devices[] | select(.kind == "net")][0] | .address)] | join(" ")'
 }
-# From inside, as the app would do it. Whoever starts the app gives it the address of the doorman.
+# From inside, as the app would do it. Both listen on port 80: the app in its machine, and our doorman at AT (in-the-vm.sh), where the app gets its data.
 reaches() { # MACHINE ADDRESS: an address of virtax, or the word `doorman`
-    vx machine exec "$1" --no-terminal --timeout 15s -- php -r '
-        $to = "$argv[1]:80";
-        if ($argv[1] === "doorman") {
-            $all = "\0" . getenv("APP_DATA_URL") . "\0" . @file_get_contents("/proc/1/environ");
-            if (!preg_match("~http://([^/\0]+)~", $all, $found)) { fwrite(STDERR, "no address of the doorman\n"); exit(1); }
-            $to = $found[1];
-        }
-        echo @stream_socket_client("tcp://$to", $code, $why, 3) ? "answers\n" : "nothing\n";' -- "$2" 2>>"$work/shared.said"
+    local address=$2
+    [ "$address" != doorman ] || address=$AT
+    vx machine exec "$1" --no-terminal --timeout 15s -- php -r 'echo @stream_socket_client("tcp://$argv[1]:80", $code, $why, 3) ? "answers\n" : "nothing\n";' -- "$address" 2>>"$work/shared.said"
 }
 meets() { # MACHINE ADDRESS: what the other one answers there, and what our doorman does. If the doorman says nothing either, the first one shows nothing.
     [ -n "$1" ] && [ -n "$2" ] || { echo "a machine or its address is missing"; return; }
