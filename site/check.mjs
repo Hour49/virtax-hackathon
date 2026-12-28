@@ -152,6 +152,8 @@ async function first(b, browser, [width, height]) {
     const s = await p.evaluate(words), at = `${browser} ${width} the wish, ${step}`, before = wrong.length; ok(s.wide <= width, `${at}: the page is ${s.wide} wide`); ok(s.go <= height, `${at}: "Next" is below the screen`)
     good(s.page, at); good(s.popup, at); good(s.tree.words, at); ok(s.tree.words.length > 1, `${at}: the tree has no words`)
     for (const f of s.tree.words) for (const o of s.page.filter((o) => width > 900 || o.y < s.tree.box.y)) ok(!touch(f, o), `${at}: "${f.says}" on the tree lies on "${o.says}"`)
+    // On a phone the tree stands under the app's window. The name of the wish doesn't touch it.
+    if (width <= 900) for (const f of s.tree.words.filter((f) => /^(Mira’s|a copy|a branch|Others|next:)/.test(f.says))) ok(f.y >= s.inside.b + 8, `${at}: "${f.says}" is ${(f.y - s.inside.b).toFixed(1)} px under the app's window`)
     for (const f of [...s.panel, ...s.popup]) ok(f.x >= s.inside.x - 1 && f.y >= s.inside.y - 1 && f.r <= s.inside.r + 1 && f.b <= s.inside.b + 1, `${at}: the popup's "${f.says}" leaves the app's window`)
     if (WISH.indexOf(step) > 2) { ok(s.app.length === 2, `${at}: the page with the wish isn't there`); for (const f of [...s.app.filter((f) => !s.narrow || (f.menu ? step === 'update' : step === 'keep')), ...(!s.narrow || step !== 'update' ? [s.answer] : [])]) { ok(f.y >= s.inside.y - 1 && f.b <= s.inside.b + 1 && f.r <= s.inside.r + 1, `${at}: "${f.says}" isn't in sight`); for (const o of s.panel) ok(!touch(f, o), `${at}: the popup covers "${f.says}"`) } }
     if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
