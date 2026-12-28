@@ -28,7 +28,7 @@ It doesn't see words inside the drawing (SVG and canvas). Look at those yourself
 
 ## Before it goes online, and on 2 January
 
-The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so once, beside "Code" (`<small>` in `index.html`). Take that out on 2 January. Links to `/end-it/` and `/past-us/` need those two pages in the same folder.
+The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so beside "Code" (`<small>` in `index.html`) and under "Run it yourself", because `git clone` fails until then. Take both out on 2 January, and the second one out of `test_sentences.py` too. Links to `/end-it/` and `/past-us/` need those two pages in the same folder.
 
 ## The film and the page
 

@@ -53,7 +53,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
       // The defence of this attack: a bar in the wall, which goes away when it is taken away.
       if (s.state !== 'still-works') { g.globalAlpha = (1 - beyond) * clamp(down * 2 - 1) * (on ? 1 : 0.8); g.fillStyle = s.state === 'not-shown' ? QUIET : ON_EARTH; g.fillRect(x - step * 0.34, wall + 2, step * 0.68, on ? 6 : 4) }
     }
-    g.globalAlpha = 1; drum(g, data_.x, data_.y, r, WHOSE.database); words(g, 'another person’s data', data_.x + r + 12, data_.y + 6, W > 600 ? 15 : 14, ON_EARTH)
+    g.globalAlpha = 1; drum(g, data_.x, data_.y, r, WHOSE.database); words(g, 'what isn’t theirs', data_.x + r + 12, data_.y + 6, W > 600 ? 15 : 14, ON_EARTH)
   }, () => field.run(2.6))
   const tell = (): void => {
     const s = scenes[at]!, open = passes(at); range.value = String(at + 1); range.setAttribute('aria-valuetext', `${at + 1} of ${scenes.length}: ${s.words}`); say(said, s.words); file.href = REPO + s.file
@@ -67,7 +67,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
 
 /* The switch: twelve steps on one root, from the old release to the new one. */
 {
-  const { steps, mark, killed, saves } = data.kill, range = el('place', HTMLInputElement), step = el('kill-step', HTMLElement), said = el('kill-said', HTMLElement)
+  const { steps, then, mark, killed, saves } = data.kill, range = el('place', HTMLInputElement), step = el('kill-step', HTMLElement), said = el('kill-said', HTMLElement)
   const PLAIN: Record<string, string> = { begin: 'It begins', 'hold pages': 'Pages are held', 'pause saves': 'Saves are held', 'write down open yeses': 'Open answers are written down', 'stand still': 'The database stands still', 'take the point': 'virtax takes a snapshot', 'wait for the point': 'The snapshot is ready', 'go on': 'The database goes on', 'change the database': 'The data get their new form', switch: 'Release 2 becomes live', 'let saves in': 'Saves are let in', 'let pages in and clear up': 'Pages are let in' }
   for (const s of steps) if (!PLAIN[s]) throw new Error(`the step ${s} has no words`)
   let at = mark, dead = false
@@ -87,8 +87,8 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   }, () => field.ask())
   const tell = (): void => {
     range.value = String(at + 1); range.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}: ${PLAIN[steps[at]!]!}`); say(step, `${at + 1}. ${PLAIN[steps[at]!]!}`)
-    const n = killed.indexOf(at), how = n >= 0 ? `On virtax: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
-    say(said, !dead ? ' ' : at > mark ? `It starts again and goes on. Everybody has release 2. ${how}` : `It starts again and goes back. Everybody has release 1, as before. ${how}`)
+    const n = killed.indexOf(at), how = n >= 0 ? `On virtax, with ${then} steps then: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
+    say(said, !dead ? ' ' : at > mark ? `It starts again and goes on. Release 2 is live. ${how}` : `${at === mark ? 'Killed just before release 2 is live. ' : ''}It starts again and goes back. Release 1 is live, and everybody has the version that they had. ${how}`)
   }
   range.addEventListener('input', () => { at = Number(range.value) - 1; dead = false; tell(); field.run(0.01) })
   el('kill-it', HTMLButtonElement).addEventListener('click', () => { dead = true; field.run(3.3); tell() })

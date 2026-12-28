@@ -36,7 +36,7 @@ class Below(unittest.TestCase):
         states = collections.Counter(scene["state"] for scene in scenes)
         self.assertEqual((states["stopped"], states["still-works"], states["not-shown"]), (26, 2, 3))
         self.assertEqual((sum(s["virtax"] for s in scenes), sum(not s["virtax"] for s in scenes)), (15, 16))
-        self.assertEqual(len(below.the_kill()["steps"]), 12)
+        self.assertEqual((len(below.the_kill()["steps"]), below.the_kill()["then"]), (12, 10))
         self.assertEqual(below.against(), {"survived": [6, 10], "harmless": [7, 12, 20], "right": [2, 3, 10]})
 
     def test_an_attack_that_went_through(self):
@@ -54,6 +54,20 @@ class Below(unittest.TestCase):
         self.changed("KILL", "after going back: the release, the gate and the columns: wanted and got 'release-1 ", "after going back: the release, the gate and the columns: wanted and got 'release-2 ")
         with self.assertRaisesRegex(Missing, "the releases were"):
             below.the_kill()
+
+    def test_a_killed_switch_with_a_step_that_today_has_not(self):
+        with mock.patch.object(below, "steps_then", return_value=["begin", "something else", "switch"]):
+            with self.assertRaisesRegex(Missing, "steps that today's has not"):
+                below.the_kill()
+
+    def test_the_sentences_of_the_kill_say_what_the_run_says(self):
+        """What the page says after a kill, against the checks of the run: which release is live, and who has what."""
+        page = (below.HERE / "src/below.ts").read_text(encoding="utf-8")
+        run = below.KILL.read_text(encoding="utf-8")
+        self.assertIn("Release 1 is live, and everybody has the version that they had.", page)
+        self.assertRegex(run, r"(?m)^    ok  after going back: the release, the gate and the columns: wanted and got 'release-1 ")
+        self.assertIn("goes on. Release 2 is live.", page)
+        self.assertNotIn("Everybody has release", page)
 
 
 if __name__ == "__main__":

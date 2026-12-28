@@ -56,7 +56,7 @@
     <h2 id="kill-title">Kill our server in the middle</h2>
     <p>An update moves everybody in twelve steps. Choose where our server dies. Before release 2 is live, it goes back. After that, it goes on.</p>
     <button type="button" class="go" id="kill-it">Kill it here</button>
-    <p class="small">We did it twice on virtax. The other places ran only on stand-ins. <a href="/end-it/">Do it with the real code</a></p>
+    <p class="small">On virtax we killed it at two of them, in two runs, when the switch still had ten steps. The other places ran only on stand-ins. <a href="/end-it/">Do it with our real update code, on stand-ins</a></p>
   </div>
   <div class="play">
     <div class="field low"><canvas id="switching" aria-hidden="true"></canvas><input type="range" id="place" min="1" max="12" step="1" value="10" aria-label="The step at which our server dies"></div>
@@ -67,13 +67,13 @@
 <section class="part light" id="against" aria-labelledby="against-title">
   <div class="tell">
     <h2 id="against-title">What doesn’t work yet</h2>
-    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough.</p>
+    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Our newest update run on virtax failed: 1 of 755 pages was an error page.</p>
     <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
   </div>
   <ul class="counts" id="counts">
     <li><b>6 of 10</b><span class="units" data-units="survived"></span><p>wishes survived our first update test. We wanted 9.</p></li>
     <li><b>7 of 20</b><span class="units" data-units="harmless"></span><p>harmless changes were stopped by mistake. A person is asked about 12 more.</p></li>
-    <li><b>2 or 3 of 10</b><span class="units" data-units="right"></span><p>wishes from our own builder were right in every line. Two judges counted.</p></li>
+    <li><b>2 or 3 of 10</b><span class="units" data-units="right"></span><p>wishes from our own builder were right in every line. Two AI judges counted.</p></li>
     <li><b>2 of 31</b><span class="units" data-units="attacks"></span><p>attacks still work.</p></li>
   </ul>
 </section>
@@ -81,15 +81,15 @@
 <section class="part light last" id="yours" aria-labelledby="check-title">
   <div class="half">
     <h2 id="check-title">Check us</h2>
-    <p>Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python and git.</p>
+    <p>Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python, git and the whole history.</p>
     <pre><code>evidence/check-readme</code></pre>
-    <p>This plants one fault and one harmless change, and you see what our tests notice.</p>
+    <p>This plants one fault and one harmless change, and you see what our tests notice. It needs Linux, Rust, gcc, Docker, uv and jq.</p>
     <pre><code>evidence/faults/run.sh F01 H03</code></pre>
     <p><a href="/past-us/">Or try to get a mistake past us, in your browser</a></p>
   </div>
   <div class="half">
     <h2>Run it yourself</h2>
-    <p>Make a wish on your own computer. You need Linux, Docker and Rust, and no key.</p>
+    <p>Make a wish on your own computer. You need Linux, Docker, Rust and a C compiler, and no key. The code is public on 2 January.</p>
     <pre><code>git clone https://github.com/Hour49/virtax-hackathon
 cd virtax-hackathon
 demo/start</code></pre>

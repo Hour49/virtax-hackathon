@@ -10,6 +10,7 @@ import importlib.machinery
 import importlib.util
 import json
 import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -49,6 +50,21 @@ def scenes():
     return listed
 
 
+def steps_then():
+    """The steps of the switch that was killed on virtax, from the ledgers of both kills. Today's switch can have others."""
+    found = []
+    for when in ("before", "after"):
+        path = KILL.with_name(f"{KILL.stem}-killed-{when}.ledger")
+        ledger = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+        try:
+            found += [[step["name"] for step in json.loads(rest)["steps"]] for rest, in ledger.execute("SELECT rest FROM operations WHERE kind = 'updates/switch'")]
+        finally:
+            ledger.close()
+    if not found or any(steps != found[0] for steps in found):
+        raise Missing(f"the ledgers of the kills have no switch, or switches with other steps: {found}")
+    return found[0]
+
+
 def the_kill():
     text = KILL.read_text(encoding="utf-8")
     story.head(text, KILL.name)
@@ -61,7 +77,10 @@ def the_kill():
     releases = [one(text, rf"^    ok  after going {way}: the release, the gate and the columns: wanted and got '(release-\d) ", f"the release after going {way}") for way in ("back", "forward")]
     if releases != ["release-1", "release-2"]:
         raise Missing(f"after the kills the releases were {releases}")
-    return {"steps": steps, "mark": steps.index("switch"), "killed": [steps.index(before), steps.index(after)], "saves": saves,
+    then = steps_then()
+    if [step for step in steps if step in then] != then:
+        raise Missing(f"the switch that was killed had steps that today's has not, or in another order: {then}")
+    return {"steps": steps, "then": len(then), "mark": steps.index("switch"), "killed": [steps.index(before), steps.index(after)], "saves": saves,
             "file": str(KILL.relative_to(EVIDENCE.parent))}
 
 
