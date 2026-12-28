@@ -34,7 +34,7 @@ class Wrong(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as said:
             self.assertEqual(count.main([]), 0)
         self.assertEqual([line.split(":")[0] for line in said.getvalue().splitlines() if line.startswith("run-")],
-                         ["run-1.jsonl", "run-3.jsonl", "run-4.jsonl", "run-5.jsonl"])
+                         ["run-1.jsonl", "run-3.jsonl", "run-4.jsonl", "run-5.jsonl", "run-8.jsonl"])
 
 
 if __name__ == "__main__":

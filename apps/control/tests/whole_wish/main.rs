@@ -20,6 +20,7 @@ mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
 mod wire;
+mod wire_tests;
 
 use control::shell::log::log;
 use control::shell::settings::Way;

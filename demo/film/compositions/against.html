@@ -1,0 +1,160 @@
+<!-- Three numbers against us, each with its file:
+     6 of 10 wishes survived our first update test, and the target was 9 (evidence/first-test-2/RESULT.md; in
+     containers, not on virtax). In the newest test, on 25 December 2026, the comparison stopped 7 of 20 harmless
+     changes by mistake and asked a person about 12 more (evidence/faults/results/2026-12-25-084023.json; containers,
+     one run; the run of 24 December had 11 and 8). The repairs between the two have a price, which stands in the
+     row below: 18 of the 20 faulty versions are stopped, and no longer 19. 2 of the 31 attack scenes still work
+     (evidence/attacks/README.md). Each number is counted from its raw file by tools/test_film.py, with the functions
+     of evidence/check-readme, so a newer run turns that test red. Under them, as large as the texts above: one more person took
+     22 MiB with a fork and 14 with a container (spikes/live/README.md; three runs, a stand-in app, virtax in a VM), and
+     of ten wishes nine were built, of which 3 were right in every line by one AI judge and 2 by the other
+     (evidence/ten-wishes/README.md; wish 6 was refused). The comparison only gave the answer "ask a person" for the
+     12: nobody was asked in that test, so the text says "is asked". The ten wishes ran in containers too. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #ag-line {
+      left: 96px;
+      top: 150px;
+    }
+    .ag-col {
+      position: absolute;
+      top: 236px;
+      width: 520px;
+    }
+    .ag-n {
+      font-size: 150px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--on-earth);
+    }
+    .ag-n small {
+      font-size: 56px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--on-earth-quiet);
+    }
+    .ag-units {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 480px;
+      margin-top: 18px;
+    }
+    .ag-units i {
+      display: block;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--on-earth);
+    }
+    .ag-units i.no {
+      background: var(--failed-on-earth);
+    }
+    .ag-units i.open {
+      background: none;
+      box-shadow: inset 0 0 0 3px var(--on-earth-quiet);
+    }
+    .ag-units.small i {
+      width: 23px;
+      height: 23px;
+      border-radius: 7px;
+    }
+    .ag-what {
+      margin-top: 20px;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--on-earth);
+    }
+    .ag-file {
+      margin-top: 10px;
+      font-family: var(--code);
+      font-size: 19px;
+      color: var(--on-earth-quiet);
+    }
+    /* the other half of each good number, as large as the texts under the numbers */
+    .ag-also {
+      position: absolute;
+      top: 704px;
+      width: 520px;
+      padding-top: 16px;
+      border-top: 3px solid var(--earth-3);
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.15;
+      color: var(--on-earth);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="against" data-width="1920" data-height="1080">
+    <svg id="ag-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="ag-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+        </svg>
+        <div class="wt-say" id="ag-line"><span class="ag-a">Against us.</span></div>
+        <div class="ag-col" id="ag-1" style="left: 96px">
+          <div class="ag-n">6 <small>of 10</small></div>
+          <div class="ag-units">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i>
+          </div>
+          <div class="ag-what">wishes survived our first update test. We wanted 9.</div>
+          <div class="ag-file">evidence/first-test-2/RESULT.md</div>
+        </div>
+        <div class="ag-col" id="ag-2" style="left: 700px">
+          <div class="ag-n">7 <small>of 20</small></div>
+          <div class="ag-units">
+            <i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i>
+          </div>
+          <div class="ag-what">harmless changes stopped by mistake. For 12 more, a person is asked.</div>
+          <div class="ag-file">evidence/faults/results/2026-12-25-084023.json</div>
+        </div>
+        <div class="ag-col" id="ag-3" style="left: 1304px">
+          <div class="ag-n">2 <small>of 31</small></div>
+          <div class="ag-units small">
+            <i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <div class="ag-what">attack scenes still work. 26 are stopped, for 3 we can’t show by what.</div>
+          <div class="ag-file">evidence/attacks/README.md</div>
+        </div>
+        <div class="ag-also" id="ag-also-1" style="left: 96px">Of ten wishes, nine were built. 2 or 3 were right in every line: two AI judges differ.</div>
+        <div class="ag-also" id="ag-also-2" style="left: 700px">The repairs had a price: 18 of 20 faulty versions are stopped, no longer 19.</div>
+        <div class="ag-also" id="ag-also-3" style="left: 1304px">One more person took 22 MiB with a fork and 14 with a container (three runs, a stand-in app, virtax in a VM).</div>
+      </div>
+    </div>
+    <div class="wt-origin">from stored results · the update test, the comparison and the ten wishes ran in containers, not on virtax · 24 and 25 December 2026</div>
+    <div class="wt-view"><i></i>both views</div>
+  </div>
+  <script>
+    (() => {
+      WT.grow("#ag-sky");
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("against");
+      tl.fromTo(".ag-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power2.out" }, S.g1.at);
+      [
+        ["#ag-1", S.g1.at + 0.9],
+        ["#ag-2", S.g2.at + 0.2],
+        ["#ag-3", S.g2.at + 2.6], // before its sentence, so that its line can be read
+      ].forEach(([col, at]) => {
+        tl.fromTo(col + " .ag-n", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, at);
+        tl.fromTo(col + " .ag-units i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.2, stagger: 0.03, ease: "back.out(2)" }, at + 0.25);
+        tl.fromTo(col + " .ag-what, " + col + " .ag-file", { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.6);
+      });
+      // The other halves: the ten wishes while the first number is said, the cost in memory after it, and the price
+      // of the repairs with the number that it belongs to. Each stands as long as its words need.
+      tl.fromTo("#ag-also-1", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g1.at + 2.6);
+      tl.fromTo("#ag-also-3", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g1.end);
+      tl.fromTo("#ag-also-2", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g2.at + 1.2);
+      tl.set({}, {}, WT.length("against"));
+      window.__timelines["against"] = tl;
+    })();
+  </script>
+</template>
