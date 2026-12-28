@@ -61,7 +61,7 @@ impl Frame {
             && field(request.body(), FORM_ID).is_some_and(|sent| sent == id)
     }
 
-    pub(super) fn wrong_form(&self) -> Box<Answer> {
+    pub fn wrong_form(&self) -> Box<Answer> {
         self.says(
             StatusCode::FORBIDDEN,
             "That did not work",
