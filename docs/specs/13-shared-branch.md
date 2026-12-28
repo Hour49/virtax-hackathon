@@ -65,7 +65,7 @@ It is what it is today: one new build for all who use it, tested once, with the 
 
 - Whoever came along uses the new build. **The owner's yes counted for the old one,** so nobody new gets it until the owner has read the new code. Whoever came along runs code that the owner hasn't read, as with a wish of their own, and the owner's page says so: "2 people use a build that you haven't read."
 - **If the records of one person are lost, the new build fails for all of them,** the author too. They keep the old one if it is safe, or get the normal app.
-- **Whoever lost it by the owner's no doesn't count any more:** their records are not looked for, so they can't cost the author the new build, and nothing of theirs is deleted. The author counts as always. A no that comes after the switch changes nothing of what the switch has done.
+- **Whoever lost it by the owner's no doesn't count any more:** their records are not looked for, so they can't cost the author the new build, nothing is built for them, and nothing of theirs is deleted. The author counts as always. A no that comes after the switch changes nothing of what the switch has done.
 - The comparison looks as the author and as the people in its check, and not as those who joined.
 
 ## Pages

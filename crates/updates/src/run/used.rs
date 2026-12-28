@@ -21,6 +21,29 @@ pub(super) fn uses(everyone: &[(PersonId, PersonAccess)]) -> Uses {
     everyone.iter().filter_map(its).collect()
 }
 
+/// Takes out whoever may not use the change of somebody else any more, because an owner has said no to that (spec 13). Their row
+/// still names it, and the router gives them the normal app. **So what they have saved must not decide whether its author gets the
+/// new build,** and nothing is built for them.
+///
+/// `tested`: the versions that the tests went by. Whoever counted there stays in, because the switch goes by the same ones, and the
+/// no can have come after that look.
+pub(super) fn without_those_who_lost_it(
+    mut uses: Uses,
+    rows: &[VersionRecord],
+    wishes: &[SharedWish],
+    tested: Option<&Versions>,
+) -> Uses {
+    let back = wishes.iter().filter(|wish| wish.is_taken_back());
+    let back: BTreeSet<&FamilyId> = back.map(|wish| &wish.family).collect();
+    uses.retain(|person, version| {
+        let row = rows.iter().find(|row| row.id == *version);
+        let is_out = row.is_some_and(|row| row.author != *person && back.contains(&row.family));
+        let info = tested.and_then(|versions| versions.get(version));
+        !is_out || info.is_some_and(|info| info.people.contains(person))
+    });
+    uses
+}
+
 /// The user said yes to it.
 pub(super) fn is_accepted(row: &VersionRecord) -> bool {
     match row.state {
@@ -56,20 +79,6 @@ pub(super) struct Moment<'a> {
     pub to: &'a ReleaseId,
     pub uses: &'a Uses,
     pub everyone: &'a [(PersonId, PersonAccess)],
-    pub taken_back: &'a BTreeSet<FamilyId>,
-}
-
-/// The wishes that only their authors may use any more, because an owner has said no to the others (spec 13).
-pub(super) fn taken_back(wishes: &[SharedWish]) -> BTreeSet<FamilyId> {
-    let theirs = wishes.iter().filter(|wish| wish.is_taken_back());
-    theirs.map(|wish| wish.family.clone()).collect()
-}
-
-/// Their row still names the change of somebody else, and the router gives them the normal app. **So what they have saved must not
-/// decide whether its author gets the new build.**
-fn is_out(person: &PersonId, id: &VersionId, rows: &[VersionRecord], of: &Moment<'_>) -> bool {
-    let row = rows.iter().find(|row| row.id == *id);
-    row.is_some_and(|row| row.author != *person && of.taken_back.contains(&row.family))
 }
 
 /// Somebody went back to it just while an update was clearing up. Nothing can be carried over.
@@ -90,9 +99,7 @@ pub(super) fn carried_over(
     let uses = moment.uses.iter();
     for (person, version) in uses.filter(|(_, version)| !has_lost_its_build(version, rows)) {
         let its = people.entry(version.clone()).or_default();
-        if !is_out(person, version, rows, moment) {
-            its.insert(person.clone());
-        }
+        its.insert(person.clone());
     }
     let accepted = rows
         .iter()
@@ -131,12 +138,12 @@ impl Updates {
         let everyone = self.parts.live.everyone(&World::Live).await?;
         let rows = self.parts.ledger.versions().await?;
         let wishes = self.parts.ledger.shared_wishes().await?;
+        let uses = without_those_who_lost_it(uses(&everyone), &rows, &wishes, None);
         let moment = Moment {
             from: &record.from,
             to: &record.to,
-            uses: &uses(&everyone),
+            uses: &uses,
             everyone: &everyone,
-            taken_back: &taken_back(&wishes),
         };
         Ok(Versions::new(carried_over(&rows, &moment)?)?)
     }
