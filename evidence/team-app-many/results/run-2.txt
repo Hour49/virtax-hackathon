@@ -1,0 +1,107 @@
+== build
+== the many answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-277050-30570-many-1 stood still for a point: 227 ms, the copy took 156
+     0 ms  We are working on your wish
+     0 ms  Your wish is in line
+     0 ms  Your wish is in line
+     0 ms  We are working on your wish
+  1143 ms  We are working on your wish
+  1144 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=403368
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=791856
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=1160560
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79546 output_tokens=2526 cost_micro_dollars=368704 spent_micro_dollars=1160560
+ INFO yours_adapter_llm: asked the AI question="fbcacf45f34e" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1491468
+ INFO yours_adapter_llm: asked the AI question="de9519b4a7ee" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=1860608
+ INFO yours_adapter_llm: asked the AI question="2be5b82edeab" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=2225416
+ INFO yours_adapter_llm: asked the AI question="6a319c22f543" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=2590224
+ INFO yours_wishes::build::code: a test ran with the change wish=42e2830e9e698a40c6a568566ff30a06 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=d0237ff142b941d4be0e476f276ef2f0 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=42e2830e9e698a40c6a568566ff30a06 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=14ea483a8dea48838702584b260723ca try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=9d1a5728b7d54839ba65b04916e566b0 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=d0237ff142b941d4be0e476f276ef2f0 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=14ea483a8dea48838702584b260723ca try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=9d1a5728b7d54839ba65b04916e566b0 try_number=1 own=true steps=33 passed=true
+ WARN control::shell::refusals: data request refused machine=machine-0118 error=Body unsaid_before=0
+ INFO yours_wishes::build::cards: the cards of a wish wish=42e2830e9e698a40c6a568566ff30a06 shown=0 missing=[]
+test sixty_people_in_many_versions_save_at_once has been running for over 60 seconds
+ INFO yours_wishes::build::cards: the cards of a wish wish=d0237ff142b941d4be0e476f276ef2f0 shown=0 missing=[]
+ 57351 ms  Your wish is ready to try
+ 58467 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+  1310 ms  We are working on your wish
+     0 ms  Your wish is in line
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=2590224
+   830 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=2590224
+ INFO yours_adapter_llm: asked the AI question="463e5817ad4c" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=2959364
+ INFO yours_adapter_llm: asked the AI question="aa5e2d537ff3" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=3324172
+ INFO yours_wishes::build::cards: the cards of a wish wish=9d1a5728b7d54839ba65b04916e566b0 shown=0 missing=[]
+ INFO yours_wishes::build::cards: the cards of a wish wish=14ea483a8dea48838702584b260723ca shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=5ce7f10ac2d45e271978f420d8828b06 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=e07d51045e02019faed5b61af0d39c03 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=5ce7f10ac2d45e271978f420d8828b06 try_number=1 own=true steps=18 passed=true
+ 87249 ms  Your wish is ready to try
+ 87361 ms  Your wish is ready to try
+ INFO yours_wishes::build::code: a test ran with the change wish=e07d51045e02019faed5b61af0d39c03 try_number=1 own=true steps=33 passed=true
+     0 ms  Your wish is in line
+     0 ms  Your wish is in line
+ WARN control::router::no_machine: no machine for a page why=StillStarting unsaid_before=0
+  2917 ms  We are working on your wish
+  2726 ms  We are working on your wish
+
+thread 'tokio-rt-worker' (278315) panicked at apps/control/tests/whole_wish/many_people.rs:246:9:
+assertion `left == right` failed: This page is not open here This happens after our server has started again, for example. Nothing was sent to the app. Press "Open again" above. On a phone it is behind "More".
+  left: 403
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the ledger: wish 42e2830e9e698a40c6a568566ff30a06 is Accepted
+the ledger: wish d0237ff142b941d4be0e476f276ef2f0 is Accepted
+the ledger: wish 9d1a5728b7d54839ba65b04916e566b0 is Accepted
+the ledger: wish 14ea483a8dea48838702584b260723ca is Accepted
+the ledger: wish 5ce7f10ac2d45e271978f420d8828b06 is Checking
+the ledger: wish e07d51045e02019faed5b61af0d39c03 is Checking
+the ledger: wish 2316994287c39f13863c684ce23f1f1a is Asked
+the ledger: wish 6507c0b0824815eedc1c96e5bf4d3706 is Asked
+the ledger: build-wish 5ce7f10ac2d45e271978f420d8828b06 is open, at step ["blocks"]
+the ledger: build-wish e07d51045e02019faed5b61af0d39c03 is open, at step ["blocks"]
+the ledger: build-wish 2316994287c39f13863c684ce23f1f1a is open, at step ["app"]
+the ledger: build-wish 6507c0b0824815eedc1c96e5bf4d3706 is open, at step ["app"]
+the ledger: fleet/world 0e17f5602a6d0d48d32a8aad379c907e is open, at step ["database"]
+ WARN yours_wishes::build::owner_checks: nobody knows what the owner's checks say about it wish=5ce7f10ac2d45e271978f420d8828b06 kind="release: can't be used"
+ WARN yours_wishes::build::steps: the release can't be read release=release-1 error=the release cannot be used: it is not a release of class-app
+ INFO yours_wishes::build::cards: the cards of a wish wish=5ce7f10ac2d45e271978f420d8828b06 shown=0 missing=[NoAnswer] trouble="release: can't be used"
+the builder, once more: Ok("it goes on now, so it was trouble for some time")
+ WARN yours_wishes::build::owner_checks: nobody knows what the owner's checks say about it wish=e07d51045e02019faed5b61af0d39c03 kind="release: can't be used"
+ WARN yours_wishes::build::steps: the release can't be read release=release-1 error=the release cannot be used: it is not a release of class-app
+ INFO yours_wishes::build::cards: the cards of a wish wish=e07d51045e02019faed5b61af0d39c03 shown=0 missing=[NoAnswer] trouble="release: can't be used"
+the builder, once more: Ok("it goes on now, so it was trouble for some time")
+ WARN yours_wishes::build::steps: the release can't be read release=release-1 error=the release cannot be used: it is not a release of class-app
+ WARN yours_wishes::build::steps: our own side is in trouble wish=2316994287c39f13863c684ce23f1f1a step="check-1" kind="release: can't be used"
+the builder, once more: Err(Later { why: "check-1: the release cannot be used: it is not a release of class-app" })
+ WARN yours_wishes::build::steps: the release can't be read release=release-1 error=the release cannot be used: it is not a release of class-app
+ WARN yours_wishes::build::steps: our own side is in trouble wish=6507c0b0824815eedc1c96e5bf4d3706 step="check-1" kind="release: can't be used"
+the builder, once more: Err(Later { why: "check-1: the release cannot be used: it is not a release of class-app" })
+test sixty_people_in_many_versions_save_at_once ... FAILED
+
+failures:
+
+failures:
+    sixty_people_in_many_versions_save_at_once
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 144.81s
+
+whole wish: FAILED in the many answers, exit 101, 151 s
