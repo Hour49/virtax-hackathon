@@ -23,9 +23,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TARGET = "wasm32-wasip1"
-FILES = ("page.css", "page.js", "wasi.js", "worker.js")
+FILES = ("look.css", "page.css", "page.js", "wasi.js", "worker.js")
+# The font of the front page. Both pages have it in their own folder, so each works alone.
+FONT = ROOT / "site/src/fonts/familjen-grotesk-latin-wght-normal.woff2"
 POLICY = "; ".join([
-    "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "connect-src 'self'", "style-src 'self'",
+    "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "connect-src 'self'", "style-src 'self'", "font-src 'self'",
     "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"])
 # Two rules for one header are joined with a comma, and then no script would run. So the one of the whole site is taken away.
 HEADERS = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {POLICY}\n" for address in ("/end-it/", "/end-it/*"))
@@ -106,6 +108,7 @@ def write(out, page, wasm):
         (site / "end-it/index.html").write_text(page, encoding="utf-8")
         for name in FILES:
             shutil.copyfile(HERE / name, site / "end-it" / name)
+        shutil.copyfile(FONT, site / "end-it/familjen.woff2")
         shutil.copyfile(wasm, site / "end-it/end-it.wasm")
         site.replace(out)
 

@@ -20,15 +20,19 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
     python3 site/test_story.py        # story.py on changed copies of the runs: each rule refuses
     python3 site/test_below.py        # below.py, and the numbers in its sentences
     python3 site/test_sentences.py    # each sentence against its file, and each link to a file
-    CH=... FF=... node check.mjs [OUT]
+    python3 site/test_folder.py       # the rules of each address, and what folder.py refuses
+    CH=... FF=... node check.mjs [OUT]                # dist/ alone
+    FOLDER=... CH=... FF=... node check.mjs [OUT]     # the whole site, with the other pages
 
-The Python tests run in CI. `check.mjs` is by hand: it serves `dist/` with the headers of `public/_headers`, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
+The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
 
 It doesn't see words inside the drawing (SVG and canvas). Look at those yourself.
 
 ## Before it goes online, and on 2 January
 
-The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so beside "Code" (`<small>` in `index.html`) and under "Run it yourself", because `git clone` fails until then. Take both out on 2 January, and the second one out of `test_sentences.py` too. Links to `/end-it/` and `/past-us/` need those two pages in the same folder.
+The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so beside "Code" (`<small>` in `index.html`) and under "Run it yourself", because `git clone` fails until then. Take both out on 2 January, and the second one out of `test_sentences.py` too.
+
+`site/folder.py FOLDER` puts everything together that goes online: the front page, `404.html`, `/end-it/`, `/past-us/`, `/break-it` and one `_headers`. It takes a clean checkout, because the pages name their commit, and it publishes nothing. Walk it with `FOLDER=... node check.mjs` first. The three other pages keep their own builds and tests (`evidence/end-it`, `evidence/past-us`, `evidence/break-it`), and `/end-it/` and `/past-us/` share `evidence/end-it/look.css` with our colours and our font.
 
 ## The film and the page
 

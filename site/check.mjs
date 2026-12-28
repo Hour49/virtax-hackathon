@@ -1,15 +1,26 @@
-// node check.mjs [OUT]: walks the built page in Chromium and Firefox, with the headers of public/_headers, and says what is wrong.
+// node check.mjs [OUT]: walks the built page in Chromium and Firefox, with its own _headers, and says what is wrong.
+// FOLDER=... takes the whole site that folder.py made, with /end-it/, /past-us/ and /break-it. Without it, it is dist/ alone.
 // It needs `npm run build` and two browsers: CH=a Chromium, FF=a Firefox of Playwright (without FF only Chromium). With OUT it keeps pictures of what failed.
 import { chromium, firefox } from 'playwright-core'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 
-const out = process.argv[2], TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
-const headers = Object.fromEntries(readFileSync('public/_headers', 'utf8').split('\n').filter((l) => l.startsWith('  ')).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()] }))
+const out = process.argv[2], folder = process.env.FOLDER ?? 'dist', TYPES = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
+/** The headers of an address as Cloudflare Pages reads `_headers`: all rules that fit, one after the other, `! Name` takes away, and the same name twice is joined. */
+const rules = readFileSync(join(folder, '_headers'), 'utf8').split('\n').filter(Boolean)
+const headersOf = (path) => {
+  const given = {}; let fits = false
+  for (const line of rules) {
+    if (!line.startsWith(' ')) fits = line.endsWith('*') ? path.startsWith(line.slice(0, -1)) : path === line
+    else if (fits && line.startsWith('  ! ')) delete given[line.slice(4).toLowerCase()]
+    else if (fits) { const i = line.indexOf(':'), name = line.slice(0, i).trim().toLowerCase(), value = line.slice(i + 1).trim(); given[name] = given[name] ? `${given[name]}, ${value}` : value }
+  }
+  return given
+}
 const server = createServer((q, a) => {
-  const path = new URL(q.url, 'http://x').pathname, file = join('dist', path.endsWith('/') ? `${path}index.html` : path)
-  if (path.includes('..') || !existsSync(file) || !statSync(file).isFile()) { a.writeHead(404, headers); a.end(); return }
+  const path = new URL(q.url, 'http://x').pathname, headers = headersOf(path), file = [path.endsWith('/') ? `${path}index.html` : path, `${path}.html`].map((name) => join(folder, name)).find((name) => existsSync(name) && statSync(name).isFile())
+  if (path.includes('..') || !file) { a.writeHead(404, { ...headers, 'Content-Type': 'text/html' }); a.end(readFileSync(join(folder, '404.html'))); return }
   a.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }); a.end(readFileSync(file))
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -82,8 +93,37 @@ async function motion(b, browser) {
   await p.mouse.click(700, 560); await p.waitForTimeout(120); const c = await at(); await p.waitForTimeout(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
   const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(300); const still = await q.screenshot(); await q.waitForTimeout(2600); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
 }
+/** The other pages of the whole site: they start under these headers, look right, and do what they are for. */
+const OTHERS = {
+  'end-it/': async (p, at) => { await p.locator('main[data-engine=ready]').waitFor({ timeout: 20000 }); await p.locator('[data-mark]').click(); await p.locator('[data-result]:visible').waitFor(); ok((await p.locator('[data-part=sentence]').innerText()).includes('It went back'), `${at}: just before the switch it doesn't go back`) },
+  'past-us/': async (p, at) => { await p.locator('main[data-engine=ready]').waitFor({ timeout: 20000 }); await p.locator('[data-try=twice]').click(); await p.locator('[data-answer]:visible').waitFor(); ok((await p.locator('[data-answer]').innerText()).includes('noticed your change'), `${at}: a message sent twice isn't noticed`) },
+  'break-it': async (p, at) => ok(await p.locator('.card').count() > 30, `${at}: the cards are missing`),
+  'no-such-page': async (p, at) => ok(await p.locator('h1').innerText() === 'Nothing grows here', `${at}: not our page`),
+}
+async function other(b, browser, name, [width, height]) {
+  const p = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} /${name}`
+  p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !(name === 'no-such-page' && m.text().includes('404'))) ok(false, `${at}: ${m.text().slice(0, 200)}`) })
+  p.on('response', (r) => ok(r.ok() || name === 'no-such-page', `${at}: ${r.url()} is ${r.status()}`)); p.on('request', (r) => ok(r.url().startsWith(url), `${at}: asks for ${r.url()}`))
+  await p.goto(url + name); await OTHERS[name](p, at).catch((e) => ok(false, `${at}: ${e.message.split('\n')[0]}`)); await p.evaluate(() => document.fonts.ready)
+  const s = await p.evaluate(() => {
+    const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+    const behind = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) return c } return [255, 255, 255] }
+    const words = [...document.querySelectorAll('h1,h2,h3,h4,p,li,a,button:enabled,label,figcaption,code,b')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.textContent.trim()).map((e) => { const r = e.getBoundingClientRect(), z = getComputedStyle(e), a = light(rgb(z.color)), b = light(behind(e)); return { says: e.textContent.trim().slice(0, 40), x: r.left, r: r.right, size: parseFloat(z.fontSize), contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), slides: !!e.closest('.worlds') } })
+    return { wide: document.documentElement.scrollWidth, words, bar: [...document.querySelectorAll('.bar a')].map((e) => e.getAttribute('href')) }
+  })
+  ok(s.wide <= width, `${at}: the page is ${s.wide} wide`); ok(s.words.length > 2, `${at}: no words`); if (name.endsWith('/')) ok(s.bar.length === 2 && s.bar[1].startsWith('/#'), `${at}: no way back to the story`)
+  for (const f of s.words) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.size >= 12, `${at}: "${f.says}" is ${f.size} px`); ok(f.slides || (f.x >= -1 && f.r <= width + 1), `${at}: "${f.says}" leaves the screen`) }
+  if (out) await p.screenshot({ path: `${out}/${browser}-${width}-${name.replace('/', '')}.png`, fullPage: true })
+  await p.close()
+}
+/** Every address of ours that the front page leads to is there. */
+async function links(b) {
+  const p = await b.newPage(); await p.goto(url); const found = await p.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))
+  ok(found.includes('/end-it/') && found.includes('/past-us/'), 'the front page does not lead to the other two'); for (const to of found) ok((await p.request.get(new URL(to, url).href)).ok(), `the link to ${to} leads nowhere`); await p.close()
+}
+const others = process.env.FOLDER ? Object.keys(OTHERS) : []
 const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
-await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await Promise.all([...SIZES.map((s) => walk(b, name, s)), keys(b, name), motion(b, name)]); await b.close() }))
+await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await Promise.all([...SIZES.map((s) => walk(b, name, s)), keys(b, name), motion(b, name), ...(others.length ? [links(b)] : [])]); for (const o of others) await Promise.all(SIZES.map((s) => other(b, name, o, s))); await b.close() }))
 server.close()
 const lines = [...new Set(wrong)]; for (const l of lines) console.log('wrong:', l)
 console.log(`${checks} checks in ${use.map(([n]) => n).join(' and ')}, ${wrong.length} failed`); process.exit(wrong.length ? 1 : 0)

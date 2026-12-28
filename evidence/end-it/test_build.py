@@ -126,7 +126,7 @@ class Built(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.site.iterdir()), ["_headers", "end-it"])
         files = [path for path in self.folder.rglob("*")]
         self.assertTrue(all(path.is_file() for path in files))
-        self.assertLessEqual({path.suffix for path in files}, {".html", ".js", ".css", ".wasm", ".svg"})
+        self.assertLessEqual({path.suffix for path in files}, {".html", ".js", ".css", ".wasm", ".woff2"})
         self.assertLess(sum(path.stat().st_size for path in files), MOST_BYTES)
 
     def test_nothing_that_is_built_is_in_git(self):
@@ -148,7 +148,7 @@ class Built(unittest.TestCase):
         for tag, attributes in self.page.elements:
             for name in ("src", "href", "action", "data", "poster", "srcset"):
                 value = attributes.get(name)
-                if value is None or value.startswith("#") or (tag, value) in (("a", "/break-it"), ("a", "/")):
+                if value is None or value.startswith("#") or (tag, value) in (("a", "/break-it"), ("a", "/"), ("a", "/#kill")):
                     continue
                 with self.subTest(tag=tag, value=value):
                     self.assertNotIn(":", value)
@@ -201,8 +201,8 @@ class Built(unittest.TestCase):
                     self.assertLessEqual(set(values), allowed, name)
 
     def test_its_name_at_the_top_leads_to_the_front_page(self):
-        self.assertIn({"href": "/"}, self.page.tags("a"))
-        self.assertEqual(self.page.text(tag="a").strip(), "Wishtree")
+        self.assertEqual([link["href"] for link in self.page.tags("a")], ["/", "/#kill"])
+        self.assertEqual(self.page.text(tag="a"), "WishtreeBack to the story")
 
     # The run on virtax.
 
