@@ -6,6 +6,7 @@
 <title>Wishtree: ask for a change, and the app changes only for you</title>
 <meta name="description" content="One app, and a version of it for everybody who asks for one. Every version still gets the updates. See how it works, from the front and from behind.">
 <meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -16,7 +17,7 @@
   <figure class="app" id="app"><figcaption><span id="whose"></span><span id="whens" role="group" aria-label="Release" hidden><button type="button" value="before">Before</button><button type="button" value="after">After</button></span><button id="close" type="button" aria-label="Back to the story" hidden>×</button></figcaption><div class="glass" id="glass"></div></figure>
   <svg id="scene" aria-hidden="true"></svg>
   <section class="words" id="above"><h1 id="title">Ask for a change, and the app changes only for you.</h1><p id="see" aria-live="polite"></p><button id="turn" type="button" class="go"></button></section>
-  <section class="words" id="below"><p id="behind" aria-live="polite"></p></section>
+  <section class="words" id="below"><p id="behind" aria-live="polite"></p><p id="test-now" hidden></p></section>
   <div class="people" id="people" role="group" aria-label="Whose app you see"></div>
   <button id="ground" type="button" class="ground"><span></span></button>
   <section class="words" id="zoom" hidden aria-label="A closer look"><h2 id="zoom-title"></h2><p id="zoom-says" aria-live="polite"></p><div class="hand"><button id="zoom-back" type="button">Back</button><button id="zoom-next" type="button" class="go">Next</button><span id="zoom-dots" role="img"></span></div><p class="links"><a id="zoom-code" href="#">The code</a><a id="zoom-raw" href="#">The raw output</a><button id="zoom-out" type="button">Back out</button></p></section>
@@ -32,7 +33,7 @@
   <fieldset class="views"><legend>View</legend>
     <label><input type="radio" name="view" value="see" checked><span>What you see</span></label><label><input type="radio" name="view" value="both"><span>Both</span></label><label><input type="radio" name="view" value="behind"><span>Behind it</span></label>
   </fieldset>
-  <p id="origin"></p>
+  <p id="origin"><span id="origin-run"></span> <span class="more">Each pulse is a page that was opened, each bar the machines that ran, in the order of our ledger.</span></p>
 </footer>
 </section>
 <script type="module" src="/src/main.ts"></script>

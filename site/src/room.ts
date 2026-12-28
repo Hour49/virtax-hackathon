@@ -48,22 +48,22 @@ export class Room {
   /** Draws the machines and says where the roots have to go. `from` is the window that a machine comes out of, and `out` how far it has. */
   draw(l: Layout, m: Moment, tests: number, seen: number, lit: Whose | null, from: { whose: Whose; at: Rect } | null, out: number, test: string): Roots {
     this.#used.clear()
-    const run = m.beat.run, all = machinesOf[run], now = alive(m), roots: Roots = { live: new Map(), tests: [], store: null, snapshot: 0 }, dimLive = lerp(1, 0.42, tests), own = (a: Alive): number => a.in * (1 - a.out)
+    const run = m.beat.run, all = machinesOf[run], now = alive(m), roots: Roots = { live: new Map(), tests: [], store: null, snapshot: 0 }, away = l.wide ? 0 : clamp(tests * 1.6), dimLive = lerp(1, 0.42, tests) * (1 - away), own = (a: Alive): number => a.in * (1 - a.out)
     const light = (w: Whose, dim: number): number => (lit === null ? dim : w === lit ? 1 : 0.25), moved = run === 'update' && m.op > update.places.switch
     for (const a of now.filter((x) => x.machine.world === 0)) {
       const q = a.machine, key = `${run}${q.n}`, here = own(a)
-      if (q.what === 'database') { this.#store(l, key, q, l.store, l.drum * 1.25, here, light('database', lerp(1, 0.6, tests)), l.wide || tests < 0.5 ? 'live data' : '', run, l.wide); roots.store = { ...l.store }; continue }
+      if (q.what === 'database') { this.#store(l, key, q, l.store, l.drum * 1.25, here, light('database', lerp(1, 0.6, tests)) * (1 - away), 'live data', run, l.wide); roots.store = { ...l.store }; continue }
       const who = q.whose === 'database' ? 'everyone' : q.whose, twins = now.filter((b) => b.machine.world === 0 && b.machine.whose === q.whose && b.machine.what === 'app'), newer = twins.length > 1 && twins.every((b) => b.machine.n <= q.n), slot = l.live(ORDER.indexOf(who))
       const release = run === 'wish' || q.from < update.places.switch - 1 || who === 'cai' ? 1 : 2, picture = run === 'wish' ? (who === 'everyone' ? 'everyone-before' : 'iona-wish') : `${who}-${release === 1 ? 'before' : 'after'}`
       const side = twins.length > 1 ? (newer ? l.liveW * 0.13 : -l.liveW * 0.13) : 0, k = ease(clamp((out - 0.06) / 0.94)), comes = from && from.whose === q.whose && a.out === 0 && (twins.length < 2 || newer) ? from.at : null
       let x = slot.x + side, y = slot.y + side * 0.5, w = l.liveW, show = seen
       if (comes) { x = lerp(comes.x + comes.w / 2, x, k); y = lerp(comes.y + comes.h * 0.55, y, k); w = lerp(comes.h * 0.8, w, k); show = clamp(out * 6) }
-      this.#app(key, q, x, y, w, picture, here, show * light(q.whose, dimLive), who === 'everyone' ? 'the app for all' : NAMES[who], tests > 0.5 || !l.wide ? '' : a.out > 0 ? 'being removed' : `release ${release}`, WHOSE[q.whose], a, l, all.length, [])
-      if (!comes || out > 0.9) roots.live.set(who, { x: slot.x, y: slot.y, w: l.liveW, whose: q.whose, here: Math.max(here, roots.live.get(who)?.here ?? 0), dim: dimLive })
+      this.#app(key, q, x, y, w, picture, here, show * light(q.whose, dimLive), who === 'everyone' ? (l.wide ? 'the app for all' : 'for all') : NAMES[who], tests > 0.5 || !l.wide ? '' : a.out > 0 ? 'being removed' : `release ${release}`, WHOSE[q.whose], a, l, all.length, [])
+      if (!comes || out > 0.9 || out < 0.02) roots.live.set(who, { x: slot.x, y: slot.y, w: l.liveW, whose: q.whose, here: Math.max(here, roots.live.get(who)?.here ?? 0), dim: dimLive })
     }
     // The snapshot is there from the copy on until the update clears up.
     const taken = run === 'update' && m.op > update.places.copy + 0.3 && m.op < update.places.switch + 6 ? clamp((m.op - update.places.copy - 0.3) * 2) : 0; roots.snapshot = ease(taken)
-    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x, y: l.snapshot.y + l.drum * 1.05 + 20, opacity: taken * seen * (l.wide ? 1 : 0) })
+    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x + (l.wide ? 0 : lerp(0, l.drum + 40, tests)), y: l.snapshot.y + (l.wide ? l.drum * 1.05 + 20 : lerp(l.drum + 20, 5, tests)), opacity: taken * seen })
     const worlds = new Map<number, Alive[]>(); for (const a of now) if (a.machine.world > 0) worlds.set(a.machine.world, [...(worlds.get(a.machine.world) ?? []), a])
     const five = m.beat.who && run === 'update' ? update.people[m.beat.who].five.find(([a, b]) => m.op >= a! - 0.2 && m.op < b! + 5.9) : undefined, first = five ? all.find((x) => x.from === five[0])?.world ?? 0 : Math.min(...worlds.keys()), dim = lerp(0.35, 1, tests)
     for (const [id, inside] of worlds) {
@@ -78,7 +78,7 @@ export class Room {
       })
       if (data && place) { const go = ease(data.in), start = taken > 0 && roots.snapshot > 0.9 && m.beat.focus === 'tests' ? l.snapshot : place; this.#store(l, `${run}${data.machine.n}`, data.machine, { x: lerp(start.x, x, go), y: l.data }, l.drum * 0.86, own(data), light(data.machine.whose, dim), '', run, false); if (data.out > 0) this.#sink(l, run, data, { x, y: l.data }, all.length) }
     }
-    say(this.#test, test); set(this.#test, { x: l.wide ? l.test(0) - l.testW / 2 : l.pad, y: l.testY - l.testW * 0.5 - (l.wide ? 16 : 9), opacity: seen * ease(tests) })
+    say(this.#test, l.wide ? test : ''); set(this.#test, { x: l.test(0) - l.testW / 2, y: l.server + l.band + 27, opacity: seen * ease(tests) })
     // Every machine of the run has its mark in one row, in the order in which they were made: filled while it runs, an outline when it is gone, faint before it is there.
     let made = 0, running = 0
     for (const q of all) {
@@ -105,21 +105,21 @@ export class Room {
   #store(l: Layout, key: string, q: Machine, at: Place, r: number, here: number, dim: number, name: string, run: 'wish' | 'update', beside: boolean): void {
     const d = this.#drum(key, q, () => this.#words(q, machinesOf[run].length, run)), k = ease(here)
     set(d.g, { transform: `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${lerp(0.4, 1, k).toFixed(3)})`, opacity: k * dim * clamp((l.H - l.ground - 60) / 120), visibility: 'visible' }); set(d.body, { d: drum(r) }); set(d.lid, { d: rim(r) })
-    say(d.name, name); set(d.name, beside ? { x: -r - 12, y: 5, 'text-anchor': 'end' } : { x: 0, y: r + 19, 'text-anchor': 'middle' })
+    say(d.name, name); set(d.name, { x: -r - (beside ? 12 : 9), y: 5, 'text-anchor': 'end' })
   }
   #app(key: string, q: Machine, x: number, y: number, w: number, picture: string, here: number, show: number, name: string, state: string, colour: string, a: Alive, l: Layout, of: number, differs: number[][]): void {
-    const t = this.#tile(key, q, () => this.#words(q, of, key.startsWith('wish') ? 'wish' : 'update')), h = w * (w > 74 ? 1.02 : 0.86), k = ease(a.in), sink = ease(a.out), p = this.#place(l, q.n, of)
+    const t = this.#tile(key, q, () => this.#words(q, of, key.startsWith('wish') ? 'wish' : 'update')), h = w * (w > 74 ? 1.02 : 1.08), k = ease(a.in), sink = ease(a.out), p = this.#place(l, q.n, of)
     // A machine that is removed sinks to its place in the trace.
     const cx = lerp(x, p.x + p.w / 2, sink), cy = lerp(y, p.y + p.h / 2, sink * sink), scale = lerp(0.35, 1, k) * lerp(1, p.w / w, sink)
     set(t.g, { transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${scale.toFixed(3)})`, opacity: k * show * (1 - sink * 0.3), visibility: 'visible' })
     // A rounded square in the colour of whose it is, with its page in it and its name under the page.
-    const box = { x: -w / 2, y: -h / 2, width: w, height: h }, files = picture === 'files', wrong = picture === 'wrong', edge = w * 0.055, pw = w - edge * 2, ph = pw * 0.75, talks = w > 74, page = { x: -pw / 2, y: -h / 2 + edge, width: pw, height: talks ? ph : h - edge * 2 }
+    const box = { x: -w / 2, y: -h / 2, width: w, height: h }, files = picture === 'files', wrong = picture === 'wrong', edge = w * 0.055, pw = w - edge * 2, ph = pw * 0.75, talks = w > 57, page = { x: -pw / 2, y: -h / 2 + edge, width: pw, height: talks ? ph : h - edge * 2 }
     set(t.frame, { ...box, rx: w * 0.15, fill: colour }); set(t.back, { ...page, rx: w * 0.1, fill: files ? '#191b37' : wrong ? '#fff1ee' : '#faf9f5' })
     const mid = page.y + page.height / 2, u = page.height * 0.2
     if (files || wrong) { set(t.page, { visibility: 'hidden' }); set(t.sign, { transform: `translate(0 ${mid.toFixed(1)})`, d: files ? `M${-u * 0.7} ${-u}L${-u * 1.7} 0L${-u * 0.7} ${u}M${u * 0.7} ${-u}L${u * 1.7} 0L${u * 0.7} ${u}` : `M${-u} ${-u}L${u} ${u}M${u} ${-u}L${-u} ${u}`, stroke: files ? colour : '#d63a24', 'stroke-width': clamp(w * 0.055, 2.5, 7) }) }
     else { set(t.sign, { d: FAR }); set(t.page, { ...page, visibility: 'inherit' }); const href = `/mini/${picture}.webp`; if (t.page.getAttribute('href') !== href) t.page.setAttribute('href', href); t.page.style.clipPath = `inset(0 round ${(w * 0.1).toFixed(1)}px)` }
     const f = pw / 640, more = 6; set(t.mark, { d: differs.length && talks ? differs.filter((d) => d[1]! + d[3]! < 470).map(([mx, my, mw, mh]) => `M${((mx! - more) * f - pw / 2).toFixed(1)} ${((my! - more) * f + page.y).toFixed(1)}h${((mw! + more * 2) * f).toFixed(1)}v${((mh! + more * 2) * f).toFixed(1)}h${(-(mw! + more * 2) * f).toFixed(1)}Z`).join('') : FAR, stroke: '#d63a24', 'stroke-width': 1.6 })
-    const two = state !== '' && w > 104; say(t.name, talks ? name : ''); set(t.name, { y: page.y + page.height + (h / 2 - page.y - page.height) * (two ? 0.45 : 0.66), 'font-size': clamp(w * 0.115, 12, 17) }); say(t.state, two ? state : ''); set(t.state, { y: page.y + page.height + (h / 2 - page.y - page.height) * 0.86 })
+    const two = state !== '' && w > 104; say(t.name, talks ? name : ''); set(t.name, { y: page.y + page.height + (h / 2 - page.y - page.height) * (two ? 0.45 : 0.66), 'font-size': clamp(w * 0.115, 11.5, 17) }); say(t.state, two ? state : ''); set(t.state, { y: page.y + page.height + (h / 2 - page.y - page.height) * 0.86 })
     void here
   }
 }

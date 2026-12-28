@@ -121,6 +121,8 @@ def the_wish():
             "check_steps": int(runs[0][0]), "without": red, "link": kept["build"]["check"]["names"]["links"][0],
             "files": [change["file"] for change in kept["build"]["change"]], "cards": cards,
             "views": sum(map(int, one(text, rf"^\s+ok  while it is built: \S+ has the normal app, (\d+) times in the tab that is still open, and in (\d+) new ones\n    ok  {kept['author']} ", "who looked meanwhile"))),
+            # Each of these lines is two pages: one in a new tab, and one in the tab that is still open.
+            "views_before": 2 * len(re.findall(r"^    ok  before: \S+ has the normal app, in a new tab and in the one that is still open$", text, re.M)),
             "checks": int(one(text, r"^(\d+) checks, 0 failed, \d+ s$", "the checks of the script")),
             "places": {"asked": build, "without": worlds[:2], "with": worlds[2:4], "tried": trial, "end": after},
             "lines": [[op["at"], op["kind"].split("/")[-1], len(op["made"]) or len(op["removed"])] for op in listed
@@ -247,6 +249,13 @@ def the_update():
             "stopped_at": [f["check_failed"]["observed"]["path"] for f in was["failures"].values()],
             "old_is": (was["old_version"] or {}).get("safety"), "asked_the_owner": last["found"].get("comparison") == "looks_different",
             "published": begins, "five": five.get(author[old], [])}
+        # The owner's question, if this wish needed one, with who answered it and what they were shown.
+        if last["found"].get("comparison") == "looks_different":
+            yes = last["owner"]
+            if not yes or not yes["is_fine"]:
+                raise Missing(f"{old} looks different, came along, and nobody said yes")
+            title, pairs = one(text, rf'^\s+{old}: asked "([^"]+)", (\d+) pairs of pages with content, said yes', f"the question about {old}")
+            people[author[old]]["question"] = {"title": title, "pairs": int(pairs), "by": yes["by"], "also_unseen": yes["also_unseen"]}
     if set(people) != set(WHO.values()):
         raise Missing("the update isn't about the four people of the page")
     views = views_of(listed, copy["at"] - 1, switch["at"], versions, author, record)

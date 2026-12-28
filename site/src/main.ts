@@ -12,7 +12,7 @@ import { find, s, say, set } from './dom'
 const el = <T extends Element>(id: string, kind: { new (): T }): T => find(`#${id}`, kind)
 const stage = el('stage', HTMLElement), ink = el('ink', HTMLCanvasElement), svg = el('scene', SVGSVGElement), title = el('title', HTMLElement), see = el('see', HTMLElement), behind = el('behind', HTMLElement), turn = el('turn', HTMLButtonElement)
 const above = el('above', HTMLElement), below = el('below', HTMLElement), app = el('app', HTMLElement), whoseApp = el('whose', HTMLElement), people = el('people', HTMLElement), ground = el('ground', HTMLButtonElement)
-const at = el('at', HTMLInputElement), core = el('core', SVGSVGElement), steps = el('steps', HTMLOListElement), origin = el('origin', HTMLElement), playShape = el('play-shape', SVGPathElement), play = el('play', HTMLButtonElement), tip = el('tip', HTMLElement)
+const at = el('at', HTMLInputElement), core = el('core', SVGSVGElement), steps = el('steps', HTMLOListElement), origin = el('origin', HTMLElement), originRun = el('origin-run', HTMLElement), testSays = el('test-now', HTMLElement), playShape = el('play-shape', SVGPathElement), play = el('play', HTMLButtonElement), tip = el('tip', HTMLElement)
 const zoomBox = el('zoom', HTMLElement), zoomTitle = el('zoom-title', HTMLElement), zoomSays = el('zoom-says', HTMLElement), zoomCode = el('zoom-code', HTMLAnchorElement), zoomRaw = el('zoom-raw', HTMLAnchorElement), zoomDots = el('zoom-dots', HTMLElement), whens = el('whens', HTMLElement), close = el('close', HTMLButtonElement)
 const REPO = 'https://github.com/Bogzx/virtax-hackathon/blob/main/'
 
@@ -29,9 +29,9 @@ const strips = Object.fromEntries(PEOPLE.map((who) => {
   const b = document.createElement('button'), words = document.createElement('span'), name = document.createElement('b'), how = document.createElement('em'); b.type = 'button'; b.className = 'strip'; b.style.setProperty('--whose', WHOSE[who]); name.textContent = NAMES[who]; how.textContent = HOW[update.people[who].how] ?? ''; b.append(words, name, how); people.append(b)
   b.addEventListener('click', () => { chosen = chosen === who ? null : who; when = null; touch() })
   b.addEventListener('pointerenter', () => { lit = who; touch() }); b.addEventListener('pointerleave', () => { lit = null; touch() })
-  return [who, { b, words }]
-})) as Record<Who, { b: HTMLButtonElement; words: HTMLElement }>
-const doors = Object.fromEntries((Object.keys(PARTS) as Zone[]).map((z) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'into'; b.textContent = z === 'five' ? 'Look into it' : 'Look into it'; b.setAttribute('aria-label', `Look into it: ${PARTS[z].title}`); b.addEventListener('click', () => enter(z)); stage.append(b); return [z, b] })) as Record<Zone, HTMLButtonElement>
+  return [who, { b, words, how }]
+})) as Record<Who, { b: HTMLButtonElement; words: HTMLElement; how: HTMLElement }>
+const doors = Object.fromEntries((Object.keys(PARTS) as Zone[]).map((z) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'into'; b.innerHTML = '<span>Look into it</span>'; const short = document.createElement('i'); short.textContent = PARTS[z].title; b.append(short); b.classList.toggle('named', z === 'server' || z === 'doorman'); b.setAttribute('aria-label', `Look into it: ${PARTS[z].title}`); b.addEventListener('click', () => enter(z)); stage.append(b); return [z, b] })) as Record<Zone, HTMLButtonElement>
 
 const looking = (m: Moment): Who | null => chosen ?? m.beat.who ?? null
 function place(l: Layout, x: number, y: number): Place { const k = camera.k; return { x: (x - camera.x) * k + l.W / 2, y: (y - camera.y) * k + l.H / 2 } }
@@ -39,8 +39,8 @@ function place(l: Layout, x: number, y: number): Place { const k = camera.k; ret
 function windowAt(l: Layout, m: Moment): Rect {
   const large = fore.value, head = l.wide ? 38 : 30
   if (l.wide) {
-    const from = l.trunk + l.outer + l.paper / 2 + 26, right = l.W - l.pad - (1 - large) * clamp(view.value * 2) * 96, small = Math.min(right - from, 500, Math.max(0, (l.ground - 92 - head - 20) * 1.6)), big = right - (l.pad + l.outer * 2 + l.paper + 34), w = Math.max(0, lerp(small, big, large))
-    const h = Math.min(w / 1.6, l.ground - 92 - head - 26), y = lerp(clamp((l.ground - h - head) / 2 - 10, 80, 999), 84, large); return { x: right - w - (1 - large) * Math.max(0, (right - from - small) / 2), y, w, h: h + head }
+    const both = clamp(view.value * 2), from = l.trunk + l.outer + lerp(l.paper / 2, 44, both) + 26, right = l.W - l.pad, small = Math.min(right - from, lerp(500, 660, both)), big = right - (l.pad + l.outer * 2 + l.paper + 30), w = Math.max(0, lerp(small, big, large)), top = lerp(84, 66, both * (1 - large))
+    const h = Math.max(0, Math.min(w / 1.6, l.ground - top - head - lerp(26, 52, both))), y = lerp(lerp(clamp((l.ground - h - head) / 2 - 10, 80, 999), top, both), 84, large); return { x: right - w - (1 - large) * Math.max(0, (right - from - small) / 2), y, w, h: h + head }
   }
   const top = above.offsetTop + above.offsetHeight + 12, h = Math.max(0, Math.min(l.ground - top - (view.value < 0.4 ? l.tall * 0.86 : 16) - head, (l.W - 32) / 1.45)), w = Math.min(l.W - 32, Math.max(h * 1.6, l.W - 32)); void m
   return { x: (l.W - w) / 2, y: top, w, h: h + head }
@@ -48,7 +48,8 @@ function windowAt(l: Layout, m: Moment): Rect {
 function drawWindow(l: Layout, m: Moment, r: Rect): void {
   const who = looking(m), inWish = m.beat.run === 'wish' && (chosen === null || chosen === 'iona'), moved = m.beat.run === 'update' && doneOf(m, 'switch') > 0.4, head = l.wide ? 38 : 30
   let what: Shown, name: string, colour: Whose = who ?? 'everyone'
-  if (inWish) {
+  if (m.beat.id === 'asks' && chosen === null) { what = { kind: 'pair', who: 'mira' }; name = 'Toma is asked about Mira’s wish'; colour = 'mira' }
+  else if (inWish) {
     const block = [[64, 428, 196, 48], [312, 492, 904, 400]], own = [[64, 285, 196, 48], [312, 350, 904, 460]]
     if (m.index < indexOf('try')) { what = { kind: 'page', who: 'everyone', when: 'before' }; name = 'The normal app, as Toma sees it'; colour = 'everyone' }
     else if (m.beat.id === 'try' && m.t < 0.4) { what = { kind: 'picture', file: '01-parent-1-ready', alt: 'Our page “Your wish is ready to try”, with what the AI decided', wish: [], near: { x: 290, y: 60, phone: [340, 70], across: 1190 } }; name = 'Iona’s wish is ready' }
@@ -58,21 +59,23 @@ function drawWindow(l: Layout, m: Moment, r: Rect): void {
     const which = when ?? (moved ? 'after' : 'before'); what = { kind: 'page', who: who ?? (moved ? 'mira' : 'everyone'), when: which }; if (!who && moved) colour = 'mira'
     const w = who ?? (moved ? 'mira' : null); name = w ? `${NAMES[w]}’s app` : 'The normal app, as Toma sees it'; name += which === 'after' && w !== 'cai' ? ', release 2' : ', release 1'
   }
-  shown.show(what); say(whoseApp, name); app.style.setProperty('--whose', WHOSE[colour]); shown.fit(r.w, fore.value)
+  above.style.width = l.wide && fore.value > 0.5 && l.ground > l.H * 0.62 ? `${Math.max(l.textW, r.x - l.pad - 26)}px` : ''
+  shown.show(what); say(whoseApp, name); app.style.setProperty('--whose', WHOSE[colour]); shown.fit(r.w, Math.max(fore.value, l.wide ? clamp(view.value * 2) : 0))
   whens.hidden = !(moved && (l.wide ? fore.value > 0.5 : true)); for (const b of whens.querySelectorAll('button')) b.setAttribute('aria-pressed', String((when ?? 'after') === b.value))
-  const seen = clamp((l.ground - (l.wide ? 200 : 210)) / 90) * (1 - into.value); app.style.transform = `translate(${r.x}px, ${r.y}px)`; app.style.width = `${r.w}px`; app.style.height = `${r.h}px`; app.style.opacity = String(seen); app.style.visibility = seen > 0.01 && r.h > head + 30 ? 'visible' : 'hidden'
+  // On a phone there is room for the window or for what is behind it.
+  const seen = (l.wide ? clamp((l.ground - 200) / 90) : clamp(1 - view.value * 4)) * (1 - into.value); app.style.transform = `translate(${r.x}px, ${r.y}px)`; app.style.width = `${r.w}px`; app.style.height = `${r.h}px`; app.style.opacity = String(seen); app.style.visibility = seen > 0.01 && r.h > head + 30 ? 'visible' : 'hidden'
 }
 
 function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hung'], seen: number): void {
-  const inWish = m.beat.run === 'wish', small = l.ground < l.H * 0.62 || !l.wide, focus = looking(m)
+  const inWish = m.beat.run === 'wish', small = l.ground < l.H * 0.62 || !l.wide, focus = m.beat.id === 'asks' ? chosen ?? 'mira' : looking(m)
   for (const who of PEOPLE) {
-    const { b, words } = strips[who], up = growth(m, who).up, there = inWish ? who === 'iona' : hung[who].grown > 0.75, sentence = inWish && who === 'iona' ? wish.sentence : update.people[who].sentence
+    const { b, words, how } = strips[who], up = growth(m, who).up, there = inWish ? who === 'iona' : hung[who].grown > 0.75, sentence = inWish && who === 'iona' ? wish.sentence : update.people[who].sentence
     // The first wish is written beside the button. Then it is pinned to the trunk, and in the end it hangs from the branch that has grown for it.
     const start = inWish ? 1 - ease((m.p - indexOf('red')) * 5) : 0, pinned = inWish ? 1 - ease(doneOf(m, 'keep') * 1.5) : 0
-    const written = m.index === 0 ? clamp(m.t * 1.35) : 1, open = !small || (who === focus && l.wide) || start > 0.3
-    const width = start > 0.3 ? Math.min(l.wide ? 250 : 210, l.textW) : open ? (small ? 150 : l.paper) : l.wide ? 86 : 62; b.style.width = `${width}px`; b.classList.toggle('folded', !open); b.classList.toggle('large', start > 0.3); b.classList.toggle('told', !inWish && doneOf(m, 'switch') > 0.5)
+    const written = m.index === 0 ? clamp(m.t * 1.35) : 1, open = !small || start > 0.3
+    const width = start > 0.3 ? Math.min(l.wide ? 250 : 210, l.textW) : open ? (small ? 150 : l.paper) : l.wide ? 86 : 62; b.style.width = `${width}px`; b.classList.toggle('folded', !open); b.classList.toggle('large', start > 0.3 && !small); const asks = m.beat.id === 'asks', asked_ = asks && update.people[who].asked_the_owner, told = asks || (!inWish && doneOf(m, 'switch') > 0.5); b.classList.toggle('told', told); b.classList.toggle('short', told && who !== focus); say(how, asks ? (asked_ ? 'looks different' : '') : HOW[update.people[who].how] ?? '')
     say(words, sentence.slice(0, Math.ceil(sentence.length * written)) || ' ')
-    const tipAt = hung[who].at, hang = { x: tipAt.x, y: tipAt.y + 6 }, nail = { x: l.trunk + 2, y: l.ground - l.tall * 0.4 }, desk = { x: l.pad + width / 2 + 3, y: above.offsetTop + see.offsetTop + see.offsetHeight + (l.wide ? 24 : 12) }
+    const tipAt = hung[who].at, hang = { x: tipAt.x, y: tipAt.y + hung[who].line }, nail = { x: l.trunk + 2, y: l.ground - l.tall * 0.4 }, desk = { x: l.pad + width / 2 + 3, y: above.offsetTop + see.offsetTop + see.offsetHeight + (small ? 12 : 24) }
     let x = lerp(hang.x, nail.x, pinned), y = lerp(hang.y, nail.y, pinned); x = lerp(x, desk.x, start); y = lerp(y, desk.y, start)
     const tilt = { mira: -2.4, iona: 1.7, cai: -1.7, elia: 2.3 }[who] + Math.sin(up * Math.PI * 3) * 7 * (1 - up); b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%) rotate(${tilt.toFixed(2)}deg)`
     const o = there ? (start > 0.3 ? 1 : seen) : 0; b.style.opacity = String(o); b.style.visibility = o > 0.02 ? 'visible' : 'hidden'; b.style.zIndex = who === focus ? '3' : who === 'mira' || who === 'cai' ? '2' : '1'; b.setAttribute('aria-pressed', String(!inWish && focus === who))
@@ -80,18 +83,19 @@ function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hun
 }
 
 function drawWords(l: Layout, m: Moment): void {
-  const first = m.index === 0, waits = !!m.beat.turn && !player.playing && (m.t > 0.88 || first), high = l.ground < (l.wide ? 210 : 170)
-  title.hidden = !first || (l.wide ? false : l.ground < l.H * 0.6); say(see, m.beat.see); say(behind, m.beat.behind); see.classList.toggle('lead', first)
-  turn.hidden = !waits; if (m.beat.turn) say(turn, m.beat.turn); turn.classList.toggle('after-paper', first)
+  const first = m.index === 0, waits = !!m.beat.turn && (player.auto ? m.t > 0.55 : !player.playing && (m.t > 0.88 || first)), high = l.ground < (l.wide ? 210 : 170)
+  title.hidden = !first || l.ground < l.H * 0.6; above.classList.toggle('tight', l.ground < l.H * 0.62); say(see, m.beat.see); say(behind, m.beat.behind); see.classList.toggle('lead', first)
+  turn.hidden = !waits; if (m.beat.turn) say(turn, m.beat.turn); turn.classList.toggle('after-paper', first); turn.classList.toggle('soon', player.auto && player.playing)
+  const alone = !l.wide && m.beat.focus === 'tests', now = testNow(m); say(testSays, now); testSays.hidden = !alone || now === ''
   above.style.opacity = String((high ? 0 : 1) * (1 - into.value)); above.style.visibility = high || into.value > 0.98 ? 'hidden' : 'visible'
   const dark = clamp((l.H - l.ground - 90) / 120); below.style.opacity = String(dark * (1 - into.value)); below.style.visibility = dark > 0.02 && into.value < 0.98 ? 'visible' : 'hidden'; below.style.transform = `translateY(${l.server + (l.wide ? l.band + 18 : -76)}px)`
   // Behind it, the button of the visitor's turn stands under the lower sentence.
   if (high && waits && into.value < 0.5) below.append(turn); else if (turn.parentElement !== above) above.append(turn)
-  for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'Doorman'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: dark * (e === dataName && !l.wide ? 0 : 1) }) }
+  for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'Doorman'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: l.wide ? dark : 0 }) }
 }
 function drawDoors(l: Layout, m: Moment): void {
-  const dark = clamp((l.H - l.ground - 200) / 120), room_ = l.wide ? 104 : 92, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Compare' && m.beat.who !== 'cai' && m.beat.who !== undefined
-  const where: Record<Zone, [number, number, boolean]> = { server: [l.pad + (l.wide ? 122 : 100), l.server + l.band / 2, true], doorman: [l.pad + (l.wide ? 122 : 100), l.door + l.band / 2, true], snapshot: [l.snapshot.x + l.drum * 1.05 + 10, l.data, inUpdate && l.wide && doneOf(m, 'copy') > 0.6 && m.index < indexOf('switch')], five: [l.wide ? l.test(4) + l.testW / 2 - room_ : l.W - l.pad - 92, l.testY - l.testW * 0.5 - (l.wide ? 22 : 40), five], switch: [l.wide ? l.store.x + l.drum * 1.25 + 12 : l.W - 110, l.data, m.beat.step === 'Switch'] }
+  const dark = clamp((l.H - l.ground - 200) / 120), live = l.wide || tests.target < 0.5, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Compare' && m.beat.who !== 'cai' && m.beat.who !== undefined
+  const where: Record<Zone, [number, number, boolean]> = { server: [l.wide ? l.pad + 122 : 10, l.server + l.band / 2, live && (l.wide || turn.parentElement !== below || turn.hidden !== false)], doorman: [l.wide ? l.pad + 122 : 10, l.door + l.band / 2, live], snapshot: [l.snapshot.x - 46, l.data + l.drum + 46, inUpdate && l.wide && l.H - l.ground > 560 && doneOf(m, 'copy') > 0.6 && m.index < indexOf('switch')], five: l.wide ? [l.test(0) - l.testW / 2 + 254, l.server + l.band + 21, five] : [l.W - l.pad - 100, below.offsetTop + l.server - 76 + testSays.offsetTop + testSays.offsetHeight / 2, five], switch: [l.wide ? l.store.x + l.drum * 1.25 + 12 : l.W - 110, l.data, m.beat.step === 'Switch'] }
   for (const z of Object.keys(where) as Zone[]) { const [x, y, there] = where[z], o = there ? dark * (1 - into.value * 1.5) : 0, b = doors[z]; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-50%)`; b.style.opacity = String(clamp(o)); b.style.visibility = o > 0.05 ? 'visible' : 'hidden' }
 }
 
@@ -103,6 +107,18 @@ function tellZone(): void {
   el('zoom-back', HTMLButtonElement).disabled = zoneStep === 0; say(el('zoom-next', HTMLButtonElement), zoneStep === z.steps.length - 1 ? 'Back out' : 'Next'); touch()
 }
 
+/** Nobody presses "play" on a page that they don't know yet: after two seconds the story begins by itself, and it stops at the first touch. */
+function softly(): void {
+  const begin = window.setTimeout(() => { if (resting && !document.hidden) { player.auto = true; player.play() } }, 2000)
+  const stop = (e: Event): void => {
+    window.clearTimeout(begin); removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true)
+    if (!player.auto) return
+    player.auto = false
+    // The button that says "Pause" does it by itself.
+    if (!(e.target instanceof Node && play.contains(e.target) && (e.type === 'pointerdown' || ['Enter', ' '].includes((e as KeyboardEvent).key)))) player.pause()
+  }
+  addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true)
+}
 let asked = 0, was = 0, clock = 0, resting = true
 function ask(): void { if (!asked) asked = requestAnimationFrame(frame) }
 function frame(now: number): void {
@@ -126,7 +142,7 @@ function paint(): void {
   if (step && Array.isArray(step.lit)) { const on = step.lit; for (const t of roots.tests) if (!on.includes(t.n)) t.dim *= 0.25 }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - camera.x * k), dpr * (H / 2 - camera.y * k))
   const sky = l.wide ? clamp((l.ground - 130) / 110) : clamp((l.ground - 120) / 90); const tree = sky > 0.01 ? drawTree(g, l, m, clock, pointer, person, sky) : null
-  drawRoots(g, l, m, roots, tree?.trunkW ?? 20, seen, person, clock)
+  drawRoots(g, l, m, roots, tree?.trunkW ?? 20, seen, person, clock, tests.value)
   const t = `translate(${(W / 2 - camera.x * k).toFixed(2)} ${(H / 2 - camera.y * k).toFixed(2)}) scale(${k.toFixed(4)})`; set(world, { transform: t }); set(worldOver, { transform: t })
   if (tree) drawStrips(l, m, tree.hung, sky * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
   drawDoors(l, m)
@@ -136,7 +152,7 @@ function paint(): void {
   close.hidden = chosen === null
   at.value = String(toLine(m.p)); at.setAttribute('aria-valuetext', `${m.beat.step}. ${m.beat.see}`); steps.querySelectorAll('li').forEach((li, i) => { if (STEPS[i] === m.beat.step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current') })
   set(playShape, { d: player.playing ? 'M5.5 4h3v12h-3zM11.5 4h3v12h-3z' : 'M6 4v12l10-6z' }); play.setAttribute('aria-label', player.playing ? 'Pause' : 'Play')
-  const run = m.beat.run === 'wish' ? wish : update; say(origin, `Replay of ${m.beat.run === 'wish' ? 'a stored run' : 'a second stored run'} on virtax ${run.virtax}, ${run.date.slice(8, 10)} December 2026. The people were test programs. Each pulse is a page that was opened, each bar the machines that ran, in the order of our ledger.`); origin.classList.toggle('second', m.beat.run === 'update')
+  const run = m.beat.run === 'wish' ? wish : update; say(originRun, `Replay of ${m.beat.run === 'wish' ? 'a stored run' : 'a second stored run'} on virtax ${run.virtax}, ${run.date.slice(8, 10)} December 2026. The people were test programs.`); origin.classList.toggle('second', m.beat.run === 'update')
 }
 
 /* The time line: how many machines run, by whose they are. It is the ledger's order and not a time. */
@@ -170,12 +186,12 @@ ground.addEventListener('pointerdown', (e) => {
 ground.addEventListener('click', () => { if (dragged) { dragged = false; return } toView(view.target > 0.75 ? 0 : view.target > 0.25 ? 1 : 0.5) })
 stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const r = stage.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top } } }); stage.addEventListener('pointerleave', () => { pointer = null })
 new ResizeObserver(() => { const r = stage.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; ink.width = Math.round(W * d); ink.height = Math.round(H * d); paint() }).observe(stage)
-new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
+new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; if (!resting && player.playing) player.pause(); touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
 void document.fonts.ready.then(touch); player.on(touch)
 // The address can hold a place, so that a moment can be shared and photographed: #p=8.5&view=both&into=five&step=3&who=mira
 const hash = new URLSearchParams(location.hash.slice(1)), p = Number(hash.get('p')), v = hash.get('view'), i = hash.get('into'), w = hash.get('who')
 if (v !== null && v in VIEW) toView(VIEW[v]!, true)
-if (hash.has('p') && Number.isFinite(p)) { player.seek(Math.min(p, LAST)); const f = player.moment.beat.focus === 'tests' ? 1 : 0; tests.to(f, true); fore.to(player.moment.index > 0 && view.target < 0.2 ? 1 : 0, true) } else if (calm.matches) player.seek(0.92); else player.play()
+if (hash.has('p') && Number.isFinite(p)) { player.seek(Math.min(p, LAST)); const f = player.moment.beat.focus === 'tests' ? 1 : 0; tests.to(f, true); fore.to(player.moment.index > 0 && view.target < 0.2 ? 1 : 0, true) } else if (calm.matches) player.seek(0.92); else { player.seek(0.8); softly() }
 if (w !== null && (PEOPLE as string[]).includes(w)) chosen = w as Who
 if (i !== null && i in PARTS) { enter(i as Zone); zoneStep = clamp(Number(hash.get('step') ?? 0), 0, PARTS[i as Zone].steps.length - 1); into.to(1, true); tests.to(i === 'five' ? 1 : 0, true); tellZone() }
 ask()

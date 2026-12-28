@@ -4,6 +4,8 @@ import { BEATS, LAST, clamp, momentAt, type Moment } from './story'
 export class Player {
   p = 0
   playing = false
+  /** The story began by itself: it goes on past the visitor's turns, until the visitor touches something. */
+  auto = false
   /** Set when the visitor has taken their turn, so that the story goes on past it. */
   #passed = -1
   #last = 0
@@ -29,15 +31,16 @@ export class Player {
   pause(): void { this.playing = false; cancelAnimationFrame(this.#frame); this.tell() }
   play(): void {
     if (this.p >= LAST - 0.01) this.p = 0
-    if (this.waiting) { this.turn(); return }
+    if (this.waiting && !this.auto) { this.turn(); return }
     this.playing = true; this.#last = performance.now(); cancelAnimationFrame(this.#frame)
     const tick = (now: number): void => {
       if (!this.playing) return
-      const before = momentAt(this.p), dt = Math.min(0.05, (now - this.#last) / 1000)
+      const before = momentAt(this.p), slow = this.auto && before.beat.turn && before.t > 0.8 ? 0.3 : 1, dt = Math.min(0.05, (now - this.#last) / 1000) * slow
       this.#last = now
       let p = this.p + dt / before.beat.seconds
-      const stop = before.index + (before.beat.turn && this.#passed < before.index ? 0.9 : 1)
-      if (before.beat.turn && this.#passed < before.index && p >= stop) { p = stop; this.playing = false }
+      const stop = this.auto ? Infinity : before.index + (before.beat.turn && this.#passed < before.index ? 0.9 : 1)
+      if (this.auto && before.beat.turn && p >= before.index + 1) this.#passed = before.index
+      else if (!this.auto && before.beat.turn && this.#passed < before.index && p >= stop) { p = stop; this.playing = false }
       if (p >= LAST) { p = LAST; this.playing = false }
       this.p = p; this.tell()
       if (this.playing) this.#frame = requestAnimationFrame(tick)

@@ -26,8 +26,8 @@ export const PARTS: Record<Zone, Part> = {
     { says: 'The old app runs twice. Whatever differs between these two is only noise.', lit: [0, 1] },
     { says: 'The old app with Mira’s wish shows what the wish adds.', lit: [2] },
     { says: 'The new app shows what the release changes for everybody. Marked in red: a new line in the menu, “Upcoming work”.', lit: [3] },
-    { says: 'The new app with the wish has to show both. Marked in red: the words that Mira’s old page didn’t have. If a difference can’t be explained, the owner is asked.', lit: [4] },
-    { says: 'It still makes mistakes. Of 20 harmless changes that we planted, it stopped 11.', lit: [0, 1, 2, 3, 4] }] },
+    { says: 'The new app with the wish has to show both. Marked in red: the words that Mira’s old page didn’t have. Here the rest looked different, so the owner was asked.', lit: [4] },
+    { says: 'It still makes mistakes. Of 20 harmless changes that we planted, it stopped 7, and it asked a person about 12 more.', lit: [0, 1, 2, 3, 4] }] },
   switch: { title: 'The switch', p: indexOf('switch') + 0.12, scale: 1.45, code: 'crates/updates/src/switch/mod.rs', raw: RAW, at: (l) => ({ x: l.store.x, y: (l.app + l.data) / 2 }), steps: [
     { says: 'Pages and saves are held. The live database stands still, and virtax takes a point of it. That is the way back.', lit: 'store' },
     { says: 'The data are changed to the new release, under one lock.', lit: 'store' },
