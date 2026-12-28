@@ -495,7 +495,8 @@ State them plainly. The README and the video script are written from this file.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
-  **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
+  **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman
+  (until 28 December 2026 its stand-in let the pages of the app through one after the other, so no two pages ever ran together in these runs), and
   how the wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
@@ -683,7 +684,8 @@ State them plainly. The README and the video script are written from this file.
   both on 28 December 2026. The first one failed at the first page, by a mistake of ours. The second one passed: two test programs in the place
   of people made the same wish, one kept it, and one said no ([both runs](../evidence/team-app-wishes/README.md#on-virtax)).
   The app is ours too, and its people are invented.
-  - Not shown on virtax: an update of this app, and more than two people. The wish says "what is due first on top": its own test checked that there,
+  - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in one run only, in containers
+    (below). The wish says "what is due first on top": its own test checked that there,
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
   - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.

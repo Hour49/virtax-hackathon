@@ -4,7 +4,7 @@
 
 **Of six runs, four passed, one failed and one was stopped.** In each of the four: 1,160 presses, no save lost, none there twice, and nothing of another team on 2,996 pages. In 240 of the presses somebody moved a task that somebody else had moved a moment before, and all of them were told so.
 
-| Run | Began | Ended | From the first wish to 16 versions, behind the same queue | "The app is starting" seen | Rows of the database in the raw file |
+| Run | Began | Ended | From the first wish to 16 versions (no time of the product) | "The app is starting" seen | Rows of the database in the raw file |
 |---|---|---|---|---|---|
 | 1 | 13:12 | passed, 326 s | 269 s | 0 | no |
 | 2 | 13:19 | **failed** after 151 s, before any save | - | yes, see below | no |
@@ -23,7 +23,7 @@
 
 ## Run 8, with the repaired test: up to 24 saves at the same time
 
-On the same day we repaired the test, so that the pages of the app run together. **The first run after that passed.** It began at 15:25 and took 138 s, 120 s of them from the first wish to 16 versions.
+On the same day we repaired the test, so that the pages of the app run together. **The first run after that passed.** It began at 15:25 and took 138 s, 120 s of them from the first wish to 16 versions. That is no time of the product, in none of the runs: virtax is a fake here and the answers of the AI are stored, and before run 8 our queue was in it too.
 
 - **24 saves were open at the same time** at most, counted from the app's question to our answer. Under 4 the test fails. We had written that number down before.
 - Again 1,160 presses, 680 rows in the database, no save lost, none there twice, and nothing of another team on 2,996 pages. All 240 people who moved a task that somebody else had just moved were told so, and none of these moves was saved.
