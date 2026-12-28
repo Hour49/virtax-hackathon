@@ -92,8 +92,8 @@
   </style>
   <div id="root" class="wt-scene" data-composition-id="against" data-width="1920" data-height="1080">
     <svg id="ag-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
-      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
-      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M1444 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M1444 -10 V100" />
     </svg>
     <div id="ag-earth" class="wt-earth wt-room">
       <div class="wt-in">
@@ -122,7 +122,7 @@
           <div class="ag-units small">
             <i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
           </div>
-          <div class="ag-what">attack scenes still work. 26 are stopped, for 3 we can’t show by what.</div>
+          <div class="ag-what">attack scenes still work. 26 are stopped. 3 were stopped or not tried, and we can’t show by what.</div>
           <div class="ag-file">evidence/attacks/README.md</div>
         </div>
         <div class="ag-also" id="ag-also-1" style="left: 96px">Of ten wishes, nine were built. 2 or 3 were right in every line: two AI judges differ.</div>
@@ -139,20 +139,20 @@
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("against");
       tl.fromTo(".ag-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power2.out" }, S.g1.at);
+      // Each column comes whole with its sentence: its number, its squares, its text, its file and the other half
+      // under it, within a third of a second. Nothing of a column stands before the voice comes to it. The third
+      // comes in the pause before its short sentence, so that its line can be read.
       [
-        ["#ag-1", S.g1.at + 0.9],
-        ["#ag-2", S.g2.at + 0.2],
-        ["#ag-3", S.g2.at + 2.6], // before its sentence, so that its line can be read
-      ].forEach(([col, at]) => {
+        ["1", S.g1.at + 0.9],
+        ["2", S.g2.at],
+        ["3", S.g2.end + 0.05],
+      ].forEach(([n, at]) => {
+        const col = "#ag-" + n;
         tl.fromTo(col + " .ag-n", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, at);
-        tl.fromTo(col + " .ag-units i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.2, stagger: 0.03, ease: "back.out(2)" }, at + 0.25);
-        tl.fromTo(col + " .ag-what, " + col + " .ag-file", { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.6);
+        tl.fromTo(col + " .ag-units i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.2, stagger: 0.02, ease: "back.out(2)" }, at + 0.1);
+        tl.fromTo(col + " .ag-what, " + col + " .ag-file", { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.15);
+        tl.fromTo("#ag-also-" + n, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, at + 0.3);
       });
-      // The other halves: the ten wishes while the first number is said, the cost in memory after it, and the price
-      // of the repairs with the number that it belongs to. Each stands as long as its words need.
-      tl.fromTo("#ag-also-1", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g1.at + 2.6);
-      tl.fromTo("#ag-also-3", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g1.end);
-      tl.fromTo("#ag-also-2", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.g2.at + 1.2);
       tl.set({}, {}, WT.length("against"));
       window.__timelines["against"] = tl;
     })();
