@@ -28,9 +28,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 WORDS = "Show me one page with everything for this week."
 AUTHOR, JOINS, OWNER, TEACHER, PUPIL = "parent-1", "parent-2", "teacher-2", "teacher-1", "pupil-3"
-MOMENTS = ("before", "offered", "read", "opened", "tries", "joined", "taken-back")
+MOMENTS = ("before", "offered", "read", "opened", "tries", "joined", "taken-back", "goes-back")
 # How many checks of each rule there are in a run in which every moment came.
-CHECKS = {0: 1, 1: 6, 2: 9, 3: 3, 4: 6, 5: 5, 6: 3, 7: 6}
+CHECKS = {0: 1, 1: 6, 2: 9, 3: 3, 4: 6, 5: 5, 6: 5, 7: 6}
 WITHOUT_VIRTAX = {**CHECKS, 4: 3}  # its own list, and one machine at the other's door, twice
 VERSION, OTHER = "a" * 32, "b" * 32
 HASH, OTHER_HASH = "c" * 64, "d" * 64
@@ -133,21 +133,26 @@ class World:
                 "page": page(f'Changes for others Iona Mără "{WORDS}" It was taken back.'),
                 "app": {"label": "The normal app", "text": "This change was taken back, so this is the normal app."},
                 "list": page("Make a wish"),
-                "made_up": {"try": {"status": 409, "text": "This change is not open to others any more."}, "back": {"status": 303, "text": ""}}},
+                "made_up": {"try": {"status": 409, "text": "You said yes to this change before."}}},
+            # They are on the normal app now, by the button in their list, so the made-up way back really asks for it.
+            "goes-back": {
+                "made_up": {"this": {"status": 404, "text": NO_SUCH_PAGE}, "nobodys": {"status": 404, "text": NO_SUCH_PAGE}},
+                "app": {"label": "The normal app", "text": "Make a wish"}},
         }
         # person version epoch trial trial-epoch
         kept = {AUTHOR: (VERSION, 3, "-", 0)} | {who: ("main", 1, "-", 0) for who in (JOINS, PUPIL, TEACHER, OWNER)}
         tries, joined = kept | {JOINS: ("main", 1, VERSION, 2)}, kept | {JOINS: (VERSION, 3, "-", 0)}
-        self.access = {moment: dict(kept) for moment in MOMENTS[:4]} | {"tries": tries, "joined": joined, "taken-back": dict(joined)}
+        self.access = {moment: dict(kept) for moment in MOMENTS[:4]} | {"tries": tries, "joined": joined, "taken-back": dict(joined), "goes-back": joined | {JOINS: ("main", 4, "-", 0)}}
         iona, tried, cai = private("m-iona", AUTHOR, 3, "n-1", "d-1"), private("m-tried", JOINS, 2, "n-2", "d-2"), private("m-cai", JOINS, 3, "n-3", "d-3")
         main = {"id": "m-main", "state": "running", "world": "live", "network": "n-0", "disk": "d-0", "purpose": {"app": {"kind": "everyone", "release": "release-1"}}}
         self.machines = {moment: copy.deepcopy([main, iona]) for moment in MOMENTS[:4]}
-        self.machines |= {"tries": copy.deepcopy([main, iona, tried]), "joined": copy.deepcopy([main, iona, tried, cai]), "taken-back": copy.deepcopy([main, iona, cai])}
+        self.machines |= {"tries": copy.deepcopy([main, iona, tried]), "joined": copy.deepcopy([main, iona, tried, cai]), "taken-back": copy.deepcopy([main, iona, cai]), "goes-back": copy.deepcopy([main, iona])}
         self.build = {"hash": HASH, "clean_point": POINT, "change": copy.deepcopy(CHANGE), "files": dict(FILES)}
         self.builds = {}  # another one from this moment on
         self.files = {name: dict(IN_THE_MACHINE) for name in ("m-iona", "m-tried", "m-cai")}
         self.virtax = {"m-iona": "running n-1 d-1 10.0.1.2", "m-cai": "running n-3 d-3 10.0.3.2", "m-tried": "running n-2 d-2 10.0.2.2"}
-        self.reaches = {"m-iona doorman", "m-cai doorman", "m-tried doorman"}
+        # Its own address too: only then is "nothing" at the other one a wall, and not a wrong port.
+        self.reaches = {"m-iona doorman", "m-cai doorman", "m-tried doorman", "m-iona 10.0.1.2", "m-cai 10.0.3.2", "m-tried 10.0.2.2"}
         self.sharing, self.approvals = "private", 0
         self.open = {"family": VERSION, "wishes": [{"version": VERSION, "family": VERSION, "build": HASH, "author": AUTHOR}], "joined": [JOINS], "factory": None, "open": {
             "offered": 1, "approved": {"build": HASH, "by": OWNER, "at": 2}, "taken_back": {"by": OWNER, "at": 3}}}
@@ -155,6 +160,8 @@ class World:
         self.wishes_built = 1
         self.asked_before = ["wish-code", "wish-cards"]
         self.asked = list(self.asked_before)
+        self.unread = ()  # when nobody can read what the AI was asked: "asked-before", "asked"
+        self.no_database = ()  # the moments at which the database gives no answer about who uses what
 
     def ledger(self, moment):
         build = self.builds.get(moment, self.build)
@@ -196,9 +203,10 @@ class World:
             files = {f"files.{name}": "".join(f"{its}  ./{path}\n" for path, its in sorted(has.items())) for name, has in self.files.items()}
             files |= {f"virtax.{name}": f"{line}\n" for name, line in self.virtax.items()}
             files |= {f"ledger.{moment}": json.dumps(self.ledger(moment)) for moment in MOMENTS}
-            files |= {f"access.{moment}": "".join(f"{who} {' '.join(map(str, its))}\n" for who, its in sorted(self.access[moment].items())) for moment in MOMENTS}
+            files |= {f"access.{moment}": "".join(f"{who} {' '.join(map(str, its))}\n" for who, its in sorted(self.access[moment].items())) for moment in MOMENTS if moment not in self.no_database}
             files["moments"] = "".join(f"{moment} {json.dumps(said, ensure_ascii=False)}\n" for moment, said in self.said.items())
             files |= {"reaches": "".join(f"{line}\n" for line in sorted(self.reaches)), "asked-before": asked(*self.asked_before), "asked": asked(*self.asked)}
+            files |= {name: "no JSON\n" for name in self.unread}
             for name, text in files.items():
                 (work / "world" / name).write_text(text, encoding="utf-8")
             (work / "spent.jsonl").write_text(asked(*self.asked_before), encoding="utf-8")
@@ -384,6 +392,8 @@ class Rules(unittest.TestCase):
             "the first one reaches the second": lambda world: world.reaches.add("m-iona 10.0.3.2"),
             "the second one reaches nothing at all, so this shows nothing": lambda world: world.reaches.discard("m-cai doorman"),
             "the first one reaches nothing at all": lambda world: world.reaches.discard("m-iona doorman"),
+            "the first one does not reach itself, so the port can be wrong": lambda world: world.reaches.discard("m-iona 10.0.1.2"),
+            "the second one does not reach itself": lambda world: world.reaches.discard("m-cai 10.0.3.2"),
             "there is an approval for a shared machine": lambda world: setattr(world, "approvals", 1),
             "the version is shared": lambda world: setattr(world, "sharing", "shared"),
         })
@@ -415,6 +425,9 @@ class Rules(unittest.TestCase):
             "nobody knows where the second one comes from": lambda world: world.points.pop("m-cai"),
             "a second wish was built": lambda world: setattr(world, "wishes_built", 2),
             "the AI was asked after the author's yes": lambda world: world.asked.append("wish-code"),
+            "nobody knows at either moment what the AI was asked, and two unknown numbers are not equal": lambda world: setattr(world, "unread", ("asked-before", "asked")),
+            "nobody knows it at the author's yes": lambda world: setattr(world, "unread", ("asked-before",)),
+            "nobody knows it at the end": lambda world: setattr(world, "unread", ("asked",)),
         })
 
     def test_rule_6_the_owners_no(self):
@@ -427,7 +440,29 @@ class Rules(unittest.TestCase):
         def the_author_loses_it(world):
             world.access["taken-back"][AUTHOR] = ("main", 4, "-", 0)
 
+        def way_back(status=None, row=None, label=None, **answers):
+            def change(world):
+                said = world.said["goes-back"]
+                if status:
+                    answers["this"] = {"status": status, "text": ""}
+                said["made_up"].update(answers)
+                if row:
+                    world.access["goes-back"].update(row)
+                if label:
+                    said["app"].update(label=label)
+            return change
+
+        again, theirs = {JOINS: (VERSION, 5, "-", 0)}, f"Iona Mără's change: {WORDS}"
+        form_check = {"status": 403, "text": "This is not allowed"}
         self.breaks(6, {
+            "the way back is open": way_back(303, again, theirs),
+            "the way back says yes, and the row has it again": way_back(303, again),
+            "the way back says yes, and nothing else shows it": way_back(303),
+            "our form check answers, so nobody has asked about the no": way_back(this=form_check, nobodys=form_check),
+            "the answer says that the change is there": way_back(this={"status": 404, "text": "This change was taken back"}),
+            "only the row has it again": way_back(row=again),
+            "only our bar has it again": way_back(label=theirs),
+            "the way back moved somebody else": way_back(row={PUPIL: (VERSION, 2, "-", 0)}),
             "they still have the change": of_cai(label=f"Iona Mără's change: {WORDS}", text=""),
             "they have the normal app, and nobody says why": of_cai(text=""),
             "they read why, and still have the change": of_cai(label=f"Iona Mără's change: {WORDS}"),
@@ -438,11 +473,18 @@ class Rules(unittest.TestCase):
             "a made-up request began another trial": comes_back,
             "the author loses it": the_author_loses_it,
         })
+        # Two answers that are missing are not equal. Both checks that look back at the moment of the yes are red: the one after the no, and the one after the way back.
+        world = World()
+        world.no_database = ("joined", "taken-back")
+        got, _, said = world.says()
+        self.assertIn(6, got, said)
+        self.assertEqual(len(re.findall(r"^FAILED  rule 6: ", said, re.M)), 2, said)
 
     def test_rule_7_to_each_their_own(self):
         def row(moment, who, *its):
-            """From the yes on it stays so, or the owner's no would have changed it."""
-            return lambda world: [world.access[one].update({who: its}) for one in {"joined": ("joined", "taken-back")}.get(moment, (moment,))]
+            """From the yes on it stays so, or the owner's no would have changed it. Whoever joined goes to the normal app in the end."""
+            after = {"joined": ("joined", "taken-back") if who == JOINS else ("joined", "taken-back", "goes-back")}.get(moment, (moment,))
+            return lambda world: [world.access[one].update({who: its}) for one in after]
 
         self.breaks(7, {
             "the trial moved their own app": row("tries", JOINS, VERSION, 1, VERSION, 2),
