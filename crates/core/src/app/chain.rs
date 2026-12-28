@@ -331,6 +331,9 @@ impl<'a> Step<'a> {
                     // Two names could change places, and no version would know which value it gets.
                     let is_free = !old.fields.contains_key(field) && !new.fields.contains_key(was);
                     rule(is_free, &place, "a name from before has another meaning")?;
+                    // The second one would get no column.
+                    let is_only = self.name_now(name, was) == field;
+                    rule(is_only, &place, "another field has the same `was`")?;
                 }
                 None if old.fields.contains_key(field) => {}
                 // The rows that are there have nothing in it, and old versions don't name it.

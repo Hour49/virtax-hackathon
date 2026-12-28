@@ -386,3 +386,17 @@ fn the_comparison_of_an_update_hears_of_every_name_that_changed() {
     ]);
     assert_eq!(renames, expected);
 }
+
+/// Only one of them would get the values, and the store would make no column for the other one.
+#[test]
+fn two_fields_cannot_have_one_name_from_before() {
+    let twin = json!({"type": "ref", "to": "people", "optional": true, "was": "referee"});
+    let set = json!({"state": {"is": "planned"}, "cup": {"is": null}, "umpire": {"is": null}, "made_by": "person", "made_at": "now"});
+    let next = Arc::new(next(&[
+        ("/tables/games/fields/umpire", twin),
+        ("/writes/games.create/set", set),
+    ]));
+    let refused = Contracts::from(Arc::new(club::contract())).and_then(next);
+    let why = refused.err().unwrap().to_string();
+    assert!(why.contains("another field has the same `was`"), "{why}");
+}
