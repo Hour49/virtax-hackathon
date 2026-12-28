@@ -1,13 +1,14 @@
 //! **Nobody keeps what they have not tried** (spec 12, "A panel belongs to its page"). What stands in the panel fits the page
 //! around it: this person in this session, and on `try` the version that the frame shows.
 
-use crate::browser::{APP, Shown, TRY, header};
+use crate::browser::{APP, Shown, TRY, header, split};
 use crate::stage::{ANA, BEN, play};
 use crate::town::{CLOCK, Person, STEPS, Town, fields, in_view, shown, typed};
 use control::manage::wishes::words::WORDS;
 use http::{Request, Response};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
+use yours_testkit::fleet::{FleetCall, FleetFault};
 
 const WISH: &str = "/wish";
 const YES: &str = "/trial/yes";
@@ -225,6 +226,107 @@ fn a_change_that_could_not_start_is_not_kept() {
     });
 }
 
+/// What our page on `try` has in its frame, as a browser loads it.
+struct InTheFrame {
+    tab: Tab,
+    address: String,
+    cookie: String,
+}
+
+impl InTheFrame {
+    async fn new(town: &Town, who: &Person) -> Self {
+        let page = shown(answer(town, who.browser.get(TRY, "/")).await);
+        let (address, path) = split(&page.all("iframe", "src").remove(0));
+        let view = address.split('.').next().unwrap().to_owned();
+        let mut frame = Self {
+            tab: Tab { host: TRY, view },
+            address,
+            cookie: String::new(),
+        };
+        let enters = frame.loads(town, &path).await;
+        assert_eq!(enters.status(), 303);
+        let cookie = header(&enters, "set-cookie");
+        cookie
+            .split(';')
+            .next()
+            .unwrap()
+            .clone_into(&mut frame.cookie);
+        frame
+    }
+
+    async fn loads(&self, town: &Town, path: &str) -> Response<Vec<u8>> {
+        let request = Request::get(path)
+            .header("host", &self.address)
+            .header("cookie", &self.cookie)
+            .header("sec-fetch-dest", "iframe");
+        let site = town.program(|program| program.sites.views.clone());
+        site.answer(request.body(vec![]).unwrap()).await
+    }
+}
+
+/// Nothing is kept, and the panel says why. It doesn't open the page anew: that could go on for ever.
+#[track_caller]
+fn has_not_been_seen(page: &Shown, at: &str) {
+    assert_eq!(page.status, 409, "{at}: {}", page.text());
+    assert_eq!(said(page, "data-state"), "trying", "{at}");
+    assert_eq!(said(page, "data-goes"), "", "{at}");
+    let text = page.text();
+    assert!(
+        text.contains("You can't keep what you haven't seen."),
+        "{at}: {text}"
+    );
+}
+
+/// The frame was meant to show the change, and shows our own page, because its machine isn't there. As soon as the change is
+/// there, the same button counts. (Found by vx-read.)
+#[test]
+fn a_change_whose_machine_did_not_start_is_not_kept() {
+    play(async {
+        for fault in [FleetFault::StillStarting, FleetFault::CannotStart] {
+            let at = format!("{fault:?}");
+            let town = Town::new().await;
+            let ben = town.signs_in(BEN).await;
+            let wish = wishes(&town, &ben, STEPS).await;
+            let frame = InTheFrame::new(&town, &ben).await;
+            let strip = frame.tab.looks(&town, &ben, WISH).await;
+            town.stage().fleet.faults.next(FleetCall::Lease, fault);
+            assert_ne!(frame.loads(&town, "/").await.status(), 200, "{at}");
+            assert_eq!(town.stage().fleet.faults.left(), 0, "{at}");
+            let before = town.rows().await;
+            let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
+            has_not_been_seen(&page, &at);
+            assert_eq!(town.rows().await, before, "{at}");
+
+            assert_eq!(frame.loads(&town, "/").await.status(), 200, "{at}");
+            let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
+            assert_eq!(said(&page, "data-state"), "kept", "{at}");
+            let now = town.row(BEN).await;
+            assert_eq!(*now.version(), AppVersion::Wish(wish), "{at}");
+        }
+    });
+}
+
+/// The page is from before the ledger said it. (Found by vx-read: the yes was a 200, and the version was theirs.)
+#[test]
+fn a_change_that_cannot_start_any_more_is_not_kept_by_an_open_page() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let wish = wishes(&town, &ben, STEPS).await;
+        let frame = InTheFrame::new(&town, &ben).await;
+        assert_eq!(frame.loads(&town, "/").await.status(), 200);
+        let strip = frame.tab.looks(&town, &ben, WISH).await;
+        let stage = town.stage();
+        stage
+            .change_version(wish.as_str(), |row| row.cannot_start = true)
+            .await;
+        let before = town.rows().await;
+        let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        has_not_been_seen(&page, "a yes");
+        assert_eq!(town.rows().await, before);
+    });
+}
+
 /// A browser has one cookie for all tabs. Ben's page still says "You are Ben", and then Ana signs in beside it. The last one is
 /// Ben again, in another session: our page can't tell the difference, and it doesn't have to.
 #[test]
@@ -306,6 +408,61 @@ fn a_right_form_on_the_page_of_somebody_else_does_nothing() {
         let page = tab.sends(&town, &ben, (&why, NO), &bigger).await;
         gives_back(&page, "Bigger.");
         assert_eq!(town.rows().await, before);
+    });
+}
+
+/// **Red without the rule.** Both pages are Ben's. But `app` answers only for a page on `app`, and `try` for one on `try`.
+#[test]
+fn a_page_of_one_address_is_none_on_the_other() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        let write = app.looks(&town, &ben, WISH).await;
+        wishes(&town, &ben, STEPS).await;
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let why = tab.looks(&town, &ben, "/wish?no").await;
+        let before = town.rows().await;
+        for (on, view) in [(&app, tab.view.as_str()), (&tab, app.view.as_str())] {
+            for path in [WISH, "/wish?no"] {
+                let request = ben.browser.get(on.host, &in_view(path, view));
+                is_stale(&shown(answer(&town, request).await), on.host);
+            }
+        }
+        let foreign = [(WORDS, CLOCK), (VIEW, tab.view.as_str())];
+        let page = app.sends(&town, &ben, (&write, WISH), &foreign).await;
+        gives_back(&page, CLOCK);
+        let remove = [("then", "remove"), (VIEW, app.view.as_str())];
+        let page = tab.sends(&town, &ben, (&why, NO), &remove).await;
+        is_stale(&page, "no");
+        assert_eq!(town.rows().await, before);
+        // Each on its own page works.
+        let page = tab.sends(&town, &ben, (&why, NO), &remove[..1]).await;
+        assert_eq!(said(&page, "data-state"), "over");
+    });
+}
+
+/// A person has 32 open pages at most, and the 33rd ends the oldest. The app in that one answers nothing any more, so its panel
+/// doesn't either. **Red without the rule.**
+#[test]
+fn a_page_that_has_ended_has_to_be_opened_again() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let first = Tab::new(&town, &ben, APP).await;
+        let write = first.looks(&town, &ben, WISH).await;
+        let second = Tab::new(&town, &ben, APP).await;
+        for _ in 0..31 {
+            Tab::new(&town, &ben, APP).await;
+        }
+        let page = first.looks(&town, &ben, WISH).await;
+        is_stale(&page, "the first page");
+        let words = [(WORDS, STEPS)];
+        let page = first.sends(&town, &ben, (&write, WISH), &words).await;
+        gives_back(&page, STEPS);
+        assert_eq!(town.made().await, []);
+        let page = second.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&page, "data-state"), "write", "only the oldest ends");
     });
 }
 
