@@ -3,8 +3,10 @@
 //! What the widget puts into its places `others` and `share` is made in `slots`.
 
 pub mod code;
+mod pages;
 pub mod slots;
 
+pub use pages::SharedPages;
 use std::fmt;
 use yours_core::ids::{BuildHash, Epoch, FamilyId, VersionId};
 

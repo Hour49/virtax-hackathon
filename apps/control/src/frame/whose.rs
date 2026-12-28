@@ -77,20 +77,27 @@ impl Frame {
              <nav id=\"more\" popover aria-label=\"Our links\">{links}\
              <p>You are <strong>{}</strong></p>\
              <form method=\"post\" action=\"{SIGN_OUT}\">{}<button>Sign out</button></form></nav></header>",
-            label(view.words.as_ref()),
+            label(
+                view.words.as_ref(),
+                view.made_by.as_ref().map(|person| self.name_of(person)),
+            ),
             escape(self.name_of(&session.person)),
             hidden(&sign_out_form(session.key.expose())),
         )
     }
 }
 
-/// `None`: the frame shows the normal app.
-fn label(words: Option<&WishWords>) -> String {
+/// `words`: `None` if the frame shows the normal app. `made_by`: the name of somebody else whose change it is.
+fn label(words: Option<&WishWords>, made_by: Option<&str>) -> String {
+    // `bdi`: a name and words that go from right to left stay in their own place.
+    let whose = made_by.map_or_else(
+        || "Your version".to_owned(),
+        |name| format!("<bdi>{}</bdi>'s change", escape(&short(name))),
+    );
     let says = match words.map(|words| short(words.as_str())) {
         None => "The normal app".to_owned(),
-        Some(words) if words.is_empty() => "Your version".to_owned(),
-        // `bdi`: words that go from right to left stay in their own place.
-        Some(words) => format!("Your version: <bdi>{}</bdi>", escape(&words)),
+        Some(words) if words.is_empty() => whose,
+        Some(words) => format!("{whose}: <bdi>{}</bdi>", escape(&words)),
     };
     format!("<p class=\"whose\">{says}</p>")
 }

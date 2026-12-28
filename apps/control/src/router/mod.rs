@@ -233,6 +233,8 @@ pub struct View {
     /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
     /// of a version that cannot start.
     pub words: Option<WishWords>,
+    /// Whose wish that is, if it is somebody else's (spec 13).
+    pub made_by: Option<PersonId>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
 }

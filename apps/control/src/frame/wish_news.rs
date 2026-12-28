@@ -72,6 +72,13 @@ impl Frame {
     /// As markup. It has no words of the wish: somebody may look over their shoulder.
     pub(super) async fn line(&self, line: &Line) -> String {
         let (says, link) = match line {
+            Line::Update(Notice::TakenBack) => {
+                let to = format!("{}/?app", self.origin("manage"));
+                (
+                    news::sentence(Notice::TakenBack),
+                    Some((to, "Choose your app")),
+                )
+            }
             Line::Update(notice) => (news::sentence(*notice), None),
             Line::Ready => {
                 let link = (self.try_address(), "Try it");
@@ -88,7 +95,8 @@ impl Frame {
             }
         };
         // The widget says how a wish stands, and nothing about an update.
-        let is_old = if link.is_some() { OLD } else { "" };
+        let is_update = matches!(line, Line::Update(_));
+        let is_old = if is_update { "" } else { OLD };
         let link = link.map(|(to, text)| format!(" <a href=\"{}\">{text}</a>", escape(&to)));
         format!(
             "<p class=\"notice {is_old}\" role=\"status\">{}{}</p>",

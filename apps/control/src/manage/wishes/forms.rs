@@ -319,7 +319,7 @@ impl Wishes {
 
     /// The wish that ends if they go to another app now. If its row calls it open and nobody can say how it stands,
     /// it counts, too: so no wish ends by accident, and trouble with one doesn't close the way back.
-    async fn open_wish<'a>(&self, facts: &'a Facts) -> Option<&'a VersionRecord> {
+    pub(super) async fn open_wish<'a>(&self, facts: &'a Facts) -> Option<&'a VersionRecord> {
         let open = facts.open()?;
         let page = self.page(facts).await;
         let has_ended = page.is_ok_and(|page| !page.now.is_open());

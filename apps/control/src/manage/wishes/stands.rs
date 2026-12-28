@@ -482,7 +482,7 @@ impl Facts {
 
     /// Does it work with the live release? `Trials::go_to` refuses every other one, and `may_return` doesn't
     /// look at it: an old version keeps its build as long as another app is built on it.
-    fn works_now(&self, version: &VersionRecord) -> bool {
+    pub(super) fn works_now(&self, version: &VersionRecord) -> bool {
         let mut updates = self.updates.iter().rev();
         let last = updates.find(|update| update.state == UpdateState::Done);
         // Before the first update there is only one release.

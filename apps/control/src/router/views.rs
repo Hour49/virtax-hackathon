@@ -136,6 +136,8 @@ impl Router {
         let address = format!("{}.{}", random(), self.settings.host);
         let code = Secret::new(random());
         let enter = Secret::new(format!("{ENTER}{}", code.expose()));
+        let (words, author) = route.wish.map(|wish| (wish.words, wish.author)).unzip();
+        let made_by = author.filter(|author| *author != route.session.person);
         let grant = Grant {
             address: address.clone(),
             session: key.clone(),
@@ -161,7 +163,8 @@ impl Router {
             show,
             enter,
             notice,
-            words: route.words,
+            words,
+            made_by,
             release,
         })
     }

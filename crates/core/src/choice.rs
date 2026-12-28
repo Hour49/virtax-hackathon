@@ -60,6 +60,8 @@ pub struct Destination {
 pub enum Notice {
     /// "Your version could not start, so this is the normal app."
     VersionCannotStart,
+    /// "This change was taken back, so this is the normal app." An owner has taken somebody else's change back (spec 13).
+    TakenBack,
     /// "The app was updated, and your version could not come along, because ... This is the normal app. ..."
     VersionLeftBehind(WhyNot),
     /// "The app was updated, and your version came along."

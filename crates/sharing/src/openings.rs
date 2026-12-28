@@ -129,7 +129,7 @@ impl Openings {
             offered: Some(self.ports.clock.now()),
             ..was.clone().unwrap_or_default()
         };
-        let new = new_wish(&row, now.clone());
+        let new = new_wish(&row, Some(now.clone()));
         let new = new.ok_or(Problem::CannotBeOffered)?;
         let seen = self.seen().await?;
         if current(&new, &seen.versions, &seen.live).is_none() {
@@ -175,13 +175,17 @@ impl Openings {
         Ok(Some(stands(&wish, &seen.versions, &seen.live)))
     }
 
-    /// Could its author offer this version now, as far as the version goes?
-    pub async fn can_be_offered(&self, row: &VersionRecord) -> Result<bool, Problem> {
-        let Some(wish) = new_wish(row, Open::default()) else {
-            return Ok(false);
+    /// The same for the page of its author, who uses this version. `None`: nobody has offered it, and nobody can.
+    pub async fn standing_of(&self, own: &VersionRecord) -> Result<Option<Standing>, Problem> {
+        let wish = self.ports.ledger.shared_wish(&own.family).await;
+        let wish = wish.map_err(later)?.or_else(|| new_wish(own, None));
+        let Some(wish) = wish else {
+            return Ok(None);
         };
         let seen = self.seen().await?;
-        Ok(current(&wish, &seen.versions, &seen.live).is_some())
+        let standing = stands(&wish, &seen.versions, &seen.live);
+        let can_be_offered = current(&wish, &seen.versions, &seen.live).is_some();
+        Ok((standing != Standing::NotOffered || can_be_offered).then_some(standing))
     }
 
     /// The owner's yes to exactly the build of the click.
@@ -393,7 +397,7 @@ impl Openings {
     }
 
     /// `None`: there is no such version, or it is somebody else's. Nobody learns which.
-    async fn own(
+    pub async fn own(
         &self,
         author: &PersonId,
         version: &VersionId,
@@ -531,7 +535,7 @@ impl Seen {
 }
 
 /// The row of a wish that nobody has offered before. `None`: this version has no build.
-fn new_wish(row: &VersionRecord, open: Open) -> Option<SharedWish> {
+fn new_wish(row: &VersionRecord, open: Option<Open>) -> Option<SharedWish> {
     Some(SharedWish {
         family: row.family.clone(),
         wishes: vec![NamedWish {
@@ -542,7 +546,7 @@ fn new_wish(row: &VersionRecord, open: Open) -> Option<SharedWish> {
         }],
         joined: BTreeSet::new(),
         factory: None,
-        open: Some(open),
+        open,
     })
 }
 

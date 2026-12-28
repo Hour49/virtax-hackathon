@@ -9,6 +9,7 @@ use super::wish_news::{self, Line};
 use super::{ALLOW_SCRIPTS, Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
 use http::{HeaderMap, Request, StatusCode};
+use yours_core::choice::Notice;
 use yours_core::ports::live::Session;
 use yours_core::serves::World;
 
@@ -80,11 +81,24 @@ impl Frame {
             Err(ViewError::NoTrial) => return Err(self.no_trial()),
             Err(error) => return Err(self.failed(&error)),
         };
-        let look = self.where_to_look(&version.id).await;
+        if view.notice == Some(Notice::TakenBack) {
+            return Err(self.taken_back());
+        }
+        // A sentence of the AI about the wish is for its author.
+        let is_own = version.author == *person;
+        let (look, whose) = if is_own {
+            let look = self.where_to_look(&version.id).await;
+            (look, "Your wish was:".to_owned())
+        } else {
+            let name = escape(self.name_of(&version.author));
+            let look = "It sees what you see here.".to_owned();
+            (look, format!("<bdi>{name}</bdi> wished for:"))
+        };
+        let quoted = if is_own { "Your wish" } else { "The wish" };
         let (app, manage) = (self.origin("app"), self.origin("manage"));
         let bar = format!(
-            "{}<header class=\"bar trial {OLD}\"><h1>You are trying a new version</h1><p>Your wish was:</p>\
-             <blockquote tabindex=\"0\" aria-label=\"Your wish\">{}</blockquote>\
+            "{}<header class=\"bar trial {OLD}\"><h1>You are trying a new version</h1><p>{whose}</p>\
+             <blockquote tabindex=\"0\" aria-label=\"{quoted}\">{}</blockquote>\
              <p>{look} Until you say yes, your own app stays as it is.</p>\
              <nav aria-label=\"Your decision\">\
              <a class=\"button main\" href=\"{}{TRIAL_YES}\">Yes, keep it</a>\
@@ -97,6 +111,25 @@ impl Frame {
             escape(&app),
         );
         Ok(self.around(headers, &view, "Try your new version", &bar))
+    }
+
+    /// An owner has said no to the change of somebody else while this person tried it.
+    fn taken_back(&self) -> Box<Answer> {
+        let body = format!(
+            "<main><h1>This change was taken back</h1>\
+             <p>Nobody can try it any more. Your own app is as it was.</p>\
+             <p><a class=\"button main\" href=\"{}{TRIAL_NO}\">Remove it</a>\
+             <a class=\"button\" href=\"{}/\">Go to my app</a></p></main>",
+            escape(&self.origin("manage")),
+            escape(&self.origin("app"))
+        );
+        Box::new(self.page(&Page {
+            status: StatusCode::OK,
+            title: "This change was taken back",
+            body,
+            frames: None,
+            script: None,
+        }))
     }
 
     fn no_trial(&self) -> Box<Answer> {
