@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """Counts the raw files of the runs with 60 people again, without the program that made them:
 
-evidence/team-app-many/count.py [FILE.jsonl ...]     # without a file: all in results/
+evidence/team-app-many/count.py [FILE.jsonl ...]     # without a file: results/run-*.jsonl
 
 For each run: the presses and their answers, how long they took, and from a file with the rows of the database also what
 is lost, there more often than it should be, or typed by nobody. Exit code 1 if there is any."""
@@ -31,7 +31,7 @@ def wrong(saves, there):
 
 def main(names):
     bad = False
-    for name in names or sorted((Path(__file__).parent / "results").glob("*.jsonl")):
+    for name in names or sorted((Path(__file__).parent / "results").glob("run-*.jsonl")):
         lines = [json.loads(line) for line in Path(name).read_text().splitlines()]
         saves = [line for line in lines if "status" in line]
         whole = lines[-1]

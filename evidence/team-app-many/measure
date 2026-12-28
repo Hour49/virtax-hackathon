@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# evidence/team-app-many/measure NAME: the run of LOCK.md, about 8 minutes, after up to 10 minutes of waiting for a quiet computer.
+# It has to run inside the turn script of our Docker, and DOCKER_HOST has to say which one that is.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+name=${1:?a name}
+out=$ROOT/evidence/team-app-many/results
+cd "$ROOT"
+[ ! -e "$out/$name.jsonl" ] || { echo "$name is there already" >&2; exit 2; }
+# So that no build runs while it counts.
+cargo test -q --locked -p control --test whole_wish --no-run
+group=$(echo /sys/fs/cgroup/system.slice/docker-"$(docker info -f '{{.Name}}')"*.scope)
+[ -r "$group/cpu.stat" ] || { echo "no numbers for our Docker: $group" >&2; exit 1; }
+# LOCK.md: above a load of 4 it answers only whether it is the lock. The trial (VX_WISH_SHORT) doesn't wait.
+if [ -z "${VX_WISH_SHORT+set}" ]; then
+    for i in $(seq 0 119); do
+        read -r now _ </proc/loadavg
+        [ $((i % 12)) != 0 ] || echo "$(date +%T) waiting for a load under 4, it is $now"
+        awk -v now="$now" 'BEGIN { exit !(now < 4) }' && break
+        sleep 5
+    done
+    awk -v now="$now" 'BEGIN { exit !(now < 4) }' || echo "after 10 minutes the load is still $now: it starts all the same, and says nothing about the busy computer"
+fi
+log=$(mktemp)
+evidence/team-app-many/load.py "$out/$name-load.jsonl" "$group" &
+load=$!
+trap 'kill "$load" 2>/dev/null || true' EXIT
+# The trial has no need of a quiet minute before it.
+sleep "$([ -n "${VX_WISH_SHORT+set}" ] && echo 3 || echo 60)"
+code=0
+VX_WISH_RAW=$out/$name.jsonl VX_WISH_STATEMENTS=$log apps/control/tests/whole-wish.sh many || code=$?
+sleep "$([ -n "${VX_WISH_SHORT+set}" ] && echo 3 || echo 30)"
+echo "the log of Postgres: $log"
+evidence/team-app-many/waiting.py "$out/$name.jsonl" "$log" "$out/$name-load.jsonl" --keep "$out/$name-waiting.jsonl"
+exit "$code"

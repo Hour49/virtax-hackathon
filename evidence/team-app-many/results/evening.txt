@@ -1,0 +1,200 @@
+# Written beside the run:
+# commit acd4db4281e76128192f08dfcffc5d0acc729266
+# began 2026-12-28T15:08:03+02:00, waited until 15:11:08 for a load under 4, ended about 15:14:43 (evening-load.jsonl has the load of each second)
+# The output of evidence/team-app-many/measure evening. Its last lines are what waiting.py prints. Its verdict doesn't count, see LOCK.md:
+15:08:03 waiting for a load under 4, it is 16.26
+15:09:03 waiting for a load under 4, it is 11.02
+15:10:03 waiting for a load under 4, it is 7.06
+15:11:03 waiting for a load under 4, it is 4.03
+== build
+== the many answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-69588-21812-many-1 stood still for a point: 97 ms, the copy took 59
+     0 ms  We are working on your wish
+     0 ms  We are working on your wish
+     0 ms  We are working on your wish
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=6399512
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=6399512
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79546 output_tokens=2526 cost_micro_dollars=368704 spent_micro_dollars=3770168
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=1160560
+ INFO yours_adapter_llm: asked the AI question="091b342fc8e7" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=1529700
+ INFO yours_adapter_llm: asked the AI question="70a363a2c023" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1860608
+ INFO yours_adapter_llm: asked the AI question="d9cbdb74363e" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=2191516
+ INFO yours_adapter_llm: asked the AI question="62068737d1e5" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=2556324
+ INFO yours_wishes::build::code: a test ran with the change wish=e0d8278be34c8420b3fc46d302c0d188 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=d3fa593e5ed8eac9868fd53afc0017d2 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=8f0cb6cfe8ccfae1373f04476d713532 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=126005fd64c07791ae8cf175ffb65d2c try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=e0d8278be34c8420b3fc46d302c0d188 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=d3fa593e5ed8eac9868fd53afc0017d2 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=8f0cb6cfe8ccfae1373f04476d713532 try_number=1 own=true steps=9 passed=true
+ WARN control::shell::refusals: data request refused machine=machine-0114 error=Body unsaid_before=0
+ INFO yours_wishes::build::code: a test ran with the change wish=126005fd64c07791ae8cf175ffb65d2c try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=e0d8278be34c8420b3fc46d302c0d188 shown=0 missing=[]
+ 11511 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+ INFO yours_wishes::build::cards: the cards of a wish wish=d3fa593e5ed8eac9868fd53afc0017d2 shown=0 missing=[]
+ INFO yours_wishes::build::cards: the cards of a wish wish=8f0cb6cfe8ccfae1373f04476d713532 shown=0 missing=[]
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=2556324
+   596 ms  We are working on your wish
+ 13103 ms  Your wish is ready to try
+ 13126 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+     0 ms  Your wish is in line
+   556 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=2556324
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=2556324
+   551 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="a850a29dd600" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=2921132
+ INFO yours_adapter_llm: asked the AI question="0a214378af0f" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=3252040
+ INFO yours_wishes::build::code: a test ran with the change wish=805c9c2cabc11d6ae430107478cc7b15 try_number=1 own=true steps=33 passed=true
+ INFO yours_adapter_llm: asked the AI question="e59a5ee7e058" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=3616848
+ INFO yours_wishes::build::cards: the cards of a wish wish=126005fd64c07791ae8cf175ffb65d2c shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=1d8447b263867b36f4fe85c65a61ff4b try_number=1 own=true steps=9 passed=true
+ 17396 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=3616848
+ INFO yours_wishes::build::code: a test ran with the change wish=805c9c2cabc11d6ae430107478cc7b15 try_number=1 own=true steps=33 passed=true
+   519 ms  We are working on your wish
+ INFO yours_wishes::build::code: a test ran with the change wish=1d8447b263867b36f4fe85c65a61ff4b try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=6c86a2a06719eca9fabe4b9541ae22a7 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=6c86a2a06719eca9fabe4b9541ae22a7 try_number=1 own=true steps=33 passed=true
+ INFO yours_adapter_llm: asked the AI question="217acfd88e56" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=3981656
+ INFO yours_wishes::build::code: a test ran with the change wish=d001a8954d6d8c2fb711b6f229fccb44 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=1d8447b263867b36f4fe85c65a61ff4b shown=0 missing=[]
+ 11244 ms  Your wish is ready to try
+ INFO yours_wishes::build::code: a test ran with the change wish=d001a8954d6d8c2fb711b6f229fccb44 try_number=1 own=true steps=33 passed=true
+     0 ms  Your wish is in line
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=3981656
+   504 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="00d172224544" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=4346464
+ INFO yours_wishes::build::cards: the cards of a wish wish=805c9c2cabc11d6ae430107478cc7b15 shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=eeb61de22897cedfde29c00b27e85790 try_number=1 own=true steps=33 passed=true
+ 18364 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+   640 ms  We are working on your wish
+ INFO yours_wishes::build::code: a test ran with the change wish=eeb61de22897cedfde29c00b27e85790 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=6c86a2a06719eca9fabe4b9541ae22a7 shown=0 missing=[]
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=4346464
+ 21427 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+   681 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="17dd73aaa212" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=4711272
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=4711272
+ INFO yours_wishes::build::cards: the cards of a wish wish=d001a8954d6d8c2fb711b6f229fccb44 shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=df934e3a4f9b219d8017e2453a22383c try_number=1 own=true steps=33 passed=true
+ 23781 ms  Your wish is ready to try
+ INFO yours_adapter_llm: asked the AI question="bf5b81e1417e" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=5076080
+ INFO yours_wishes::build::code: a test ran with the change wish=df934e3a4f9b219d8017e2453a22383c try_number=1 own=true steps=33 passed=true
+     0 ms  Your wish is in line
+   635 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=5076080
+ INFO yours_wishes::build::code: a test ran with the change wish=16a12ec4cb04719284de81f59816ecac try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=16a12ec4cb04719284de81f59816ecac try_number=1 own=true steps=33 passed=true
+ INFO yours_adapter_llm: asked the AI question="8fb712ae1f28" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=5445220
+ INFO yours_wishes::build::cards: the cards of a wish wish=eeb61de22897cedfde29c00b27e85790 shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=f2ae8a2c65b5aea08d6d42e2b528630d try_number=1 own=true steps=18 passed=true
+ 25487 ms  Your wish is ready to try
+ INFO yours_wishes::build::code: a test ran with the change wish=f2ae8a2c65b5aea08d6d42e2b528630d try_number=1 own=true steps=18 passed=true
+     0 ms  Your wish is in line
+   687 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=5445220
+ WARN control::shell::refusals: data request refused machine=machine-0675 error=Body unsaid_before=0
+test sixty_people_in_many_versions_save_at_once has been running for over 60 seconds
+ INFO yours_adapter_llm: asked the AI question="7302ec85f7a6" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=5814360
+ INFO yours_wishes::build::cards: the cards of a wish wish=df934e3a4f9b219d8017e2453a22383c shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=6f1917f2aed4e0c0e48b98bbf8512820 try_number=1 own=true steps=18 passed=true
+ INFO control::wiring::tidying: was left over, and is removed thing=Machine(MachineId("machine-0718"))
+ INFO control::wiring::tidying: was left over, and is removed thing=Machine(MachineId("machine-0726"))
+ INFO control::wiring::tidying: was left over, and is removed thing=Disk(DiskId("disk-0717"))
+ INFO control::wiring::tidying: was left over, and is removed thing=Disk(DiskId("disk-0724"))
+ INFO control::wiring::tidying: was left over, and is removed thing=Network(NetworkId("network-0716"))
+ INFO yours_wishes::build::cards: the cards of a wish wish=f2ae8a2c65b5aea08d6d42e2b528630d shown=0 missing=[]
+ 30275 ms  Your wish is ready to try
+ INFO yours_wishes::build::code: a test ran with the change wish=6f1917f2aed4e0c0e48b98bbf8512820 try_number=1 own=true steps=18 passed=true
+     0 ms  Your wish is in line
+ 20938 ms  Your wish is ready to try
+   645 ms  We are working on your wish
+ INFO yours_wishes::build::cards: the cards of a wish wish=16a12ec4cb04719284de81f59816ecac shown=0 missing=[]
+ WARN control::shell::refusals: data request refused machine=machine-0768 error=Body unsaid_before=0
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=5814360
+     0 ms  Your wish is in line
+   677 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=5814360
+ 30776 ms  Your wish is ready to try
+     0 ms  Your wish is in line
+   586 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=5814360
+ INFO yours_adapter_llm: asked the AI question="142c15fe316b" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=6145268
+ INFO yours_adapter_llm: asked the AI question="6d05deaaf7d5" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=6510076
+ INFO yours_wishes::build::cards: the cards of a wish wish=6f1917f2aed4e0c0e48b98bbf8512820 shown=0 missing=[]
+ INFO yours_wishes::build::code: a test ran with the change wish=85901dcf34266239fd1c1f6381bf08d9 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=85901dcf34266239fd1c1f6381bf08d9 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=773254ab21835a5246e7080339dc5a1a try_number=1 own=true steps=33 passed=true
+ INFO yours_adapter_llm: asked the AI question="0cd8625c2b06" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=6879216
+ 23345 ms  Your wish is ready to try
+ INFO yours_wishes::build::code: a test ran with the change wish=773254ab21835a5246e7080339dc5a1a try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=4c59a8c341a2b82af088a0653472329a try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=4c59a8c341a2b82af088a0653472329a try_number=1 own=true steps=18 passed=true
+ WARN control::shell::refusals: data request refused machine=machine-0907 error=Body unsaid_before=0
+ INFO yours_wishes::build::cards: the cards of a wish wish=85901dcf34266239fd1c1f6381bf08d9 shown=0 missing=[]
+ 21145 ms  Your wish is ready to try
+ INFO yours_wishes::build::cards: the cards of a wish wish=4c59a8c341a2b82af088a0653472329a shown=0 missing=[]
+ 19775 ms  Your wish is ready to try
+ INFO yours_wishes::build::cards: the cards of a wish wish=773254ab21835a5246e7080339dc5a1a shown=0 missing=[]
+ 24637 ms  Your wish is ready to try
+16 versions after 90 s
+ WARN control::shell::refusals: data request refused machine=machine-0237 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0951 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0780 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0014 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0975 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0414 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0197 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0239 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0881 error=Access(Changed) unsaid_before=0
+ WARN control::shell::refusals: more data requests were refused machine=machine-0197 error="Access(Changed)" unsaid=1
+ WARN control::shell::refusals: more data requests were refused machine=machine-0237 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: more data requests were refused machine=machine-0239 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: more data requests were refused machine=machine-0414 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: more data requests were refused machine=machine-0780 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: more data requests were refused machine=machine-0951 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: more data requests were refused machine=machine-0975 error="Access(Changed)" unsaid=2
+ WARN control::shell::refusals: data request refused machine=machine-0014 error=Access(Changed) unsaid_before=122
+many people: {"app_is_starting":0,"pages_looked_at":2996,"people":60,"rounds":5,"saves":{"comment, pressed twice":{"answers":{"200":600},"ms_longest":1595,"ms_median":1116,"presses":600},"list of 4 tasks":{"answers":{"200":20},"ms_longest":813,"ms_median":768,"presses":20},"move of the same task":{"answers":{"200":20,"409":240},"ms_longest":554,"ms_median":283,"presses":260},"task":{"answers":{"200":240},"ms_longest":808,"ms_median":589,"presses":240},"tick":{"answers":{"200":40},"ms_longest":803,"ms_median":605,"presses":40}},"versions":16}
+test sixty_people_in_many_versions_save_at_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 116.37s
+
+whole wish: passed, 125 s
+the log of Postgres: /tmp/tmp.WFyPwQVe7w
+1160 presses, 1180 saves with the lock, 0 that fit no press
+moment               lasted   the lock was taken
+  round 1, comment     1418 ms    14%
+  round 1, move         470 ms     4%
+  round 1, work         717 ms    18%
+  round 2, comment     1398 ms    12%
+  round 2, move         489 ms     5%
+  round 2, work         814 ms    20%
+  round 3, comment     1452 ms    13%
+  round 3, move         554 ms     7%
+  round 3, work         780 ms    19%
+  round 4, comment     1603 ms    16%
+  round 4, move         517 ms     4%
+  round 4, work         783 ms    16%
+  round 5, comment     1554 ms    12%
+  round 5, move         462 ms     5%
+  round 5, work         777 ms    17%
+median of a press:      all    waits for the lock   has the lock   of that the commit   the rest
+  comment, pressed twice   1115.5 ms      0.0 ms      1.0 ms      0.5 ms   1114.0 ms
+  list of 4 tasks           768.0 ms      0.0 ms      7.0 ms      1.9 ms    762.0 ms
+  move of the same task     282.5 ms      0.0 ms      0.0 ms      0.0 ms    282.5 ms
+  task                      589.0 ms      0.0 ms      2.0 ms      0.5 ms    587.0 ms
+  tick                      605.0 ms      0.0 ms      0.0 ms      0.0 ms    605.0 ms
+verdict: not the lock
+load of the last minute before the run: 3.87; other programs, also ours that are not this run, while everybody saved: 0.6 threads
+of these: python 0.1, claude 0.0, node 0.0, without a name here 0.5
+the computer was quiet: the run counts for both questions
