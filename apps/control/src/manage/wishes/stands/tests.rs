@@ -28,6 +28,7 @@ fn answers(built: Built, tried: Result<Option<Stands>, Problem>) -> Answers {
         tried,
         waits: false,
         before: 0,
+        asks_if_okay: true,
     }
 }
 
