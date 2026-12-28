@@ -150,7 +150,8 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 |---|---|
 | Saves with the lock that fit no press | 0 of 1,180 |
 | Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others, by the log of Postgres |
-| Part of the time in which the lock was taken | 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
+| Part of the whole moment in which the lock was taken, from the first press to the last page. **This decides** | 25 to 66 %: 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
+| Part of the time from the first save's BEGIN to the last one's end. Added after the run, by the review, and decides nothing | 88 to 92 % when everybody comments, 95 to 98 % with their own work, 32 to 37 % with moves |
 | At least 80 % in 12 moments? Under 40 % in 12? | 0 and 5 moments, so neither: **partly the lock** |
 | Load of the last minute before the start | 3.83 |
 | Other programs while everybody saved | 3.3 threads, and 5.8 for our run, of 16 |
