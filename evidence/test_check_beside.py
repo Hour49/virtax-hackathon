@@ -4,6 +4,7 @@ import functools
 import io
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,7 @@ EXPECTED = "evidence/faults/EXPECTED-3.md"
 # It did not pass, and came after all that did.
 AFTER_THEM = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
+SHARED = "evidence/shared-branch/results/shared-branch-2026-12-28-204529"
 EMPTY = "evidence/empty-container/results/2026-12-28-154800.txt"
 
 
@@ -218,6 +220,17 @@ def in_each_look(when, what, change):
     return {HOME: text}
 
 
+def in_the_shared_ledger(*commands):
+    """The ledger of the shared run after these commands."""
+    base = sqlite3.connect(":memory:")
+    base.deserialize((ROOT / f"{SHARED}/live.ledger").read_bytes())
+    for command in commands:
+        if base.execute(command).rowcount < 1:
+            raise AssertionError(f"{command} changes nothing: change this test")
+    base.commit()
+    return {f"{SHARED}/live.ledger": base.serialize()}
+
+
 # The parts that turn red, one change in the raw files, and what the red lines are about.
 RAW = {
     "a container needs more": ([OUTSIDE, SITE], lambda: more_memory("containers-10"), "container"),
@@ -267,6 +280,14 @@ RAW = {
     "the first build left more on the disk": ([OUTSIDE], lambda: once(EMPTY, "has 14462 MiB", "has 55296 MiB"), "GiB in target/, rounded"),
     "a command failed in the empty container": ([OUTSIDE], lambda: once(EMPTY, "[exit 0, 347 s]", "[exit 101, 347 s]"), "did not pass"),
     "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
+    "a second shared run": ([OUTSIDE], lambda: {f"{SHARED.replace('204529', '224529')}.txt": read(f"{SHARED}.txt")}, "stored run of the shared branch"),
+    "the shared run did not pass": ([OUTSIDE], lambda: once(f"{SHARED}.txt", "\nended with: 0\n", "\nended with: 1\n"), "did not pass"),
+    "a check of the shared run failed": ([OUTSIDE], lambda: once(f"{SHARED}.txt", "    ok  rule 4: no machine is shared", "FAILED  rule 4: no machine is shared"), "shared-branch"),
+    "nobody joined": ([OUTSIDE], lambda: in_the_shared_ledger("""UPDATE shared_wishes SET rest = json_set(rest, '$.joined', json('[]'))"""), "people who joined"),
+    "a second one joined": ([OUTSIDE], lambda: in_the_shared_ledger("""UPDATE shared_wishes SET rest = json_insert(rest, '$.joined[#]', 'parent-9')"""), "people who joined"),
+    "a machine for several people was approved": ([OUTSIDE], lambda: in_the_shared_ledger("INSERT INTO approvals VALUES (1, 'b', 'teacher-2', 1, NULL, '{}')"), "machine for several people"),
+    "a version is there for several people": ([OUTSIDE], lambda: in_the_shared_ledger("UPDATE versions SET sharing = 'shared'"), "machine for several people"),
+    "the ledger of the shared run is gone": ([OUTSIDE], lambda: {f"{SHARED}/live.ledger": None}, "unable to open"),
     "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }
 

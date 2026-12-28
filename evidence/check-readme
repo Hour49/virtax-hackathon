@@ -24,6 +24,7 @@ import importlib.util
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 from datetime import date, datetime
@@ -94,6 +95,7 @@ MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 HOME = "evidence/everybody-home/results/everybody-home-*[0-9].txt"
+SHARED = "evidence/shared-branch/results/shared-branch-*[0-9].txt"
 EMPTY = "evidence/empty-container/results/*.txt"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
@@ -1141,6 +1143,29 @@ def our_sleeps(root):
     ]
 
 
+def our_shared_change(root):
+    """The stored run in which somebody else used a change. The sentence is about one run, and says that each has a machine of their own: another run, one that
+    did not pass, or one with a machine for several people turns it red."""
+    run = only(files(root, SHARED), "a stored run of the shared branch")
+    name, (ok, all_) = from_root(root, run), ok_and_all(run)
+    if ok != all_ or not text(run).endswith("\nended with: 0\n"):
+        raise Wrong(f"{name} did not pass")
+    ledger = run.with_suffix("") / "live.ledger"
+    base = sqlite3.connect(f"{ledger.as_uri()}?mode=ro&immutable=1", uri=True)
+    try:
+        (shared,), = base.execute("SELECT rest FROM shared_wishes")
+        approved, = base.execute("SELECT count(*) FROM approvals").fetchone()
+        others = [state for state, in base.execute("SELECT DISTINCT sharing FROM versions") if state != "private"]
+    finally:
+        base.close()
+    if approved or others:
+        raise Wrong(f"{name}: somebody approved a machine for several people, and the sentence says that each has their own")
+    return [Count("It ran {} on virtax, with {} test program joining: {} of {} checks", [
+        (1, "stored runs", SHARED), (len(json.loads(shared)["joined"]), "people who joined, by the ledger", from_root(root, ledger)),
+        (ok, "checks that are ok, the script's and the browser's", name), (all_, "checks", name),
+    ])]
+
+
 def our_first_build(root):
     """The newest walk through the README's commands in an empty container. One with a red step is no proof that they work there."""
     run = files(root, EMPTY)[-1]
@@ -1156,7 +1181,7 @@ def our_first_build(root):
         (round((int(took[1] or 0) * 60 + int(took[2])) / 60), "minutes, rounded", name), (round(int(disk[1]) / 1024), "GiB in target/, rounded", name)])]
 
 
-OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_first_build)
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_shared_change, our_first_build)
 
 
 def the_pages_memory(root):
