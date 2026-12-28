@@ -422,8 +422,11 @@ State them plainly. The README and the video script are written from this file.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login. Visitors who choose the same person
   there also share that person's 32 open pages and 50 messages a day.
-- **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has run offline only, with fakes for
-  virtax, and in the class app only. At most five people ever join one change, and two clicks at the same moment can make it six.
+- **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has [run on virtax once, and passed](../evidence/shared-branch/README.md),
+  on 28 December, in the class app only: one wish, one who joined, and test programs as all the people. The owner's page showed the whole code, and a program pressed yes, so nobody judged that code.
+  At most five people ever join one change. That rule was tested offline only. Two clicks at the same moment can make it six: we know that from reading the code, and no test shows it.
+  - Not in that run, and tested offline only: an update of a shared branch. A harmful change that is shared was not tried, on virtax or offline. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code.
+    Also not in the run: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
   - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
     pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
     assignment. An owner reads its code before others get it. That lowers this and does not remove it: a review can miss code that hides well.
@@ -454,7 +457,7 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax seven times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below) and once with an update after it, and once with our second app.
+- The pages for wishes have run on virtax eight times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), once with an update after it and once with somebody who joined, and once with our second app.
   In the fifth of the five there was a second sentence, which the AI had to stop.
   A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
@@ -689,6 +692,7 @@ State them plainly. The README and the video script are written from this file.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
     three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
   - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*` and `film-2026-12-28-203254*`, 28 December, the two runs for the film: five questions each, the first one whether the wish is okay, the last one to build it again.
+  - *A new wish that somebody else then used too, on virtax, in the same wiring:* `evidence/shared-branch/results/shared-branch-2026-12-28-204529*`, 28 December. The code and the cards are new, two questions. The answers about whether the wish is okay and about its test are kept ones, from `golden-1-2026-12-28-175758*`.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
   - All other tests of the builder use recorded or made-up answers.

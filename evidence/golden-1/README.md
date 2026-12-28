@@ -27,7 +27,7 @@ The answers of the AI to "Is it okay?" and about the test are the kept ones of t
 The code and the cards are asked anew. The output says which answers were kept. So this is no further run of "Is it okay?", and not one more of the whole path from a sentence.
 All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, beside the output, also when the run is red. The run looks for its own keys in them and is red if it finds one (`test_no_keys.py`).
 
-**Not run on virtax yet** (28 December 2026). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
+**It has run on virtax once, and passed,** on 28 December 2026: [the run, and what it does not show](../shared-branch/README.md). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
 
 ## The second half: the wish goes through an update
 

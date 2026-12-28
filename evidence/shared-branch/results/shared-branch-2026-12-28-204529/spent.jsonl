@@ -1,0 +1,5 @@
+{"spent_before_micro_dollars":0}
+{"call":1,"reserved":1959040,"question":"cff1808d26049402aa614ec870dac26c9d9c5d3e44bf748da77a344d8016f04f","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+{"call":1,"cost":163752,"input_tokens":27673,"output_tokens":2653,"request_id":null}
+{"call":2,"reserved":1972136,"question":"44addac8fb68b8b9c837967ee4379ee011f043307ef1b71f45bfb685951aa6fb","prompt":"wish-cards","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":2,"cost":150016,"input_tokens":28284,"output_tokens":1844,"request_id":null}
