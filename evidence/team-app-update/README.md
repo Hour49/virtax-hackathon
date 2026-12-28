@@ -18,4 +18,4 @@ In run 2 the comparison of the new app with itself played 1,066 steps in 23 seco
 
 ## Memory
 
-[`memory.sh`](memory.sh) measures what the comparison of the new app with itself takes when the pages come near the limit of 64 MiB in each world: 1,950 steps with 61 MiB. The process took at most 334 MiB, and 655 MiB when one page could be our own silence ([output](memory-2026-12-28.txt)). One run on a busy desktop, with pages from memory and not from an app. The fourth case, `rows, one silent page`, is missing: we stopped the run before it had ended, because somebody else needed a quiet computer.
+[`memory.sh`](memory.sh) measures what the comparison of the new app with itself takes when the pages come near the limit of 64 MiB in each world: 1,950 steps with 61 MiB. The process took at most 334 MiB, and 655 MiB when one page could be our own silence ([output](memory-2026-12-28.txt)). The pages come from memory and not from an app, and the desktop was busy. There are two runs in the output. We stopped the first one after three of the four cases, because somebody else needed a quiet computer. The second one has all four, and its highest numbers are the same.
