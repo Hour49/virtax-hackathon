@@ -1,0 +1,167 @@
+<!-- "Behind it": a version that asks for another person's data. A drawing of golden path 3, which ran on virtax on
+     24 December 2026: 51 of 51 checks in each of two runs (evidence/golden-3/README.md and its results). The doorman
+     never asks a machine who it is: it asks virtax which machine the connection comes from, and passes the request on
+     with that machine's name (apps/doorman/src/door.rs, whois.rs). Our server checks the person's signed pass against
+     that name, and refuses (crates/access/src/service.rs): the doorman checks no pass and refuses nothing. In this
+     drawing the second question and the refusal stand at the door with our server's name on them, because that is
+     where the request stops for the hostile machine: it never gets to the rows. Whose machine turns hostile here,
+     and whose rows it wants, is our choice for the picture. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #ho-line {
+      left: 96px;
+      top: 742px;
+    }
+    .ho-m {
+      position: absolute;
+      top: 150px;
+      width: 150px;
+      height: 112px;
+      border-radius: 26px;
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 112px;
+      color: var(--on-sky);
+    }
+    #ho-edge {
+      position: absolute;
+      left: 645px;
+      top: 140px;
+      width: 170px;
+      height: 132px;
+      border-radius: 34px;
+      border: 8px solid var(--failed-on-earth);
+    }
+    .ho-q {
+      position: absolute;
+      top: 470px;
+      height: 54px;
+      padding: 0 22px;
+      border-radius: 27px;
+      background: var(--everyone);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 54px;
+      color: var(--on-sky);
+      white-space: nowrap;
+    }
+    .ho-q b {
+      font-weight: 500;
+      color: var(--on-sky-quiet);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="hostile" data-width="1920" data-height="1080">
+    <svg id="ho-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="ho-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg id="ho-under" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+          <path class="wt-wood" data-w="10,5" data-fill="#5cc8a8" d="M500 262 C 506 350 900 300 946 400" />
+          <path class="wt-wood" id="ho-root" data-w="10,5" data-fill="#f2b134" d="M730 262 C 736 330 930 320 954 400" />
+          <path class="wt-wood" data-w="14,8" data-fill="#f4f7f8" d="M960 262 C 958 310 962 356 960 400" />
+          <path class="wt-wood" data-w="10,5" data-fill="#f08aa6" d="M1190 262 C 1184 330 990 320 966 400" />
+          <path class="wt-wood" data-w="10,5" data-fill="#a394f2" d="M1420 262 C 1414 350 1020 300 974 400" />
+          <g id="ho-doorman">
+            <rect x="330" y="400" width="1010" height="52" rx="10" fill="#383d6b" />
+            <rect x="922" y="394" width="76" height="64" fill="#1e2140" />
+            <path d="M922 400 V452 M998 400 V452" stroke="#eceffa" stroke-width="4" />
+            <text x="360" y="436" font-size="28" font-weight="700" fill="#eceffa">the doorman</text>
+          </g>
+          <!-- the doorman asks virtax, outside of every version -->
+          <path id="ho-wire" d="M1340 426 H1560" stroke="#b3b9da" stroke-width="4" stroke-dasharray="3 11" />
+          <g id="ho-virtax">
+            <rect x="1560" y="392" width="230" height="68" rx="16" fill="#2a2e55" stroke="#b3b9da" stroke-width="3" />
+            <text x="1675" y="436" font-size="30" font-weight="700" fill="#eceffa" text-anchor="middle">virtax</text>
+          </g>
+          <circle id="ho-ask" r="9" fill="#eceffa" />
+          <path id="ho-shut" d="M924 426 H996" stroke="#ff7a66" stroke-width="12" />
+          <path class="wt-wood" data-w="20,16" data-fill="#6fb1f7" d="M960 458 C 956 500 964 540 960 580" />
+          <g id="ho-db">
+            <path d="M620 604 V712 A340 40 0 0 0 1300 712 V604 Z" fill="#6fb1f7" />
+            <ellipse cx="960" cy="604" rx="340" ry="40" fill="#6fb1f7" stroke="#1e2140" stroke-width="4" />
+            <!-- each person's rows -->
+            <rect x="676" y="664" width="100" height="40" rx="12" fill="#5cc8a8" stroke="#1e2140" stroke-width="3" />
+            <rect id="ho-rows-mira" x="793" y="672" width="100" height="40" rx="12" fill="#f2b134" stroke="#1e2140" stroke-width="3" />
+            <rect x="910" y="676" width="100" height="40" rx="12" fill="#f4f7f8" stroke="#1e2140" stroke-width="3" />
+            <rect id="ho-rows-iona" x="1027" y="672" width="100" height="40" rx="12" fill="#f08aa6" stroke="#1e2140" stroke-width="3" />
+            <rect x="1144" y="664" width="100" height="40" rx="12" fill="#a394f2" stroke="#1e2140" stroke-width="3" />
+          </g>
+          <text x="1330" y="700" font-size="26" fill="#b3b9da">each person’s rows</text>
+          <!-- what the hostile version asks for: Iona's rows -->
+          <path id="ho-want" d="M968 400 C 990 520 1060 560 1077 664" stroke="#ff7a66" stroke-width="6" stroke-dasharray="4 14" />
+          <g id="ho-refused">
+            <circle cx="960" cy="380" r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
+            <path d="M949 369 L971 391 M971 369 L949 391" stroke="#1e2140" stroke-width="7" />
+          </g>
+          <text id="ho-refused-word" x="1044" y="372" font-size="30" font-weight="700" fill="#ff7a66">refused by our server</text>
+          <circle id="ho-dot" r="12" fill="#f2b134" stroke="#ff7a66" stroke-width="5" />
+        </svg>
+        <div class="ho-m" style="left: 425px; background: var(--elia)">Élia</div>
+        <div class="ho-m" style="left: 655px; background: var(--mira)">Mira</div>
+        <div class="ho-m" style="left: 885px; background: var(--everyone)">for all</div>
+        <div class="ho-m" style="left: 1115px; background: var(--iona)">Iona</div>
+        <div class="ho-m" style="left: 1345px; background: var(--cai)">Cai</div>
+        <div id="ho-edge"></div>
+        <div class="ho-q" id="ho-q-1" style="left: 400px">Which machine? <b id="ho-a-1">virtax says: Mira’s</b></div>
+        <div class="ho-q" id="ho-q-2" style="left: 1010px">Our server: whose pass? <b id="ho-a-2">Mira’s, not Iona’s</b></div>
+        <div class="wt-say" id="ho-line"><span class="ho-a">Every version</span><br /><span class="ho-a">counts as hostile.</span></div>
+      </div>
+    </div>
+    <div id="ho-origin" class="wt-origin">drawing · golden path 3 ran on virtax on 24 December 2026: 51 of 51 checks, in each of two runs</div>
+    <div id="ho-view" class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      WT.grow("#ho-sky, #ho-under");
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("hostile");
+      tl.fromTo("#ho-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#ho-origin, #ho-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.9);
+
+      // "... so every version counts as hostile": one machine turns red at its edge, and reaches for another person's rows.
+      const TURN = S.a1.at + 2.8;
+      tl.fromTo("#ho-edge", { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power3.in" }, TURN);
+      tl.fromTo(".ho-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.3, ease: "power2.out" }, TURN + 0.3);
+      const way = WT.along(document.getElementById("ho-root"), 20);
+      tl.set("#ho-dot", { opacity: 0, x: way[0].x, y: way[0].y }, 0);
+      tl.set("#ho-dot", { opacity: 1 }, TURN + 0.6);
+      tl.to("#ho-dot", { keyframes: way.slice(1).map((p) => ({ x: p.x, y: p.y })), duration: 0.9, ease: "power1.in" }, TURN + 0.6);
+      tl.fromTo("#ho-want", { opacity: 0 }, { opacity: 1, duration: 0.3 }, TURN + 1.0);
+      tl.fromTo("#ho-rows-iona", { scale: 1, svgOrigin: "1077 692" }, { scale: 1.15, duration: 0.2, yoyo: true, repeat: 1, immediateRender: false }, TURN + 1.2);
+      // The door is shut for it while the doorman asks.
+      tl.fromTo("#ho-shut", { scaleX: 0, svgOrigin: "960 426" }, { scaleX: 1, duration: 0.15, ease: "power3.in" }, TURN + 1.4);
+
+      // "The doorman asks virtax which machine is calling"
+      const ASK = S.a2.at + 0.3;
+      tl.fromTo("#ho-q-1", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, ASK);
+      tl.fromTo("#ho-a-1", { opacity: 0 }, { opacity: 1, duration: 0.25 }, ASK + 1.5);
+      tl.set("#ho-ask", { opacity: 0, x: 1340, y: 426 }, 0);
+      tl.set("#ho-ask", { opacity: 1 }, ASK + 0.3);
+      tl.to("#ho-ask", { x: 1560, duration: 0.5, ease: "power1.inOut" }, ASK + 0.3);
+      tl.fromTo("#ho-virtax", { scale: 1, svgOrigin: "1675 426" }, { scale: 1.07, duration: 0.14, yoyo: true, repeat: 1, immediateRender: false }, ASK + 0.8);
+      tl.to("#ho-ask", { x: 1340, duration: 0.5, ease: "power1.inOut" }, ASK + 1.0);
+      tl.set("#ho-ask", { opacity: 0 }, ASK + 1.5);
+      // "and our server checks the person's pass"
+      const PASS = S.a2.at + 2.9;
+      tl.fromTo("#ho-q-2", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, PASS);
+      tl.fromTo("#ho-a-2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, PASS + 0.5);
+      // Refused, by our server: the request gets no further than the door, and the line to the rows goes.
+      tl.fromTo("#ho-refused", { opacity: 0, scale: 2, svgOrigin: "960 380" }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, PASS + 0.8);
+      tl.set("#ho-dot", { opacity: 0 }, PASS + 0.8);
+      // the word stands for 1.4 s, long enough to be read
+      tl.fromTo("#ho-refused-word", { opacity: 0 }, { opacity: 1, duration: 0.2 }, PASS + 0.9);
+      tl.to("#ho-want", { opacity: 0.2, duration: 0.4 }, PASS + 0.9);
+      tl.set({}, {}, WT.length("hostile"));
+      window.__timelines["hostile"] = tl;
+    })();
+  </script>
+</template>

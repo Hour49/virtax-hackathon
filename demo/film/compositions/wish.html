@@ -1,0 +1,26 @@
+<!-- "What you see": from a sentence to a yes. The take of the third run of golden path 1 (24 December 2026), whole, 19 s:
+     evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4. Its own line under the picture says what was cut and held. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="wish" data-width="1920" data-height="1080">
+    <div class="wt-take" id="ws-window">
+      <video id="ws-take" class="clip" src="assets/takes/wish.mp4" data-start="0" data-duration="19" data-media-start="0" data-track-index="1" muted playsinline></video>
+    </div>
+    <div class="wt-earth wt-floor"></div>
+    <div class="wt-origin">recorded · golden path 1, third run, 24 December 2026 · the parent is a test program</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      // The recording plays as it is. The scene's clock only has to be as long as the shot.
+      tl.set({}, {}, WT.length("wish"));
+      window.__timelines["wish"] = tl;
+    })();
+  </script>
+</template>

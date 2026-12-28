@@ -45,7 +45,7 @@ At commit `c0902e48`: 30 checks behind the pages and 32 in Chromium, 0 failed ([
 - **The real AI** was asked three times, because both wishes have the same test. Each answer passed at the first try. $1.14 at list prices, on a subscription, so nobody paid that.
 - **Emeka, a colleague, added two tasks before each look.** Only the one that was ticked came onto the page of the wish.
 - **What is due first on top:** the wish's own test checked that on virtax, with four tasks from the invented data of the package. In the browser all tasks that they ticked were due on the same day.
-- **Not shown on virtax:** `busy-people` and `paste-a-list`, an update of this app, and many people at once. One run that passed doesn't say how often it works, and we had written the test programs for this wish.
+- **Not shown on virtax:** `busy-people` and `paste-a-list`, an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers ([60 people](../team-app-many/README.md), runs 8 and 9). One run on virtax that passed doesn't say how often it works, and we had written the test programs for this wish.
 - **What we saw in the AI's code:** the page asks once for each task that the person can see, because small records can't be listed. We didn't measure what that costs with many tasks.
 - Beside it, a CI job of another project ran on the same computer. So the times in the output say nothing.
 
