@@ -1,12 +1,28 @@
-# The real `control`, killed twice in its own switch, on virtax
+# The real `control`, killed in its own switch, on virtax
 
-The class app is updated from release 1 to release 2 while people save. The first `kill -9` of `control` comes before the mark of the switch, when the database is changed already: the next start has to go back. Then the owner begins
+**In the two runs of 25 December** the class app is updated from release 1 to release 2 while people save. The first `kill -9` of `control` comes before the mark of the switch, when the database is changed already: the next start has to go back. Then the owner begins
 again, and the second one comes after the mark, before the saves are let in: the next start has to go forward.
 
-**The script holds the database at both steps, so that the kill hits them, and it starts `control` again.** Neither happens by itself. The owner and the people are test programs, without a browser; in the run of the film, Cai's browser is on the screen too. There is no AI in it.
+**In the run of 28 December** there is one kill more, before these two: while the machine of the live database stands still for its snapshot. The next start has to let it go on, and stay with release 1.
+
+**The script holds the database at both steps, so that the kill hits them, and it starts `control` again.** Neither happens by itself. At the kill while the database stands still, it stops `control` first (SIGSTOP) and kills it a second later. The owner and the people are test programs, without a browser; in the run of the film, Cai's browser is on the screen too. There is no AI in it.
 
 The script is `apps/control/tests/kill-switch-live.sh`. It needs the VM of [infra](../../infra/README.md), and nobody else may use it. Each run writes everything it says into
 a file of its own in `results/`, also when it fails. **The times in the files are not for publishing.**
+
+## 28 December 2026, 21:44, today's switch, three kills (`results/kill-switch-2026-12-28-194438*`, commit 53cc616b): passed
+
+One run, the first one of this form: 48 checks, 0 failed, 556 s, virtax 0.1.19, no AI. It ended by itself, and nothing of it was left in the VM. Three updates one after the other, and `control` killed once in each.
+
+- **Killed while the database stood still** (`-killed-pause.ledger`: "stand still: started"): our script heard from virtax that the machine of the database stands still, and stopped `control`. A second later virtax still called the machine `paused`, and wanted it so. Then came `kill -9`. After it the
+  machine still stood still. The new `control` let the same machine go on. Release 1 was live, everybody had the version that they had before, and there were as many points as before the update. Each of the 93 saves answered until then was there once.
+  By virtax's events the machine stood still once in this run, for 1,060 ms, and most of that is the second that our script waits (`-events.json`).
+- **Killed before the mark** (`-killed-before.ledger`: "switch: started"): the next start went back to release 1, on another machine of the database, and everybody had their version. Each of 132 answered saves was there once; the 93 are among them.
+- **Killed after the mark** (`-killed-after.ledger`: "let saves in: started"): the next start went forward. Release 2 was live on the same machine of the database. Each of 204 answered saves was there once; the 132 are among them.
+- **At each kill three saves were under way,** made by the script as in the runs below. They got no answer (`unknown` in `-saves.txt`, nine in all), and none is there twice. At the first kill they had come as far as our stopped program.
+- **Who has which version after the third kill** the script itself checks only for Cai: he kept his old version, which was tested as safe. By the ledger at the end (not in this repository) git alone carried Élia's over, and the other three kept their old ones, because no AI was there to build them again.
+- **Conditions:** the load was 0.18 at the start and 7 at most (`-load.txt`), and this computer had 183 open connections at the start. Other programs of this computer's owner ran beside it. No other job of ours was started through our queue meanwhile.
+- **Measured before it,** on a small idle machine in the same VM: in 20 pauses virtax's event reached a program on this computer 0.5 ms late at most (median 0.4; the two clocks can be off by 0.7).
 
 ## 25 December 2026, 07:18, the run of the film (`results/kill-switch-2026-12-25-051828*`, commit ed47bf6f): passed
 
@@ -41,6 +57,7 @@ One run, the first one of this script on virtax: 34 checks, 0 failed, 508 s. It 
 
 What these runs do not show:
 
-- These are two runs, and two of the ten steps that a switch had then, one on each side of the mark, the same in both. Since #381 it has twelve: the live database also stands still while its point is taken, and no run here has that. Three updates without a kill have it (runs 16, 17 and 18 in `evidence/golden-2/README.md`). The two runs say nothing about a kill at another step. `crates/updates/tests/run/crash.rs` has all of today's steps, on fakes.
+- **The two runs of 25 December.** These are two runs, and two of the ten steps that a switch had then, one on each side of the mark, the same in both. Since #381 it has twelve: the live database also stands still while its point is taken, and these two don't have that. Three updates without a kill have it (runs 16, 17 and 18 in `evidence/golden-2/README.md`). The two runs say nothing about a kill at another step. `crates/updates/tests/run/crash.rs` has all of today's steps, on fakes.
+- **The run of 28 December.** It is one run, and three moments that we chose in today's twelve steps. At the first one no snapshot had been asked for yet, so it says nothing about a kill while the snapshot is taken or waited for. It says nothing about a kill at another step either.
 - Nothing starts `control` again by itself here. The script does it.
 - Only `control` was killed. The server, the database and virtax went on running.

@@ -604,6 +604,7 @@ def a_save_less_after_the_second_kill(which=0):
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 UPDATE, PLANTED_ROW, A_SENTENCE, HOSTILE, SCENES = "An update", "The same update", "From a sentence", "A hostile version", "attack scenes"
 KILLED = "Our own server"
+IN_THE_PAUSE = "evidence/kill-switch/results/kill-switch-2026-12-28-194438"
 THIRD_KILLED = "evidence/kill-switch/results/kill-switch-2026-12-24-000000"
 BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built by agents", "Faults", "A real app"
 CHANGES = {
@@ -644,6 +645,9 @@ CHANGES = {
     "the run with kills ended with 1": ([KILLED], lambda: once(f"{killed()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
     "both kills at one step in each run": ([KILLED], lambda: in_each_run_with_kills('at the step "let saves in"', 'at the step "switch"'), [-1]),
     "both kills at one step in one run": ([KILLED], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), []),
+    "a save less in the run with a kill in the pause": ([KILLED], lambda: once(f"{IN_THE_PAUSE}-saves.txt", " saved\n", " unknown\n"), []),
+    "a kill less in the run with a kill in the pause": ([KILLED], lambda: once(f"{IN_THE_PAUSE}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), []),
+    "the run with a kill in the pause doesn't say what became of it": ([KILLED], lambda: once(f"{IN_THE_PAUSE}.txt", "ok  after the pause: each of", "ok  after it: each of"), []),
     "a third run with kills": ([KILLED], lambda: {f"{name}{end}": read(f"{killed()}{end}") for name in (THIRD_KILLED, killed()) for end in (".txt", "-saves.txt")}, [1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
