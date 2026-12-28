@@ -31,6 +31,7 @@ From top to bottom: one wish on one tree beside the app with its button (`#wish`
     python3 site/test_story.py        # story.py on changed copies of the runs: each rule refuses
     python3 site/test_below.py        # below.py, and the numbers in its sentences
     python3 site/test_sentences.py    # each sentence against its file, and each link to a file
+    python3 site/test_follow.py       # the spring of src/follow.ts, also when a frame's time lies in the past
     python3 site/test_folder.py       # the rules of each address, and what folder.py refuses
     CH=... FF=... node check.mjs [OUT]                # dist/ alone
     FOLDER=... CH=... FF=... node check.mjs [OUT]     # the whole site, with the other pages
