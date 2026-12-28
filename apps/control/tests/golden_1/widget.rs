@@ -29,44 +29,52 @@ pub fn state(page: &Page) -> String {
     said(page, "data-state").unwrap()
 }
 
+/// What our script asks for on `app` or `try`, with the app in this frame.
+pub async fn panel(who: &mut Person, address: &str, inside: &Page) -> Page {
+    let view = inside.host.split('.').next().unwrap();
+    let path = format!("/wish?view={view}");
+    who.browser.opens(&at(address, &path)).await
+}
+
 /// As our script does it: it asks again as long as the piece says so. Gives every state on the way.
-async fn waits(who: &mut Person, mut page: Page) -> (Vec<String>, Page) {
+async fn waits(who: &mut Person, inside: &Page, mut page: Page) -> (Vec<String>, Page) {
     let mut states = vec![state(&page)];
     for _ in 0..100 {
         let Some(seconds) = said(&page, "data-again") else {
             return (states, page);
         };
         sleep(Duration::from_secs(seconds.parse().unwrap())).await;
-        page = who.browser.opens(&at("app", "/wish")).await;
+        page = panel(who, "app", inside).await;
         states.push(state(&page));
         states.dedup();
     }
     panic!("it never ends: {states:?}");
 }
 
-/// From the first look at the panel to the strip of the trial, and our page around it.
+/// From the first look at the panel to the strip of the trial, and what stands in the frame there.
 async fn asks_and_tries(who: &mut Person) -> (Page, Page) {
-    let first = who.browser.opens(&at("app", "/wish")).await;
+    let (_, inside) = who.opens_the_app().await;
+    let first = panel(who, "app", &inside).await;
     assert_eq!(state(&first), "write");
     let sent = [("words", WISH)];
     let page = who.browser.presses(&first, "Send", &sent).await;
-    let (states, ready) = waits(who, page).await;
+    let (states, ready) = waits(who, &inside, page).await;
     let states: Vec<_> = states.iter().map(String::as_str).collect();
     // The program may begin before the first answer is there.
     assert!(states.ends_with(&["working", "ready"]), "{states:?}");
     assert!(ready.text().contains(WISH), "{}", ready.text());
     let trial = who.browser.follows(&ready, "Try it").await;
-    let strip = who.browser.opens(&at("try", "/wish")).await;
+    let inside = who.browser.looks_into(&trial).await;
+    let strip = panel(who, "try", &inside).await;
     assert_eq!(state(&strip), "trying");
-    (trial, strip)
+    (inside, strip)
 }
 
 #[tokio::test(start_paused = true)]
 async fn somebody_asks_tries_and_keeps_without_leaving_the_app() {
     let town = Town::new().await;
     let (mut ben, mut zoe) = (town.signs_in(BEN).await, town.signs_in(ZOE).await);
-    let (trial, strip) = asks_and_tries(&mut ben).await;
-    let inside = ben.browser.looks_into(&trial).await;
+    let (inside, strip) = asks_and_tries(&mut ben).await;
     assert!(inside.has_link("Steps"), "{}", inside.text());
     // Nothing has changed for anybody, and they hear first what a yes changes.
     is_the_normal_app(&ben.opens_the_app().await.1);
@@ -83,7 +91,7 @@ async fn somebody_asks_tries_and_keeps_without_leaving_the_app() {
     assert_eq!(uses(&town, "pupil-2").await, AppVersion::Wish(wish.id));
     let (_, inside) = ben.opens_the_app().await;
     assert!(inside.has_link("Steps"), "{}", inside.text());
-    let mine = ben.browser.opens(&at("app", "/wish")).await;
+    let mine = panel(&mut ben, "app", &inside).await;
     assert_eq!(state(&mine), "mine");
     has_only_the_normal_app(&mut zoe).await;
 }
@@ -106,8 +114,9 @@ async fn a_no_with_a_reason_builds_it_again_from_the_persons_own_words() {
     let words = format!("{WISH}\n\nNot like this: {WRONG}");
     assert_eq!(versions[1].words.as_str(), words);
     assert_eq!(versions[1].parent, AppVersion::Main);
-    let page = ben.browser.opens(&at("app", "/wish")).await;
-    let (_, ready) = waits(&mut ben, page).await;
+    let (_, inside) = ben.opens_the_app().await;
+    let page = panel(&mut ben, "app", &inside).await;
+    let (_, ready) = waits(&mut ben, &inside, page).await;
     assert_eq!(state(&ready), "ready");
     // Nothing of the trial went along: the AI got the words, and no page.
     let asked = town.author.model.asked();
