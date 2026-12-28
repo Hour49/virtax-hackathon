@@ -1,5 +1,5 @@
 import { boxOf, oneDiagram } from './one-diagram'
-import { UPDATE, WISH, type Part } from './phases'
+import { OKAY_IS_IN, UPDATE, WISH, type Part } from './phases'
 import { Follow } from './follow'
 import { find, say, set } from './dom'
 
@@ -10,7 +10,9 @@ const svg = el('diagram', SVGSVGElement), list = el('parts', HTMLOListElement), 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), OF: Record<'wish' | 'update', Part[]> = { wish: WISH, update: UPDATE }
 let state: 'wish' | 'update' = 'wish', i = 0, about: 'what' | 'why' | 'fails' = 'what', narrow = false
 const p = new Follow(1, draw, calm, 9)
-function draw(): void { svg.innerHTML = oneDiagram(state, p.value, { narrow }) }
+function draw(): void { svg.innerHTML = oneDiagram(state, p.value, { narrow, okay: OKAY_IS_IN }) }
+/** Where a phase is done, in the drawing. "Is it okay?" stands between two others, at 1.5. */
+const place = (n: number): number => OKAY_IS_IN && state === 'wish' ? [1, 1.5, 2, 3, 4, 5][n]! : n + 1
 function tell(): void {
   const all = OF[state], part = all[i]!; say(title, `${i + 1}. ${part.name}`); say(text, part[about]); code.href = REPO + part.code
   say(next, i < all.length - 1 ? `Next: ${all[i + 1]!.name}` : state === 'wish' ? 'Then: an update' : 'Back to a wish')
@@ -18,7 +20,7 @@ function tell(): void {
 }
 function go(to: number): void {
   // The way of a phase is drawn from its beginning, also when somebody comes back to it.
-  i = to; p.to(to + (to ? 0.02 : 0.4), true); p.to(to + 1); about = 'what'; radio('about', 'what'); tell()
+  i = to; p.to(to ? place(to - 1) + 0.02 : 0.4, true); p.to(place(to)); about = 'what'; radio('about', 'what'); tell()
 }
 function switchTo(to: 'wish' | 'update'): void {
   state = to; radio('state', to)

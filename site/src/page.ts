@@ -2,7 +2,7 @@
 const raw = import.meta.glob('./pages/teacher-1-*', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>
 export type Name = 'normal' | 'before' | 'after'
 export type Mark = { where: string; how: 'wish' | 'update' }
-const OURS = `.around{container-type:size;height:100%;overflow:hidden}@container (max-width:700px){.top{display:none}}.wish,.update{border-radius:6px;outline:4px solid #f2b134;outline-offset:3px}.update{outline-color:#6fb1f7}.known{outline:2px dashed #0b57c2;outline-offset:2px;border-radius:4px;cursor:pointer}.known:hover{outline-style:solid}.meant{outline:3px solid #0b57c2;outline-offset:4px;border-radius:8px}`
+const OURS = `.around{container-type:size;height:100%;overflow:hidden}@container (max-width:700px){.top{display:none}}.body{transition:transform .35s cubic-bezier(.23,1,.32,1)}@media (prefers-reduced-motion:reduce){.body{transition:none}}.wish,.update{border-radius:6px;outline:4px solid #f2b134;outline-offset:3px}.update{outline-color:#6fb1f7}.known{outline:2px dashed #0b57c2;outline-offset:2px;border-radius:4px;cursor:pointer}.known:hover{outline-style:solid}.meant{outline:3px solid #0b57c2;outline-offset:4px;border-radius:8px}`
 export class Page {
   readonly host = document.createElement('div')
   readonly #body = document.createElement('div')
@@ -15,6 +15,20 @@ export class Page {
       sheet.replaceSync(style.replaceAll(':root', ':host').replaceAll(/\bbody\b/g, '.body').replaceAll(/([\d.]+)vw\b/g, '$1cqw').replaceAll(/([\d.]+)vh\b/g, '$1cqh').replaceAll(/@media \(max-width/g, '@container (max-width') + OURS)
       root.adoptedStyleSheets = [sheet]; this.#body.append(...new DOMParser().parseFromString(text, 'text/html').body.childNodes)
       for (const { where, how } of marks) for (const e of this.#body.querySelectorAll(where)) e.classList.add(how)
+    })
+  }
+  /** Scrolls down until the first name in the table is in sight. `strip` is the popup that lies on the window. `news` keeps what the update has brought in sight, too: if there isn't room for both, the page stays where it is. */
+  aim(strip: DOMRect | null, news: boolean): void {
+    void this.ready.then(() => {
+      const row = this.#body.querySelector('tbody th'), h1 = this.#body.querySelector('h1'), head = this.#body.querySelector('section h2'), menu = this.#body.querySelector(news ? 'nav .update' : 'nav .wish'); if (!row || !h1 || !head || !menu) return
+      const all = this.host.getBoundingClientRect(), k = all.width / this.host.offsetWidth, from = this.#body.getBoundingClientRect().top, line = (e: Element): DOMRect => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() }, y = (n: number): number => (n - from) / k
+      if (!(k > 0)) return
+      const free = strip && strip.left < line(head).right + 8 ? strip.top - all.top : all.height, beside = menu.getBoundingClientRect().right < h1.getBoundingClientRect().left, most = beside || news ? y(menu.getBoundingClientRect().top) - 10 : Infinity
+      let to = Math.max(0, y(line(row).bottom) + 12 - free / k); const top = y(h1.getBoundingClientRect().top) - 8, end = y(h1.getBoundingClientRect().bottom) + 4
+      if (to > top && to < end && end <= most) to = end
+      // The app's own header is there whole, or not at all.
+      const bar = this.#body.querySelector<HTMLElement>('.top')?.offsetHeight ?? 0; if (to > 0 && to < bar && bar <= most) to = bar
+      this.#body.style.transform = `translateY(${-(to > most ? 0 : to)}px)`
     })
   }
   /** The names in the menu can be clicked, and `meant` hears which one it was. */

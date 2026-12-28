@@ -13,7 +13,7 @@ export const PEOPLE: Who[] = ['mira', 'iona', 'cai', 'elia']
 export const NAMES: Record<Who, string> = { mira: 'Mira', iona: 'Iona', cai: 'Cai', elia: 'Élia' }
 export const ROLES: Record<Who, string> = { mira: 'teacher', iona: 'parent', cai: 'parent', elia: 'pupil' }
 
-export const STEPS = ['Ask', 'The test first', 'Build', 'Try', 'Keep', 'Before it', 'Copy', 'Compare', 'Decide', 'Switch'] as const
+export const STEPS = ['Ask', 'The test first', 'Build', 'Try', 'Keep', 'Before it', 'Copy', 'Move and compare', 'Decide', 'Switch'] as const
 export type Step = (typeof STEPS)[number]
 /** Where in the picture the beat happens. The rest is dimmed. */
 export type Focus = 'all' | 'live' | 'tests' | 'database' | 'server'
@@ -56,19 +56,19 @@ export const BEATS: Beat[] = [
   { id: 'plain', step: 'Copy', run: 'update', ops: [17, 27], seconds: 6, focus: 'tests',
     see: 'Still the old app, for everybody.',
     behind: 'The new app goes first, without any wish: on a small test school, then on copies of the live data. If it failed, all would stop here.' },
-  { id: 'elia', step: 'Compare', run: 'update', ops: [28, 57], seconds: 11, focus: 'tests', who: 'elia',
+  { id: 'elia', step: 'Move and compare', run: 'update', ops: [28, 57], seconds: 11, focus: 'tests', who: 'elia',
     see: 'Élia’s wish is tried with the new app, on copies. Élia notices nothing.',
     behind: 'Élia’s wish fits the new app by itself. To be sure, the same clicks run on five copies: the old app and the new one, with and without the wish, and the old one twice.' },
-  { id: 'mira-1', step: 'Compare', run: 'update', ops: [58, 94], seconds: 9, focus: 'tests', who: 'mira',
+  { id: 'mira-1', step: 'Move and compare', run: 'update', ops: [58, 94], seconds: 9, focus: 'tests', who: 'mira',
     see: 'Mira’s wish is next. On the copy Mira’s page breaks, and nobody has seen it.',
     behind: 'Mira’s change can be put together with the new app, and one of its pages breaks all the same. The wish’s own test notices it.' },
-  { id: 'mira-2', step: 'Compare', run: 'update', ops: [95, 125], seconds: 9, focus: 'tests', who: 'mira',
+  { id: 'mira-2', step: 'Move and compare', run: 'update', ops: [95, 125], seconds: 9, focus: 'tests', who: 'mira',
     see: 'Mira’s wish is written again. Now the page works, and it looks different.',
     behind: 'The AI writes the change again. Now its test passes, but the pages look different. That question goes to the owner.' },
-  { id: 'iona', step: 'Compare', run: 'update', ops: [126, 157], seconds: 9, focus: 'tests', who: 'iona',
+  { id: 'iona', step: 'Move and compare', run: 'update', ops: [126, 157], seconds: 9, focus: 'tests', who: 'iona',
     see: 'Iona’s wish is written again too, and its page looks different as well.',
     behind: 'Iona’s wish no longer fits, so the AI writes it again. Its test passes, and here too the pages look different: a second question for the owner.' },
-  { id: 'cai', step: 'Compare', run: 'update', ops: [158, 189], seconds: 8, focus: 'tests', who: 'cai',
+  { id: 'cai', step: 'Move and compare', run: 'update', ops: [158, 189], seconds: 8, focus: 'tests', who: 'cai',
     see: 'Cai’s wish doesn’t come along this time. Cai goes on with the old app.',
     behind: 'Cai’s wish fails three times. The test still looks for a label that the update has renamed. The mistake is our test’s, and not Cai’s.' },
   { id: 'old', step: 'Decide', run: 'update', ops: [190, 219], seconds: 8, focus: 'tests',

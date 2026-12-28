@@ -34,7 +34,7 @@ export function growth(m: Moment, who: Who): { grown: number; up: number; sketch
   const inWish = m.beat.run === 'wish'
   const grown = inWish ? (who === 'iona' ? ease(doneOf(m, 'keep') * 1.5) : 0) : who === 'iona' ? 1 : ease(doneOf(m, 'four') * 1.9 - (lower(who) ? 0.35 : 0))
   const up = inWish || !update.people[who].came ? 0 : ease(doneOf(m, 'switch') * 2.4)
-  const sketch = inWish ? (who === 'iona' && grown < 0.05 ? ease((doneOf(m, 'red') + doneOf(m, 'green')) / 2) : 0) : up > 0.02 || doneOf(m, 'switch') > 0.3 ? 0 : Math.max(0, ...BEATS.filter((b) => b.step === 'Compare' && b.who === who).map((b) => ease(doneOf(m, b.id) * 1.4)))
+  const sketch = inWish ? (who === 'iona' && grown < 0.05 ? ease((doneOf(m, 'red') + doneOf(m, 'green')) / 2) : 0) : up > 0.02 || doneOf(m, 'switch') > 0.3 ? 0 : Math.max(0, ...BEATS.filter((b) => b.step === 'Move and compare' && b.who === who).map((b) => ease(doneOf(m, b.id) * 1.4)))
   return { grown, up, sketch }
 }
 

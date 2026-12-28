@@ -81,5 +81,13 @@ class Below(unittest.TestCase):
         self.assertEqual(still, {"door", "page"})
 
 
+    def test_an_attack_that_works_says_what_it_does(self):
+        """None of them gets anybody's data. So their lines end behind the wall, with these words, and not at other people's data."""
+        walls = (below.HERE / "src/walls.ts").read_text(encoding="utf-8")
+        does = re.findall(r"'((?:[^'\\]|\\')+)': \['[^']+', '[^']+'\]", re.search(r"const DOES.*", walls)[0])
+        self.assertEqual({name.replace("\\'", "'") for name in does}, {scene["words"] for scene in below.scenes() if scene["state"] == "still-works"})
+        self.assertIn("if (beyond > 0.02 && s.does.length) {", (below.HERE / "src/below.ts").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

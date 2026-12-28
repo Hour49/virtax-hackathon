@@ -95,21 +95,21 @@ SENTENCES = {
     "Mira tries the copy, with real data. “No” leaves nothing behind.": [(DATA, r"it reads the person's real data and saves the small records of the \*new\* wish\. Every other save is refused.*A \"no\" can then be undone completely")],
     "Mira said yes. Now it is Mira’s app, and nobody else’s has changed.": [("README.md", r"her yes changes her app only"), (SAID, ok("nobody else's row has changed"))],
     "Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.": [("README.md", r"Sharing a version is not open yet")],
-    "The app gets an update, and Mira’s wish comes along, written again and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
+    "With an update, Mira’s wish comes along, written again and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
     "Mira said no. The copy is gone, and Mira’s app is as it was.": [(BUILDER, r"\*\*No:\*\* the trial, its fork and its small records are removed")],
-    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run.": [(UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Our scripts have used it on one Linux PC, no person yet")],
+    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run, outside of our server.": [("README.md", r"The update's four wishes were built before it, outside of our server"), (UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Our scripts have used it on one Linux PC, no person yet")],
     # The diagram (src/phases.ts)
     "virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.": [("README.md", r"A \*point\* is a snapshot of a running machine, a \*fork\* a new machine that goes on from it")],
     "Our server takes the sentence. The app is not touched.": [(SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
     "You say what you want. You don’t have to know how the app is built.": [(BUILDER, r"It sees the user's words and the app")],
     "If there is no room to build it now, your wish waits.": [("docs/KNOWN.md", r"for example for room")],
-    "An AI writes a test from your words: what to click, and what has to appear. It runs on a copy of the normal app, and has to fail there.": [(BUILDER, r"\*\*Test the check first,\*\* on the version without the wish"), (SAID, r"the own test of parent-1's wish, without the change: red")],
+    "An AI writes a test from your words: what to click, and what has to appear. It runs on a copy of the app without the wish, and has to fail there.": [(BUILDER, r"\*\*Test the check first,\*\* on the version without the wish"), (SAID, r"the own test of parent-1's wish, without the change: red")],
     "A test that passes without the wish proves nothing.": [(BUILDER, r"If nothing fails there, it proves nothing and is rejected")],
     "If the app can do it already, or no test could tell whether it works, you read why, and nothing is built.": [("crates/wishes/src/build/prompts/wish-check-2.md", r"\S"), (BUILDER, r"Then say so in plain words")],
     "A second question to the AI writes the change. It runs in a virtual machine of its own, and has to pass the test.": [(BUILDER, r"\*\*Ask the AI for the code change\*\* in a second call, and apply it in a workspace machine"), (BUILDER, r"\*\*Run the check\*\* on the changed version")],
     "The AI isn’t told what the test expects. Otherwise it could write a page that only prints the right answer.": [(BUILDER, r"never its \*\*expectations\*\*")],
     "The AI hears which step failed and tries again, three times at most. Then the wish ends, and your app is as it was.": [(BUILDER, r"tell the AI which step failed and what the page showed, but not what was expected\. .*At most three tries")],
-    "virtax takes a snapshot of the finished machine, a photo of it while it runs. You get a new machine that goes on from there. You see your real data, and can save only the wish’s own notes and ticks.": [("site/test_sentences.py", "class TheTrial"), (DATA, r"saves the small records of the \*new\* wish\. Every other save is refused")],
+    "virtax takes a snapshot of the finished machine, a photo of it while it runs. You get a new machine that goes on from there. You see your real data, through one door, and can save only the wish’s own notes and ticks.": [("docs/ARCHITECTURE.md", r"It has no route to the database, to the internet or to other VMs"), ("site/test_sentences.py", "class TheTrial"), (DATA, r"saves the small records of the \*new\* wish\. Every other save is refused")],
     "A test can’t know what you meant. You can.": [("README.md", r"\S")],
     "Say no, and the copy goes away with everything that you saved in it.": [(BUILDER, r"\*\*No:\*\* the trial, its fork and its small records are removed")],
     "Nothing is built again: you keep what you tried.": [(BUILDER, r"Nothing is built again, so they get exactly what they tried")],
@@ -118,13 +118,13 @@ SENTENCES = {
     "virtax takes a snapshot of the running database, with its memory. Saves wait for that moment. The new app is tried on the copy first, without any wish.": [("crates/updates/src/copy/mod.rs", r"A copy begins with the memory of the live database"), (UPDATE, r"^ +a save during the copy waited \d+ ms at most"), ("site/test_sentences.py", "class TheNewRelease")],
     "An update has to be tried on the real data, without touching it.": [(SPEC, r"live users are not touched, apart from the short pause for the copy")],
     "Everything stops here, and everybody keeps the app that they have.": [(SPEC, r"If the plain new app fails the owner's own checks, the update stops there\."), (SPEC, r"stopped, nothing changed")],
-    "Each wish, one after the other, is put together with the new app. If its test fails there, the AI writes it again.": [(SPEC, r"Work on different versions side by side is planned and not built"), (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":1,.*"how":"carried_over"'), (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"')],
+    "Each wish, one after the other, is put together with the new app. If the two don’t fit, or its test fails there, the AI writes it again.": [("site/src/story.ts", r"Iona’s wish no longer fits, so the AI writes it again"), (SPEC, r"Work on different versions side by side is planned and not built"), (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":1,.*"how":"carried_over"'), (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"')],
     "The update and the wish both changed the same app.": [(SPEC, r"\S")],
     "Three tries at most.": [(UPDATE, rf'{CAI}: try 3, \{{"own_check":"failed"\}}'), ("crates/updates/src/plan/mod.rs", r"(?i)tries")],
     "The same clicks in the old and the new app, with and without the wish.": [("site/story.py", r'FIVE = \("old", "old", "old\+wish", "new", "new\+wish"\)')],
     "After an update every page may differ. This shows what the wish broke and what the update changed itself.": [("site/story.py", r'FIVE = \("old", "old", "old\+wish", "new", "new\+wish"\)')],
     "The version is stopped and tried again.": [(SPEC, r"\| Failed \| yes \| yes \| Stay on the old one, try again \|")],
-    "If a page looks different, the owner of the app sees both and says yes or no.": [(SPEC, r"\| Needs a person: a page looks different, .* The owner decides before the switch"), ("docs/ARCHITECTURE.md", r"two kept pages side by side for the owner")],
+    "If pages look different, the owner of the app sees up to four of them, old and new, and says yes or no.": [("docs/KNOWN.md", r"At most four pairs\n +and 2 MiB are kept\. The others are only named"), (SPEC, r"\| Needs a person: a page looks different, .* The owner decides before the switch"), ("docs/ARCHITECTURE.md", r"two kept pages side by side for the owner")],
     "Our code can’t know whether a new look is wanted.": [(SPEC, r"Needs a person: a page looks different")],
     "You keep your old version, if it is safe with the new data. If not, you get the normal app, and your wish is kept.": [(SPEC, r"\| Failed \| yes \| no \| Stay on the old one"), (SPEC, r"\| Failed \| no \| no \| Main app, keep the wish")],
     "Everybody moves at one moment, or nobody does.": [("crates/updates/src/switch/mod.rs", r"everybody goes to the new release at one moment, or nobody does")],
@@ -133,16 +133,16 @@ SENTENCES = {
     # Safety
     "The AI can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.": [("docs/KNOWN.md", r"A review can miss code that hides well")],
     "Each version has a virtual machine of its own: no internet, no way to the database, no other version.": [("docs/ARCHITECTURE.md", r"It has no route to the database, to the internet or to other VMs")],
-    "Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out.": [("README.md", r"asks virtax `WhoIs` for the calling machine"), (DATA, r"\| person, version, epoch \|")],
-    "The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: it takes a teacher’s next click.": [("docs/ARCHITECTURE.md", r'Our own pages have other addresses \| On the same address, a hostile page could press "approve" as the owner'), ("site/src/below.json", r"Take a teacher's next click by a form\", \"state\": \"still-works|Take a teacher's next click by a form\",\"state\":\"still-works")],
-    "The test checks what your words say, and you try it before your yes.": [(BUILDER, r"with a sentence in plain words that says what it tests"), (BUILDER, r"\*\*Try\.\*\* The user gets a trial fork")],
+    "Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. One attack here still works: two hostile versions together can hold up everybody else.": [("evidence/attacks/README.md", r"Flood the database from \*\*two\*\* hostile machines, each within its limits \| \*\*None\*\*"), ("README.md", r"asks virtax `WhoIs` for the calling machine"), (DATA, r"\| person, version, epoch \|")],
+    "The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: a teacher’s click sends a pupil’s form.": [("evidence/attacks/README.md", r"so that the teacher's next click sends the pupil's form \| \*\*None\*\*"), ("docs/ARCHITECTURE.md", r'Our own pages have other addresses \| On the same address, a hostile page could press "approve" as the owner'), ("site/src/below.json", r"Take a teacher's next click by a form\", \"state\": \"still-works|Take a teacher's next click by a form\",\"state\":\"still-works")],
+    "The test checks what the AI understood, and you try it before your yes.": [(BUILDER, r"with a sentence in plain words that says what it tests"), (BUILDER, r"\*\*Try\.\*\* The user gets a trial fork")],
     "Two stored runs on virtax: one wish of a parent, then an update for four people who each have a wish. Every machine is drawn.": [("site/test_story.py", r"\S"), (UPDATE, r"^== four people have a version, and one has none")],
     # index.html: the head, and the sections below the first screen
     "One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.": [(SPEC, r"\*\*What the people see\.\*\*"), (UPDATE, ok("nobody saw a broken page"))],
     "Ask for a change, and the app changes only for you.": [(SAID, ok("nobody else's row has changed"))],
     "The bars show how many machines ran, one step after the other. They are no times.": [("site/story.py", r"an order, not a time")],
-    "We let a hostile version of the app try 31 attacks. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.": [("site/test_below.py", "26, 2, 3"), ("README.md", r"\*\*31 attack scenes,\*\*.*26 stopped, and we show by what")],
-    "15 ran on virtax, 16 with a stand-in for it.": [("site/test_below.py", "15, 16"), ("README.md", r"15 on virtax, 16 without it")],
+    "We tried 31 attacks. 26 are stopped, and we can show by what. 2 still work. 3 were stopped or not tried, and we can’t show by what.": [("README.md", r"3 were stopped or not tried, and we can't show by what"), ("site/test_below.py", "26, 2, 3"), ("README.md", r"\*\*31 attack scenes,\*\*.*26 stopped, and we show by what")],
+    "15 ran on virtax, 16 without it.": [("site/test_below.py", "15, 16"), ("README.md", r"15 on virtax, 16 without it")],
     "The switch is the last phase of an update, and it has twelve steps. Choose where our server dies. Before the new app is live, it goes back. After that, it goes on.": [("crates/updates/src/switch/mod.rs", r"has the twelve steps in their order"), ("evidence/kill-switch/README.md", r"the next start has to go back\. Then .*\n.*the next start has to go forward")],
     "On virtax we killed it at two of them. The other places ran only on stand-ins. Do it with our real update code, on stand-ins": [("evidence/kill-switch/README.md", r"These are two runs, and two of the ten steps that a switch had then"), ("evidence/end-it/index.html", r"the engine, <code>crates/updates</code>, compiled for the browser without a change.*virtax, the database and the AI are the fakes"), ("crates/updates/tests/run/crash.rs", r"The program ends at every place")],
     "Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then the newest one, on 28 December, passed too.": [("README.md", r"Our scripts have used it on one Linux PC, no person yet"), ("README.md", r"\*\*Passed six times, .*Two runs between the passes, 7 before them and one after them \[did not pass\]"), ("README.md", r"The run after them failed too: all four wishes came along, but 1 of 755 pages was an error page"), ("evidence/golden-2/results/golden-2-2026-12-25-091235.txt", r"^FAILED  nobody saw a broken page"), ("README.md", r"the update passed on 28 December: \[all 48 checks\]"), ("evidence/golden-2/results/golden-2-2026-12-28-150806.txt", r"^all checks passed")],
@@ -165,6 +165,16 @@ SENTENCES = {
 }
 
 
+def phases_ts():
+    """src/phases.ts, without the words of the wish check as long as it isn't merged: they are ready, and nobody sees them."""
+    text = (HERE / "src/phases.ts").read_text(encoding="utf-8")
+    setting = re.search(r"export const OKAY_IS_IN: boolean = (true|false)$", text, re.M).group(1)
+    without, n = re.subn(r"(?s)// The words of the wish check: begin\n.*?// The words of the wish check: end\n", "", text)
+    if n != 1:
+        raise AssertionError("the words of the wish check have no beginning and end")
+    return text if setting == "true" else without
+
+
 def on_the_page():
     """The sentences of the page, as they stand in its source."""
     found = []
@@ -172,7 +182,7 @@ def on_the_page():
         text = (HERE / "src" / name).read_text(encoding="utf-8")
         for quote, words in re.findall(r"\b(?:see|behind|says): (['`])(.+?)\1(?=,\n| \}|, lit)", text):
             found.append(re.sub(r"\$\{.+?\}(?!\])", "{}", words) if quote == "`" else words)
-    text = (HERE / "src/phases.ts").read_text(encoding="utf-8")
+    text = phases_ts()
     phases = re.findall(r"\b(?:says|what|why|fails): '([^']+)'", text)
     found += [*phases, *re.findall(r"export const NOTHING_LEFT = '([^']+)'", text), *re.findall(r"export const MADE = `([^$`]+)\$", text)]
     text = (HERE / "index.html").read_text(encoding="utf-8")
@@ -206,7 +216,7 @@ class Sentences(unittest.TestCase):
 class Links(unittest.TestCase):
     def test_every_file_that_the_page_links_to_is_there(self):
         zoom, below = ((HERE / "src" / name).read_text(encoding="utf-8") for name in ("zoom.ts", "below.json"))
-        files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom + (HERE / "src/phases.ts").read_text(encoding="utf-8")), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt", *re.findall(r"/blob/main/([^\"#]+)", (HERE / "index.html").read_text(encoding="utf-8"))}
+        files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom + phases_ts()), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt", *re.findall(r"/blob/main/([^\"#]+)", (HERE / "index.html").read_text(encoding="utf-8"))}
         self.assertGreater(len(files), 10)
         self.assertEqual([file for file in files if not (ROOT / file).is_file()], [])
 

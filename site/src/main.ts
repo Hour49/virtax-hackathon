@@ -69,7 +69,7 @@ function drawWindow(l: Layout, m: Moment, r: Rect): void {
 }
 
 function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hung'], seen: number): void {
-  const inWish = m.beat.run === 'wish', small = l.ground < l.H * 0.62 || !l.wide || (m.index > 0 && l.ground < 560), focus = m.beat.id === 'asks' ? chosen ?? 'mira' : looking(m)
+  const inWish = m.beat.run === 'wish', small = l.ground < l.H * 0.62 || !l.wide || (m.index > 0 && l.ground < 620), focus = m.beat.id === 'asks' ? chosen ?? 'mira' : looking(m)
   for (const who of PEOPLE) {
     const { b, words, rest, how } = strips[who], up = growth(m, who).up, there = inWish ? who === 'iona' : hung[who].grown > 0.75, sentence = inWish && who === 'iona' ? wish.sentence : update.people[who].sentence
     // The first wish is written beside the button. Then it is pinned to the trunk, and in the end it hangs from the branch that has grown for it.
@@ -100,7 +100,7 @@ function drawWords(l: Layout, m: Moment): void {
   for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'The door'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: l.wide ? dark : 0 }) }
 }
 function drawDoors(l: Layout, m: Moment): void {
-  const dark = clamp((l.H - l.ground - 200) / 120), live = l.wide || tests.target < 0.5, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Compare' && m.beat.who !== 'cai' && m.beat.who !== undefined
+  const dark = clamp((l.H - l.ground - 200) / 120), live = l.wide || tests.target < 0.5, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Move and compare' && m.beat.who !== 'cai' && m.beat.who !== undefined
   const where: Record<Zone, [number, number, boolean]> = { server: [l.wide ? l.pad + 122 : 10, l.server + l.band / 2, live && (l.wide || below.offsetHeight < 74)], doorman: [l.wide ? l.pad + 122 : 10, l.door + l.band / 2, live], snapshot: [l.snapshot.x - 46, l.data + l.drum + 46, inUpdate && l.wide && l.H - l.ground > 560 && doneOf(m, 'copy') > 0.6 && m.index < indexOf('switch')], five: l.wide ? [Math.min(l.test(0) - l.testW / 2 + testNow(m).length * 8.1 + 14, l.W - 104), l.server + l.band + 21, five && testNow(m) !== ''] : [l.W - l.pad - 100, below.offsetTop + l.server - 76 + testSays.offsetTop + testSays.offsetHeight / 2, five], switch: [l.wide ? l.store.x + l.drum * 1.25 + 12 : l.W - 110, l.data, m.beat.step === 'Switch'] }
   for (const z of Object.keys(where) as Zone[]) { const [x, y, there] = where[z], o = there ? dark * (1 - into.value * 1.5) : 0, b = doors[z]; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-50%)`; b.style.opacity = String(clamp(o)); b.style.visibility = o > 0.05 ? 'visible' : 'hidden' }
 }

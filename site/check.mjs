@@ -1,6 +1,6 @@
 // node check.mjs [OUT]: walks the built page in Chromium and Firefox, with its own _headers, and says what is wrong.
 // FOLDER=... takes the whole site that folder.py made, with /end-it/, /past-us/ and /break-it. Without it, it is dist/ alone.
-// It needs `npm run build` and two browsers: CH=a Chromium, FF=a Firefox of Playwright (without FF only Chromium). With OUT it keeps pictures of what failed.
+// It needs `npm run build` and browsers: CH=a Chromium, FF=a Firefox of Playwright, one or both. PART=first,motion,walk,others takes some of the parts. With OUT it keeps pictures of what failed.
 import { chromium, firefox } from 'playwright-core'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
@@ -86,6 +86,12 @@ async function walk(b, browser, [width, height]) {
   const s = await p.evaluate(look), parts = s.found.filter((f) => f.part), before = wrong.length; ok(parts.length > 25, `${at}: only ${parts.length} words below the first screen`); ok(s.wide <= s.W, `${at}: the page is ${s.wide} wide`)
   for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
   parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
+  // One wall is open at a time, and whoever opens one sees its first attack.
+  for (const [n, want] of [[2, '12 of 31'], [3, '28 of 31'], [4, '28 of 31'], [1, '1 of 31']]) {
+    await p.locator(`.walls li:nth-child(${n}) summary`).click(); await p.waitForTimeout(60); const w = await p.evaluate(look), open = await p.locator('.walls details[open]').count(), now = await p.locator('#attack').getAttribute('aria-valuetext'); ok(open === 1, `${at} below: ${open} walls are open`); ok(now.startsWith(want), `${at} below: wall ${n} shows ${now}`)
+    const row = w.found.filter((f) => f.part); for (const f of row) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} wall ${n}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= w.W + 1 || f.says.startsWith('git clone')), `${at} wall ${n}: "${f.says}" leaves the screen`) }
+    row.forEach((a, i) => { for (const c of row.slice(i + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} wall ${n}: "${a.says}" lies on "${c.says}"`) })
+  }
   if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(' ', '-')}-below.png`, fullPage: true })
   await p.close()
 }
@@ -132,8 +138,8 @@ const words = () => {
   const box = (e) => { const range = document.createRange(); range.selectNodeContents(e); const r = (e.matches('button,.popups section') ? e : range).getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom } }, seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.textContent.trim()
   const of = (where, all) => [...document.querySelectorAll(all)].filter(seen).filter((e) => box(e).r - box(e).x > 2).map((e) => { const s = getComputedStyle(e), a = light(rgb(s.color)), b = light(behind(e)); return { where, says: e.textContent.trim().slice(0, 40), ...box(e), size: parseFloat(s.fontSize), contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) } })
   const drawn = (id) => { const g = document.querySelector(id), k = g.getScreenCTM().a, r = g.getBoundingClientRect(); return { box: { x: r.left, y: r.top, r: r.right, b: r.bottom }, words: [...g.querySelectorAll('text')].filter((e) => !e.closest('[opacity="0.00"]') && e.textContent.length > 1).map((e) => ({ where: id, says: e.textContent, ...box(e), size: parseFloat(getComputedStyle(e).fontSize) * k })) } }
-  const root = document.querySelector('.real.here')?.shadowRoot, inside = document.querySelector('.inside').getBoundingClientRect(), app = root ? [...root.querySelectorAll('.wish')].map((e) => ({ says: e.textContent, ...box(e) })) : []
-  return { wide: document.documentElement.scrollWidth, page: of('page', '.first h1,.first .lead,.first .bar a,.first .bar small,.window figcaption b,.phases button,#says,#go,#made'), popup: of('popup', '.popups h2,.popups p,.popups button,.popups li'), panel: of('panel', '.popups .panel,.popups .strip'), how: of('how', '#how h2,#how h3,#how .tell p,#how label span,#how .parts button,#how .part-says,#how .hand a,#how .hand button'), tree: drawn('#tree'), diagram: drawn('#diagram'), inside: { x: inside.left, y: inside.top, r: inside.right, b: inside.bottom }, app, go: document.querySelector('#go').getBoundingClientRect().bottom }
+  const root = document.querySelector('.real.here')?.shadowRoot, inside = document.querySelector('.inside').getBoundingClientRect(), app = root ? [...root.querySelectorAll('.wish')].map((e) => ({ says: e.textContent, menu: e.matches('nav a'), ...box(e) })) : [], first = root?.querySelector('tbody th'), answer = first ? { says: first.textContent, ...box(first) } : null
+  return { wide: document.documentElement.scrollWidth, page: of('page', '.first h1,.first .lead,.first .bar a,.first .bar small,.window figcaption b,.phases button,#says,#go,#made'), popup: of('popup', '.popups h2,.popups p,.popups button,.popups li'), panel: of('panel', '.popups .panel,.popups .strip'), how: of('how', '#how h2,#how h3,#how .tell p,#how label span,#how .parts button,#how .part-says,#how .hand a,#how .hand button'), tree: drawn('#tree'), diagram: drawn('#diagram'), inside: { x: inside.left, y: inside.top, r: inside.right, b: inside.bottom }, app, answer, narrow: !!root && getComputedStyle(root.querySelector('.top')).display === 'none', go: document.querySelector('#go').getBoundingClientRect().bottom }
 }
 const WISH = ['ask', 'test', 'build', 'try', 'keep', 'others', 'update']
 async function first(b, browser, [width, height]) {
@@ -147,7 +153,7 @@ async function first(b, browser, [width, height]) {
     good(s.page, at); good(s.popup, at); good(s.tree.words, at); ok(s.tree.words.length > 1, `${at}: the tree has no words`)
     for (const f of s.tree.words) for (const o of s.page.filter((o) => width > 900 || o.y < s.tree.box.y)) ok(!touch(f, o), `${at}: "${f.says}" on the tree lies on "${o.says}"`)
     for (const f of [...s.panel, ...s.popup]) ok(f.x >= s.inside.x - 1 && f.y >= s.inside.y - 1 && f.r <= s.inside.r + 1 && f.b <= s.inside.b + 1, `${at}: the popup's "${f.says}" leaves the app's window`)
-    if (WISH.indexOf(step) > 2) { ok(s.app.length === 2, `${at}: the page with the wish isn't there`); for (const f of s.app) { ok(f.b <= s.inside.b + 1 && f.r <= s.inside.r + 1, `${at}: "${f.says}" isn't in sight`); for (const o of s.panel) ok(!touch(f, o), `${at}: the popup covers "${f.says}"`) } }
+    if (WISH.indexOf(step) > 2) { ok(s.app.length === 2, `${at}: the page with the wish isn't there`); for (const f of [...s.app.filter((f) => !s.narrow || (f.menu ? step === 'update' : step === 'keep')), ...(!s.narrow || step !== 'update' ? [s.answer] : [])]) { ok(f.y >= s.inside.y - 1 && f.b <= s.inside.b + 1 && f.r <= s.inside.r + 1, `${at}: "${f.says}" isn't in sight`); for (const o of s.panel) ok(!touch(f, o), `${at}: the popup covers "${f.says}"`) } }
     if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
   }
   for (const which of ['wish', 'update']) for (const n of [1, 2, 3, 4, 5]) for (const about of ['what', 'why', 'fails']) {
@@ -199,7 +205,7 @@ async function links(b) {
 /** Runs all of them, and never more than four side by side: all at once, both browsers took over 4 GB and were killed. */
 const inTurn = async (jobs) => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { for (let job = left.shift(); job; job = left.shift()) await job() })) }
 const others = process.env.FOLDER ? Object.keys(OTHERS) : []
-const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
+const use = [...(process.env.CH ? [['Chromium', chromium, process.env.CH]] : []), ...(process.env.FF ? [['Firefox', firefox, process.env.FF]] : [])]; if (!use.length) throw new Error('CH or FF names a browser')
 await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); const part = (which, ...jobs) => !process.env.PART || process.env.PART.split(',').includes(which) ? jobs : []
   await inTurn([...part('motion', () => motion(b, name)), ...part('first', ...SIZES.map((s) => () => first(b, name, s)), () => wishKeys(b, name)), ...part('walk', ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name)), ...part('others', ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s))))]); await b.close() }))
 server.close()

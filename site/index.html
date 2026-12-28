@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://wishtree.bogdantruta.com/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A drawing of a tree with four branches in four colours, one for each person’s wish. Under the ground each has a machine of its own, and all share one database.">
+<meta property="og:image:alt" content="A drawing of a tree, the app that everybody uses. One branch of it has another colour: Mira’s version, tested and tried.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
@@ -60,9 +60,9 @@
   <div class="tell">
     <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
     <p>The AI can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.</p>
-    <p>We let a hostile version of the app try 31 attacks. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.</p>
+    <p>We tried 31 attacks. 26 are stopped, and we can show by what. 2 still work. 3 were stopped or not tried, and we can’t show by what.</p>
     <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
-    <p class="small">15 ran on virtax, 16 with a stand-in for it.</p>
+    <p class="small">15 ran on virtax, 16 without it.</p>
   </div>
   <div class="play">
     <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
@@ -70,9 +70,9 @@
   </div>
   <ol class="walls">
     <li><details name="wall" data-wall="room" open><summary><b>A locked room</b></summary><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></details></li>
-    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out.</p></details></li>
-    <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: it takes a teacher’s next click.</p></details></li>
-    <li><details name="wall"><summary><b>The test, and you</b></summary><p>The test checks what your words say, and you try it before your yes.</p></details></li>
+    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. One attack here still works: two hostile versions together can hold up everybody else.</p></details></li>
+    <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: a teacher’s click sends a pupil’s form.</p></details></li>
+    <li><details name="wall"><summary><b>The test, and you</b></summary><p>The test checks what the AI understood, and you try it before your yes.</p></details></li>
   </ol>
 </section>
 

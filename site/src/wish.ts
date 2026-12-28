@@ -1,5 +1,5 @@
 import { layers, type TreeOptions } from './one-tree'
-import { MADE, NAME, NOTHING_LEFT, SENTENCE, SHARED, STEPS, type Step } from './phases'
+import { MADE, NAME, NOTHING_LEFT, OKAY_IS_IN, SENTENCE, SHARED, STEPS, type Step } from './phases'
 import { widget, type Widget } from './widget'
 import { Page, type Name } from './page'
 import { Follow } from './follow'
@@ -20,12 +20,12 @@ const parts = [s('g'), s('g'), s('g'), s('g')], had = ['', '', '', '']; svg.appe
 let size = 1, left = 0
 const grow = new Follow(0, draw, calm, 16)
 function draw(): void {
-  const p = grow.value, options: TreeOptions = { size, left, now: now().p, shared: SHARED, name: NAME }
+  const p = grow.value, options: TreeOptions = { size, left, now: now().p, shared: SHARED, okay: OKAY_IS_IN, name: NAME }
   layers(p, options).forEach((text, i) => { if (had[i] !== text) { had[i] = text; parts[i]!.innerHTML = text } })
 }
 
 /* The app's window. */
-const pages = new Map<Name, Page>(), MARKS = { normal: [], before: [{ where: 'nav a[href="/missed-deadlines"], h1', how: 'wish' }], after: [{ where: 'nav a[href="/missed-deadlines"], h1', how: 'wish' }, { where: 'nav a[href="/upcoming"]', how: 'update' }] } as const
+const pages = new Map<Name, Page>(), MARKS = { normal: [], before: [{ where: 'nav a[href="/missed-deadlines"], section h2', how: 'wish' }], after: [{ where: 'nav a[href="/missed-deadlines"], section h2', how: 'wish' }, { where: 'nav a[href="/upcoming"]', how: 'update' }] } as const
 function show(name: Name): Page {
   let page = pages.get(name)
   if (!page) { page = new Page(name, [...MARKS[name]]); pages.set(name, page); glass.append(page.host) }
@@ -33,17 +33,21 @@ function show(name: Name): Page {
   return page
 }
 const pageNow = (): Name => step < TRY ? 'normal' : now().id === 'update' ? 'after' : 'before'
-const widgetNow = (): Widget => said === 'no' ? 'removed' : step === 0 && !sent ? (shown === 'point' || shown === 'note' ? shown : open ? 'write' : 'shut') : step < TRY ? (step === at('build') && grow.target - grow.value < 0.12 ? (away ? 'ready-shut' : 'ready') : away ? 'building-shut' : 'building') : step === TRY ? 'trying' : 'shut'
+const widgetNow = (): Widget => said === 'no' ? 'removed' : step === 0 && !sent ? (shown === 'point' || shown === 'note' ? shown : open ? 'write' : 'shut') : step < TRY ? (step === at('build') && grow.target - grow.value < 0.12 ? (away ? 'ready-shut' : 'ready') : away ? 'building-shut' : OKAY_IS_IN && step < at('test') ? 'okay' : 'building') : step === TRY ? 'trying' : 'shut'
 function paint(): void {
   const w = widgetNow(), inside = popup.contains(document.activeElement)
   if (w !== shown || !popup.firstChild) { shown = w; popup.innerHTML = widget(w, SENTENCE, place); if (inside) (popup.querySelector<HTMLElement>('#popup') ?? popup.querySelector('button'))?.focus({ preventScroll: true }) }
   const field = popup.querySelector('#typed'); if (field) say(field, SENTENCE.slice(0, Math.ceil(SENTENCE.length * typed)))
   const page = show(pageNow()); if (w !== 'point' && w !== 'note') page.still()
+  aim()
   say(whose, step === TRY ? 'Trying a change' : step > TRY ? 'Your app' : 'The normal app')
   const words = said === 'no' ? NOTHING_LEFT : now().says; say(says, words)
   say(next, said === 'no' || step === STEPS.length - 1 ? 'Start again' : 'Next')
   for (const [i, b] of [...list.querySelectorAll('button')].entries()) { if (i === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.parentElement!.classList.toggle('was', i < step) }
 }
+
+/** One sees the answer to the sentence, and not only its heading: the page is scrolled until the first pupil's name is in sight, above the strip. */
+function aim(): void { const name = pageNow(); if (name !== 'normal') pages.get(name)?.aim(popup.querySelector('.strip')?.getBoundingClientRect() ?? null, name === 'after') }
 
 const later = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)) }
 const stop = (): void => { for (const t of timers) clearTimeout(t); timers = [] }
@@ -55,7 +59,12 @@ function send(): void {
   away = false
   if (calm.matches) { go(1); return }
   stop(); sent = true; typed = 1; grow.to(1); paint()
-  later(900, () => { go(1); later(2600, () => { go(2); later(2000, paint); later(2900, () => go(TRY)) }) })
+  later(900, () => work(1))
+}
+function work(i: number): void {
+  go(i); if (i === TRY) return
+  if (now().id === 'build') later(2000, paint)
+  later(now().id === 'build' ? 2900 : 2600, () => work(i + 1))
 }
 /** Writes the sentence. The twig comes out as far as it is written. */
 function begin(atOnce: boolean): void {
@@ -84,9 +93,9 @@ for (const [i, x] of STEPS.entries()) {
   b.type = 'button'; mark.textContent = x.phase ? String(++n) : ''; name.textContent = x.name; li.className = x.phase ? '' : x.id === 'others' && SHARED === 'next' ? 'after next' : 'after'; b.append(mark, name); li.append(b); list.append(li)
   b.addEventListener('click', () => { if (i === 0) begin(true); else go(i) })
 }
-say(el('made', HTMLElement), MADE)
+list.classList.toggle('eight', STEPS.length > 7); say(el('made', HTMLElement), MADE)
 new ResizeObserver(() => { const z = getComputedStyle(svg), pad = parseFloat(z.paddingLeft) + parseFloat(z.paddingRight), q = svg.getBoundingClientRect(), wide = q.width - pad, r = { k: Math.min(wide / 800, q.height / 680) }; if (!(r.k > 0)) return; left = Math.min(110, Math.max(0, wide / r.k - 800)); size = Math.min(2, Math.max(1, (wide > 420 ? 17 : 14) / (20 * r.k))); set(svg, { 'data-size': size.toFixed(2) }); draw() }).observe(svg)
-new ResizeObserver(() => { const r = glass.getBoundingClientRect(), k = r.width <= 560 ? 0.78 : r.height < 350 ? 0.72 : 0.77; glass.style.setProperty('--k', String(k)); glass.style.setProperty('--w', `${r.width / k}px`); glass.style.setProperty('--h', `${r.height / k}px`) }).observe(glass)
+new ResizeObserver(() => { const r = glass.getBoundingClientRect(), k = r.width <= 560 ? 0.78 : r.height < 350 ? 0.72 : 0.77; glass.style.setProperty('--k', String(k)); glass.style.setProperty('--w', `${r.width / k}px`); glass.style.setProperty('--h', `${r.height / k}px`); aim() }).observe(glass)
 new IntersectionObserver(([e]) => document.body.classList.toggle('further', !e?.isIntersecting), { threshold: 0.5 }).observe(screen)
 // The tests and the film go to a step with this. The address can hold one, too: #step=try
 addEventListener('wish', (e) => { const i = STEPS.findIndex((x) => x.id === (e as CustomEvent).detail); if (i >= 0) go(i, true) })
