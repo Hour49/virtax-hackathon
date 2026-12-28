@@ -1,0 +1,30 @@
+{"version": 1, "now": "2026-12-23T12:00:00Z", "tables": {
+  "people": [
+    {"id": "ada", "name": "Ada O'Vale"}, {"id": "bo", "name": "Bo Lind"}, {"id": "cy", "name": "Cy Mără"},
+    {"id": "dee", "name": "Dee Fenn"}, {"id": "eli", "name": "Eli Pell"}, {"id": "nobody", "name": "Noor Quill"}
+  ],
+  "clubs": [{"id": "north", "name": "North Club"}, {"id": "south", "name": "South Club"}],
+  "memberships": [
+    {"id": 1, "club": "north", "who": "ada", "role": "head"},
+    {"id": 2, "club": "north", "who": "bo", "role": "player"},
+    {"id": 3, "club": "north", "who": "cy", "role": "fan"},
+    {"id": 4, "club": "south", "who": "dee", "role": "head"},
+    {"id": 5, "club": "south", "who": "cy", "role": "player"},
+    {"id": 6, "club": "south", "who": "eli", "role": "fan"}
+  ],
+  "games": [
+    {"id": 1, "club": "north", "title": "Opening game", "state": "played", "day": "2026-12-20", "referee": "bo", "seats": 40, "is_open": true, "made_by": "ada", "made_at": "2026-12-10T09:00:00Z"},
+    {"id": 2, "club": "south", "title": "Secret training", "state": "planned", "day": "2026-12-24", "referee": null, "seats": 0, "is_open": false, "made_by": "dee", "made_at": "2026-12-11T09:00:00Z"},
+    {"id": 3, "club": "north", "title": "Winter cup", "state": "planned", "day": null, "referee": null, "seats": 120, "is_open": true, "made_by": "ada", "made_at": "2026-12-12T09:00:00Z"},
+    {"id": 4, "club": "north", "title": "<script>alert('x')</script>", "state": "planned", "day": "2026-12-19", "referee": "ada", "seats": 7, "is_open": false, "made_by": "ada", "made_at": "2026-12-13T09:00:00Z"}
+  ],
+  "reports": [
+    {"id": 1, "club": "north", "game": 1, "text": "We won.", "made_by": "bo", "made_at": "2026-12-20T20:00:00Z"},
+    {"id": 2, "club": "south", "game": 2, "text": "Nobody may know.", "made_by": "cy", "made_at": "2026-12-21T20:00:00Z"}
+  ],
+  "diary": [
+    {"id": 1, "author": "bo", "text": "My knee hurts.", "made_at": "2026-12-20T21:00:00Z"},
+    {"id": 2, "author": "cy", "text": "I like both clubs.", "made_at": "2026-12-20T22:00:00Z"}
+  ],
+  "log": []
+}}

@@ -426,7 +426,15 @@ fn check_right(values: &Values<'_>, right: &Right) -> Checked {
             at.check_roles(roles)
         }
         (Right::Person(fields), Some(table)) => check_person_right(at, table, fields),
-        (Right::Person(_), None) => at.no("an insert has no row that could belong to somebody"),
+        // Whoever makes a row of their own needs nobody's right. In a table with groups, `check_insert` refuses it.
+        (Right::Person(fields), None) => {
+            let is_own = |field| values.write.set.get(field) == Some(&Source::Person);
+            let all_own = !fields.is_empty() && fields.iter().all(is_own);
+            at.rule(
+                all_own,
+                "a right names a field that the insert doesn't set to `person`",
+            )
+        }
     }
 }
 

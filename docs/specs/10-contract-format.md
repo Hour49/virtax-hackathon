@@ -73,23 +73,25 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 - `people` has to be there with `"id": "word"` and a field `name`.
 - `id` is a field that everybody has and nobody lists. `"number"`: we count, and the app can't choose. `"word"`, such as `team-north`: such rows come only from the data of the package, and no operation creates one.
 - **Types:** `text` (`min`, `max` in bytes, `max` at most 16,384), `whole` (`min`, `max`), `yes_no`, `day` (`2026-12-23`), `time` (`2026-12-23T12:00:00Z`), `one_of` (`values`), `ref` (`to`). `"optional": true` allows `null`.
-- `unique`: fields of which each combination may be there once. A save that breaks it is refused.
+- The texts of one row have at most 72 KiB together.
+- `unique`: fields of which each combination may be there once. A save that breaks it is refused, and no `update` changes such a field.
 
 ## Rights: `who`
 
 | Rule | Allowed is |
 |---|---|
 | `{"group": "row.team", "roles": ["admin"]}` | Whoever has one of these roles in this group. `scope` says which table knows that |
-| `{"person": ["author"]}` | Whoever stands in one of these fields of the row. Only for reads and updates |
+| `{"person": ["author"]}` | Whoever stands in one of these fields of the row. In an `insert`, the fields have to be set to `person`, and the table has no group: so everybody can make rows of their own |
 
 `"who"` can also be a list: then one of them is enough. In a read it decides about each row, and a row that doesn't fit is left out as if it weren't there. In a save it comes before the record of repeated saves.
 
 ## Saves
 
 - **Values** in `set`: `person`, `now`, `{"is": <a fixed value>}`, `input.<field>`, `row.<field>` (the row as it is before an `update`, or the new one in `also`), and **one step along a `ref`** of the input: `input.project.team`. So a new row gets its team from its project, and the version can't choose it.
+- **A row never changes its group.** The group of a new row is the one of the right that was checked. If a `ref` of the input leads to a row that has a group, the new row gets that one's. A contract that says otherwise is refused, and so is one where two fields of the input lead into groups.
 - **`insert`:** `input` and `set` together have every field of the table once. What is in `input` is written as it is.
 - **`update`:** the body has `id` too. `input` and `set` are the fields that change. With `saw`, the body has `from`, and the save is answered with 409 if this field has another value by now.
-- **`must`:** `{"member": <value>, "of": <group>, "roles": [...]}` (`null` is fine if the field is optional), `{"not_me": <value>}`, `{"later": [<value>, <value>]}`. They come after the record of repeated saves.
+- **`must`:** `{"member": <value>, "of": <group>, "roles": [...]}` (`null` is fine if the field is optional), `{"not_me": <value>}`, `{"later": [<value>, <value>]}`. They come after the record of repeated saves, and after the look at `saw`. `null` is fine in all three.
 - **`also`:** one more new row in the same transaction.
 - A table with an `insert` needs a field that is set to `person` and one that is set to `now`: `insert` counts what a person has made in 24 hours by them, 50 rows and 72 KiB of text for each table.
 - There is no delete.

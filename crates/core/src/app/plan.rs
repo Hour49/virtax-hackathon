@@ -142,7 +142,12 @@ impl Write {
                 facts.roles.is(person.as_str(), &from.value(group), roles)
             }
             Right::Person(fields) => fields.iter().any(|field| {
-                from.value(&Source::Row(field.clone())).as_str() == Some(person.as_str())
+                let theirs = Source::Row(field.clone());
+                let source = match self.does {
+                    Does::Insert => self.set.get(field).unwrap_or(&theirs),
+                    Does::Update { .. } => &theirs,
+                };
+                from.value(source).as_str() == Some(person.as_str())
             }),
         })
     }
