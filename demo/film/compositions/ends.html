@@ -1,0 +1,233 @@
+<!-- "Behind it": how each of the four wishes ended in the update run of 25 December 2026 (golden-2-2026-12-25-072530,
+     "run 16"), from its output: Élia's handed-in was carried over ("git moved it, and nobody asked the AI"); Mira's
+     missed-deadlines failed its own check at the first try (a page answered 502), was written again, passed, looked
+     different, and the owner said yes; Iona's put-away was written again, looked different, and the owner said yes;
+     Cai's this-week was stopped three times by its own check at /new-assignment, and his old version was tested with
+     the new data: "old one safe". The owner is a test program. The band is that run's 168 machines; at its end 162
+     were removed. The pages are the ones that the run stored for each person after the switch; each stands pale under
+     its wish from the start, and gets its colour when its turn comes. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    .en-col {
+      position: absolute;
+      top: 142px;
+      width: 400px;
+      height: 560px;
+    }
+    .en-col .wt-strip {
+      top: 0;
+      left: 0;
+      width: 392px;
+      padding: 10px 16px 12px;
+      font-size: 25px;
+      line-height: 1.12;
+    }
+    .en-tries {
+      position: absolute;
+      left: 0;
+      top: 168px;
+      height: 64px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .en-try {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+    }
+    .en-try svg {
+      display: block;
+    }
+    .en-owner {
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 22px;
+      background: var(--earth-3);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 44px;
+      color: var(--on-earth);
+      white-space: nowrap;
+    }
+    .en-m {
+      position: absolute;
+      left: 0;
+      top: 250px;
+      width: 392px;
+      height: 300px;
+      padding: 10px;
+      border-radius: 26px;
+    }
+    .en-m div {
+      height: 280px;
+      border-radius: 17px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .en-m img {
+      display: block;
+      width: 372px;
+    }
+    .en-end {
+      position: absolute;
+      left: 0;
+      top: 564px;
+      width: 400px;
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--on-earth);
+    }
+    .en-end span {
+      display: block;
+      margin-top: 4px;
+      font-size: 25px;
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--on-earth-quiet);
+    }
+    #en-line {
+      left: 96px;
+      top: 832px;
+      font-size: 42px;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="ends" data-width="1920" data-height="1080">
+    <svg id="en-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="en-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg id="en-under" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+          <g id="en-band"></g>
+        </svg>
+
+        <div class="en-col" id="en-elia" style="left: 96px">
+          <div class="wt-strip" style="background: var(--elia)">At the top of my home page, tell me how many of my tasks I have handed in.</div>
+          <div class="en-tries">
+            <div class="en-try" id="en-elia-1" style="background: var(--elia)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#1b2340" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 33 L28 45 L48 19" /></svg>
+            </div>
+          </div>
+          <div class="en-m" id="en-elia-m" style="background: var(--elia)"><div><img src="assets/pages/run16/pupil-3-after.png" alt="" /></div></div>
+          <div class="en-end" id="en-elia-end">came along<span>merged, and nobody asked the AI</span></div>
+        </div>
+
+        <div class="en-col" id="en-mira" style="left: 540px">
+          <div class="wt-strip" style="background: var(--mira)">Show me who has missed two deadlines in a row.</div>
+          <div class="en-tries">
+            <div class="en-try" id="en-mira-1" style="background: var(--mira)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#b8301c" stroke-width="8" stroke-linecap="round"><path class="en-x" d="M19 19 L45 45 M45 19 L19 45" /></svg>
+            </div>
+            <div class="en-try" id="en-mira-2" style="background: var(--mira)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#1b2340" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 33 L28 45 L48 19" /></svg>
+            </div>
+            <div class="en-owner" id="en-mira-owner">the owner: yes</div>
+          </div>
+          <div class="en-m" id="en-mira-m" style="background: var(--mira)"><div><img src="assets/pages/run16/teacher-1-after.png" alt="" /></div></div>
+          <div class="en-end" id="en-mira-end">written again<span>her check caught a page that did not open</span></div>
+        </div>
+
+        <div class="en-col" id="en-iona" style="left: 984px">
+          <div class="wt-strip" style="background: var(--iona)">Let me put away messages I’ve dealt with, so I only see the ones I still have to do something about.</div>
+          <div class="en-tries">
+            <div class="en-try" id="en-iona-1" style="background: var(--iona)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#1b2340" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 33 L28 45 L48 19" /></svg>
+            </div>
+            <div class="en-owner" id="en-iona-owner">the owner: yes</div>
+          </div>
+          <div class="en-m" id="en-iona-m" style="background: var(--iona)"><div><img src="assets/pages/run16/parent-1-after.png" alt="" /></div></div>
+          <div class="en-end" id="en-iona-end">written again<span>it looked different, so the owner was asked</span></div>
+        </div>
+
+        <div class="en-col" id="en-cai" style="left: 1428px">
+          <div class="wt-strip" style="background: var(--cai)">Show me one page with everything for this week.</div>
+          <div class="en-tries">
+            <div class="en-try en-cai-try" style="background: var(--cai)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#b8301c" stroke-width="8" stroke-linecap="round"><path d="M19 19 L45 45 M45 19 L19 45" /></svg>
+            </div>
+            <div class="en-try en-cai-try" style="background: var(--cai)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#b8301c" stroke-width="8" stroke-linecap="round"><path d="M19 19 L45 45 M45 19 L19 45" /></svg>
+            </div>
+            <div class="en-try en-cai-try" style="background: var(--cai)">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#b8301c" stroke-width="8" stroke-linecap="round"><path d="M19 19 L45 45 M45 19 L19 45" /></svg>
+            </div>
+          </div>
+          <div class="en-m" id="en-cai-m" style="background: var(--cai)"><div><img src="assets/pages/run16/parent-2-after.png" alt="" /></div></div>
+          <div class="en-end" id="en-cai-end">kept the old one<span>tested with the new data first</span></div>
+        </div>
+
+        <div class="wt-say" id="en-line"><span class="en-a">168 machines.</span> <span class="en-a">162 removed again.</span></div>
+      </div>
+    </div>
+    <div class="wt-origin">replay · run 16, 25 December 2026 · the owner who said yes is a test program · the pages are stored ones of that run · a drawing</div>
+    <div class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      WT.grow("#en-sky");
+      const band = WT.band(document.getElementById("en-band"), 902);
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("ends");
+      const clock = { step: 115 };
+      band(115);
+
+      // A person's page stands pale under the wish from the start: its turn gives it its colour.
+      tl.fromTo(".en-m", { opacity: 0 }, { opacity: 0.28, duration: 0.4, stagger: 0.1, ease: "power2.out" }, 0.25);
+      const drop = (what, at) => {
+        tl.to(what, { opacity: 1, duration: 0.3, ease: "power2.out" }, at);
+        tl.fromTo(what, { scale: 0.95 }, { scale: 1, duration: 0.45, ease: "back.out(1.6)", immediateRender: false }, at);
+      };
+      const stamp = (what, at) =>
+        tl.fromTo(what, { opacity: 0, scale: 1.7 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, at);
+      const show = (what, at) => tl.fromTo(what, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, at);
+
+      // The four wishes, each on its strip.
+      ["elia", "mira", "iona", "cai"].forEach((who, i) => {
+        tl.fromTo(
+          "#en-" + who + " .wt-strip",
+          { opacity: 0, y: -50, rotation: -6 + i * 3 },
+          { opacity: 1, y: 0, rotation: [-1.6, 1.2, -0.8, 1.5][i], duration: 0.55, ease: "back.out(1.5)" },
+          0.05 + i * 0.1,
+        );
+      });
+
+      // "Élia's change still fitted."
+      stamp("#en-elia-1", S.e1.at + 0.3);
+      drop("#en-elia-m", S.e1.at + 0.6);
+      show("#en-elia-end", S.e1.at + 0.9);
+
+      // "Mira's broke a page: her check caught it, the AI wrote it again, and the owner said yes."
+      stamp("#en-mira-1", S.e2.at + 0.9);
+      stamp("#en-mira-2", S.e2.at + 3.2);
+      stamp("#en-mira-owner", S.e2.at + 4.5);
+      drop("#en-mira-m", S.e2.at + 4.7);
+      show("#en-mira-end", S.e2.at + 5.0);
+
+      // Iona's ended as Mira's second try did; the voice does not tell it, the picture does.
+      stamp("#en-iona-1", S.e2.end + 0.05);
+      stamp("#en-iona-owner", S.e2.end + 0.3);
+      drop("#en-iona-m", S.e3.at + 0.1);
+      show("#en-iona-end", S.e3.at + 0.4);
+
+      // "Cai's was stopped three times by its own test"
+      gsap.utils.toArray(".en-cai-try").forEach((one, i) => stamp(one, S.e3.at + 1.0 + i * 0.4));
+      // "He keeps his old version, tested with the new data."
+      drop("#en-cai-m", S.e4.at + 0.3);
+      show("#en-cai-end", S.e4.at + 0.6);
+
+      // The ledger runs to its end: of 168 machines, 162 are removed again.
+      tl.fromTo(clock, { step: 115 }, { step: RUN16.steps, duration: S.e4.at - 0.5, ease: "none", onUpdate: () => band(Math.floor(clock.step)) }, 0.3);
+      tl.fromTo(".en-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.5, ease: "power2.out" }, S.e4.at + 1.2);
+      tl.set({}, {}, WT.length("ends"));
+      window.__timelines["ends"] = tl;
+    })();
+  </script>
+</template>
