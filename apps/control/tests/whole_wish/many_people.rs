@@ -1,7 +1,6 @@
 //! All 60 people of the team app, 16 of them in a version of their own: everybody presses at the same moment, again and
-//! again, and `wire.rs` lets their pages through to the app one after the other. Then it is counted in the database and
-//! on everybody's pages. Is a save lost or there twice? Does somebody see a row of another team, or a tick of somebody
-//! else?
+//! again, and their pages run at the same time (`wire.rs`). Then it is counted in the database and on everybody's pages.
+//! Is a save lost or there twice? Does somebody see a row of another team, or a tick of somebody else?
 //!
 //! `whole-wish.sh many` starts it. Each save is one line in the file `VX_WISH_RAW`. With `VX_WISH_STATEMENTS`, another
 //! file, Postgres logs its statements while everybody saves, so that `evidence/team-app-many/waiting.py` can say how long
@@ -30,6 +29,10 @@ const OF_A_ROLE: usize = 4;
 /// So many wishes are built at the same time. The next ones are sent when there is room.
 const AT_ONCE: usize = 4;
 const LINES: usize = 4;
+/// At some moment at least so many saves have to be open together, or this is no test of many saves at the same time.
+/// The container of the normal app alone can have four, one for each of its PHP processes. Written down before the first
+/// run that counted them.
+const OPEN_TOGETHER: usize = 4;
 /// Of each task on which everybody works in one round, one after the other.
 const STATES: [(&str, &str); 4] = [
     ("todo", "To do"),
@@ -313,7 +316,7 @@ struct Together {
     ready: Barrier,
 }
 
-/// All saves of one person. In each round there are three moments at which everybody presses. The app gets the pages one after the other.
+/// All saves of one person. In each round there are three moments at which everybody presses at once.
 async fn saves(mut one: Somebody, all: Arc<Together>) -> (Somebody, Vec<Save>) {
     let mut done = Vec::new();
     for round in 0..ROUNDS {
@@ -620,6 +623,7 @@ fn write_down(
     there: &[String],
     [pages, waited]: [usize; 2],
     [people, versions]: [usize; 2],
+    together: usize,
 ) {
     let mut lines = Vec::new();
     let mut kinds: BTreeMap<&str, Vec<&Save>> = BTreeMap::new();
@@ -640,7 +644,7 @@ fn write_down(
         (kind.to_owned(), summary)
     });
     let kinds: serde_json::Map<_, _> = kinds.collect();
-    let whole = json!({"people": people, "versions": versions, "rounds": ROUNDS, "pages_looked_at": pages, "app_is_starting": waited, "saves": kinds});
+    let whole = json!({"people": people, "versions": versions, "rounds": ROUNDS, "most_saves_open_at_once": together, "pages_looked_at": pages, "app_is_starting": waited, "saves": kinds});
     println!("many people: {whole}");
     lines.push(json!({"rows_in_the_database": there}));
     lines.push(whole);
@@ -770,7 +774,10 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
     if statements.is_some() {
         logs_statements(&server);
     }
+    // What was saved before doesn't count.
+    let _ = server.line.most_saves_at_once();
     let done = together(people.into_iter().map(|one| saves(one, all.clone()))).await;
+    let open_together = server.line.most_saves_at_once();
     if let Some(file) = &statements {
         write_statements(&server, file);
     }
@@ -786,7 +793,7 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
         .map(|one| finds_it_all(one, all.clone(), there.clone()));
     let looked = together(looks).await;
     let looked = [0, 1].map(|which| looked.iter().map(|one| one[which]).sum());
-    write_down(&done, &there, looked, [everybody, versions]);
+    write_down(&done, &there, looked, [everybody, versions], open_together);
     assert_eq!(wrong, Wrong::default());
     only_the_first_moves_it(&done);
     let others: Vec<_> = done
@@ -798,6 +805,10 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
         "{} presses got an error: {:?}",
         others.len(),
         others.first()
+    );
+    assert!(
+        open_together >= OPEN_TOGETHER,
+        "only {open_together} saves were open at the same time"
     );
 }
 
