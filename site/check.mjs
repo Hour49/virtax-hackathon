@@ -35,7 +35,7 @@ const look = () => {
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement) return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
-  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,.wipe .tag,pre code')) {
+  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.part h3,.part .abouts span,.walls b,.switch span,.counts b,.wipe .tag,pre code')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
     const r = e.getBoundingClientRect(); if (r.width < 2) continue
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
@@ -63,10 +63,12 @@ const free = (a, b) => a.box !== b.box || a.box === 'time' || (/strip/.test(a.na
 const lap = (a, b) => Math.min(a.r, b.r) - Math.max(a.x, b.x) > 3 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 3
 
 const BEATS = 16, VIEWS = ['see', 'both', 'behind'], SIZES = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [768, 1024], [500, 850], [390, 844], [360, 740]].filter(([w]) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(w)))
+/** The stored run further down. An address with a place in it loads it at once and scrolls to it. */
+const stage = async (p, hash = 'view=see') => { await p.goto(`${url}#${hash}`); await p.locator('#steps li').first().waitFor({ state: 'attached' }) }
 async function walk(b, browser, [width, height]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }), at = `${browser} ${width}`
   p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') ok(false, `${at}: ${m.text().slice(0, 200)}`) })
-  await p.goto(url)
+  await stage(p)
   for (const view of VIEWS) {
     await p.locator(`.views label:has(input[value=${view}])`).click()
     for (let n = 0; n < BEATS * 2; n++) {
@@ -89,15 +91,15 @@ async function walk(b, browser, [width, height]) {
 }
 async function keys(b, browser) {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), says = () => p.evaluate(() => document.querySelector('#at').getAttribute('aria-valuetext'))
-  await p.goto(url); const names = []
+  await stage(p); const names = []; await p.locator('#turn').focus(); await p.keyboard.press('Shift+Tab')
   for (let i = 0; i < 24; i++) { await p.keyboard.press('Tab'); const f = await p.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const x = e.matches('.views input') ? e.nextElementSibling : e, s = getComputedStyle(x); return { name: (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.textContent).trim(), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 } }); if (!f) break; names.push(f.name); ok(f.name !== '', `${browser} keys: a stop without a name after ${names.at(-2)}`); ok(f.ring, `${browser} keys: no ring on ${f.name}`) }
-  for (const want of ['Code', 'Make this wish', 'Play', 'Place in the story', 'What you see']) ok(names.some((n) => n.startsWith(want)), `${browser} keys: ${want} can't be reached: ${names.join(' | ')}`)
+  for (const want of ['Make this wish', 'Play', 'Place in the story', 'What you see']) ok(names.some((n) => n.startsWith(want)), `${browser} keys: ${want} can't be reached: ${names.join(' | ')}`)
   const first = await says(); await p.locator('#turn').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok(await says() !== first, `${browser} keys: Enter on the visitor's turn does nothing`)
   await p.locator('input[value=see]').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); ok(await p.locator('input[value=behind]').isChecked(), `${browser} keys: the arrows don't change the view`)
   await p.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 9.85 }))); await p.locator('.into[aria-label*="Five"]').waitFor(); await p.locator('.into[aria-label*="Five"]').focus(); await p.keyboard.press('Enter'); ok(await p.locator('#zoom').isVisible(), `${browser} keys: a closer look doesn't open`)
   await p.keyboard.press('Enter'); ok((await p.locator('#zoom-dots').getAttribute('aria-label'))?.startsWith('Step 2'), `${browser} keys: Enter doesn't go one step on`); await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok(await p.locator('#zoom').isHidden(), `${browser} keys: Escape doesn't lead out`); ok(await p.evaluate(() => document.activeElement?.matches('.into')), `${browser} keys: the focus is lost after the closer look`)
   // "What you see" says nothing about machines, also not where one is hidden behind the window.
-  await p.locator('.views label:has(input[value=see])').click(); await p.evaluate(() => { scrollTo(0, 0); window.dispatchEvent(new CustomEvent('go', { detail: 1.7 })) }); await p.waitForTimeout(100); const w = await p.locator('#app').boundingBox()
+  await p.locator('.views label:has(input[value=see])').click(); await p.evaluate(() => { document.querySelector('#run .screen').scrollIntoView({ behavior: 'instant' }); window.dispatchEvent(new CustomEvent('go', { detail: 1.7 })) }); await p.waitForTimeout(100); const w = await p.locator('#app').boundingBox()
   for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { await p.mouse.move(w.x + w.width * i / 8, w.y + w.height * j / 8); ok(await p.locator('#tip').isHidden(), `${browser}: in "What you see" a note says "${await p.locator('#tip').textContent()}"`) }
   await p.mouse.move(2, 2)
   const said = () => p.locator('#attack-held').textContent(); await p.locator('#attack').focus(); await p.keyboard.press('ArrowRight'); ok((await p.locator('#attack').getAttribute('aria-valuetext')).startsWith('2 of 31'), `${browser} keys: the arrows don't choose an attack`)
@@ -108,18 +110,63 @@ async function keys(b, browser) {
   await p.close()
 }
 async function motion(b, browser) {
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), at = () => p.locator('#at').inputValue()
-  await p.clock.install({ time: 0 }); await p.clock.pauseAt(3_600_000); await p.goto(url); const a = await at(); await p.clock.runFor(1900); ok(a === await at(), `${browser}: the story moves before two seconds`)
-  await p.clock.runFor(1500); ok(a !== await at(), `${browser}: the story doesn't begin by itself`)
-  await p.mouse.click(700, 560); await p.clock.runFor(100); const c = await at(); await p.clock.runFor(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
-  const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(300); const still = await q.screenshot(); await q.waitForTimeout(2600); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
+  // The wish is written by itself and waits. After "Send" it goes on up to the trial, and no further. A press of "Next" takes over.
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), says = () => p.locator('#says').textContent(), typed = () => p.locator('#typed').textContent()
+  await p.clock.install({ time: 0 }); await p.clock.pauseAt(3_600_000); await p.goto(url); ok(await p.locator('.tab').isVisible(), `${browser}: it doesn't begin with the closed button`)
+  await p.clock.runFor(1300); const a = await typed(); await p.clock.runFor(600); ok((await typed()).length > a.length, `${browser}: the sentence isn't written`); await p.clock.runFor(4000); const asks = await says(); await p.clock.runFor(8000); ok(await says() === asks, `${browser}: it goes on before anybody has sent the wish`)
+  await p.locator('[data-go=send]').click(); await p.clock.runFor(1200); ok((await says()).startsWith('An AI turns'), `${browser}: after "Send" there is no test`); await p.clock.runFor(8000); ok(await p.locator('[data-go=keep]').isVisible(), `${browser}: it doesn't come to the trial by itself`); await p.clock.runFor(9000); ok(await p.locator('[data-go=keep]').isVisible(), `${browser}: it goes on without the person's yes`)
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('wish', { detail: 'ask' }))); await p.locator('#phases button').first().click(); await p.clock.runFor(4000); await p.locator('#go').click(); await p.clock.runFor(1200); await p.locator('#go').click(); const taken = await says(); await p.clock.runFor(9000); ok(await says() === taken, `${browser}: it goes on by itself after "Next" has taken over`); await p.close()
+  const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(500); const still = await q.screenshot(); await q.waitForTimeout(1500); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
   // While the first wish is written, the button isn't there yet. Nothing may move into its place.
   for (const [width, height] of [[1440, 900], [768, 1024], [500, 850], [390, 844]]) {
-    const w = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} while it plays`; await w.goto(url); await w.evaluate(() => document.fonts.ready); await w.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 0 }))); await w.locator('#play').click(); const tops = new Set()
+    const w = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} while it plays`; await stage(w); await w.evaluate(() => document.fonts.ready); await w.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 0 }))); await w.locator('#play').click(); const tops = new Set()
     for (let n = 0; n < 8; n++) { await w.waitForTimeout(250); const s = await w.evaluate(look); ok(s.hides.length === 0, `${at}: the window covers ${s.hides.join(' and ')}`); ok(s.drawn.length === 0, `${at}: the tree lies on "${s.drawn[0]}"`); tops.add(await w.evaluate(() => `${document.querySelector('#app').style.transform} ${document.querySelector('.strip:nth-child(2)').offsetHeight}`)) }
     ok(await w.locator('#at').inputValue() !== '0', `${at}: it doesn't play`); ok(tops.size === 1, `${at}: the window or the strip moves: ${[...tops].join(', ')}`)
-    ok(await w.locator('.cue').isVisible(), `${at}: no way down is shown`); await w.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#break').scrollIntoView() }); await w.locator('.cue').waitFor({ state: 'hidden', timeout: 10000 }).then(() => ok(true, ''), () => ok(false, `${at}: the arrow stands once more above its own section`)); await w.close()
+    await w.close()
   }
+}
+/** Runs in the page: the words of the first screen and of the diagram, also those inside the drawings and inside the app's page. */
+const words = () => {
+  const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const behind = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) return c } return [220, 232, 238] }
+  const box = (e) => { const range = document.createRange(); range.selectNodeContents(e); const r = (e.matches('button,.popups section') ? e : range).getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom } }, seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.textContent.trim()
+  const of = (where, all) => [...document.querySelectorAll(all)].filter(seen).filter((e) => box(e).r - box(e).x > 2).map((e) => { const s = getComputedStyle(e), a = light(rgb(s.color)), b = light(behind(e)); return { where, says: e.textContent.trim().slice(0, 40), ...box(e), size: parseFloat(s.fontSize), contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) } })
+  const drawn = (id) => { const g = document.querySelector(id), k = g.getScreenCTM().a, r = g.getBoundingClientRect(); return { box: { x: r.left, y: r.top, r: r.right, b: r.bottom }, words: [...g.querySelectorAll('text')].filter((e) => !e.closest('[opacity="0.00"]') && e.textContent.length > 1).map((e) => ({ where: id, says: e.textContent, ...box(e), size: parseFloat(getComputedStyle(e).fontSize) * k })) } }
+  const root = document.querySelector('.real.here')?.shadowRoot, inside = document.querySelector('.inside').getBoundingClientRect(), app = root ? [...root.querySelectorAll('.wish')].map((e) => ({ says: e.textContent, ...box(e) })) : []
+  return { wide: document.documentElement.scrollWidth, page: of('page', '.first h1,.first .lead,.first .bar a,.first .bar small,.window figcaption b,.phases button,#says,#go,#made'), popup: of('popup', '.popups h2,.popups p,.popups button,.popups li'), panel: of('panel', '.popups .panel,.popups .strip'), how: of('how', '#how h2,#how h3,#how .tell p,#how label span,#how .parts button,#how .part-says,#how .hand a,#how .hand button'), tree: drawn('#tree'), diagram: drawn('#diagram'), inside: { x: inside.left, y: inside.top, r: inside.right, b: inside.bottom }, app, go: document.querySelector('#go').getBoundingClientRect().bottom }
+}
+const WISH = ['ask', 'test', 'build', 'try', 'keep', 'others', 'update']
+async function first(b, browser, [width, height]) {
+  const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }), touch = (a, c) => Math.min(a.r, c.r) - Math.max(a.x, c.x) > 2 && Math.min(a.b, c.b) - Math.max(a.y, c.y) > 2
+  p.on('pageerror', (e) => ok(false, `${browser} ${width}: ${e.message}`)); await p.goto(url); await p.evaluate(() => document.fonts.ready)
+  const good = (all, at) => { for (const f of all) { if (f.contrast) ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.size >= 11.5, `${at}: "${f.says}" is ${f.size.toFixed(1)} px`); ok(f.x >= -1 && f.r <= width + 1, `${at}: "${f.says}" leaves the screen`) } all.forEach((a, n) => { for (const c of all.slice(n + 1)) if (!(a.x <= c.x + 1 && a.r >= c.r - 1 && a.y <= c.y + 1 && a.b >= c.b - 1)) ok(!touch(a, c), `${at}: "${a.says}" lies on "${c.says}"`) }) }
+  for (const step of WISH) {
+    if (step === 'ask') await p.locator('#phases button').first().click(); else await p.evaluate((d) => window.dispatchEvent(new CustomEvent('wish', { detail: d })), step)
+    await p.evaluate(() => { scrollTo(0, 0) }); await p.waitForFunction(() => document.querySelector('.real.here')?.shadowRoot.querySelector('h1')); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const s = await p.evaluate(words), at = `${browser} ${width} the wish, ${step}`, before = wrong.length; ok(s.wide <= width, `${at}: the page is ${s.wide} wide`); ok(s.go <= height, `${at}: "Next" is below the screen`)
+    good(s.page, at); good(s.popup, at); good(s.tree.words, at); ok(s.tree.words.length > 1, `${at}: the tree has no words`)
+    for (const f of s.tree.words) for (const o of s.page.filter((o) => width > 900 || o.y < s.tree.box.y)) ok(!touch(f, o), `${at}: "${f.says}" on the tree lies on "${o.says}"`)
+    for (const f of [...s.panel, ...s.popup]) ok(f.x >= s.inside.x - 1 && f.y >= s.inside.y - 1 && f.r <= s.inside.r + 1 && f.b <= s.inside.b + 1, `${at}: the popup's "${f.says}" leaves the app's window`)
+    if (WISH.indexOf(step) > 2) { ok(s.app.length === 2, `${at}: the page with the wish isn't there`); for (const f of s.app) { ok(f.b <= s.inside.b + 1 && f.r <= s.inside.r + 1, `${at}: "${f.says}" isn't in sight`); for (const o of s.panel) ok(!touch(f, o), `${at}: the popup covers "${f.says}"`) } }
+    if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
+  }
+  for (const which of ['wish', 'update']) for (const n of [1, 2, 3, 4, 5]) for (const about of ['what', 'why', 'fails']) {
+    await p.evaluate((d) => window.dispatchEvent(new CustomEvent('how', { detail: d })), `${which} ${n}`); await p.locator(`#how label:has(input[value=${about}])`).click(); const s = await p.evaluate(words), at = `${browser} ${width} the diagram, ${which} ${n} ${about}`, before = wrong.length; good(s.how, at); good(s.diagram.words, at); ok(s.diagram.words.length > 7, `${at}: the diagram has no words`)
+    if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
+  }
+  await p.close()
+}
+async function wishKeys(b, browser) {
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }), says = () => p.locator('#says').textContent(), names = []; await p.goto(url)
+  for (let i = 0; i < 26; i++) { await p.keyboard.press('Tab'); const f = await p.evaluate(() => { const e = document.activeElement, x = e.matches('fieldset input') ? e.nextElementSibling : e, s = getComputedStyle(x); return { name: (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.textContent).trim(), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 } }); names.push(f.name); ok(f.name !== '', `${browser} keys: a stop without a name after ${names.at(-2)}`); ok(f.ring, `${browser} keys: no ring on ${f.name}`) }
+  for (const want of ['How it works', 'Code', 'Send', 'Show us the place', '4Try', 'Next', 'A wish', 'What happens']) ok(names.some((n) => n.startsWith(want)), `${browser} keys: ${want} can't be reached: ${names.join(' | ')}`)
+  await p.locator('[data-go=point]').focus(); await p.keyboard.press('Enter'); ok(await p.locator('.hint').isVisible(), `${browser} keys: pointing doesn't begin`); await p.evaluate(() => document.querySelector('.real.here').shadowRoot.querySelectorAll('nav a')[2].focus()); await p.keyboard.press('Enter'); ok((await p.locator('.place').textContent()).includes('Submissions'), `${browser} keys: the place isn't named`)
+  await p.locator('[data-go=send]').focus(); await p.keyboard.press('Enter'); ok((await says()).startsWith('An AI turns'), `${browser} keys: Send does nothing`); ok(await p.evaluate(() => !!document.activeElement?.closest('.popups')), `${browser} keys: the focus is lost after Send`)
+  await p.locator('#go').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.locator('[data-go=no]').focus(); await p.keyboard.press('Enter'); ok((await says()).startsWith('Mira said no'), `${browser} keys: No does nothing`); ok(await p.locator('#go').textContent() === 'Start again', `${browser} keys: after No there is no new beginning`)
+  await p.locator('[data-go=again]').focus(); await p.keyboard.press('Enter'); ok(await p.locator('[data-go=send]').isVisible(), `${browser} keys: another wish can't be made`)
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('wish', { detail: 'try' }))); await p.locator('[data-go=keep]').focus(); await p.keyboard.press('Enter'); ok((await says()).startsWith('Mira said yes'), `${browser} keys: Keep it does nothing`)
+  const part = () => p.locator('#part-name').textContent(); await p.locator('#part-next').focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('Enter'); ok(await part() === '1. Copy', `${browser} keys: after the wish the diagram doesn't show the update, but ${await part()}`); await p.locator('#how input[value=wish]').focus(); await p.keyboard.press('Space'); ok(await part() === '1. Ask', `${browser} keys: the diagram doesn't go back to the wish`)
+  await p.close()
 }
 /** The other pages of the whole site: they start under these headers, look right, and do what they are for. */
 const OTHERS = {
@@ -146,14 +193,14 @@ async function other(b, browser, name, [width, height]) {
 }
 /** Every address of ours that the front page leads to is there. */
 async function links(b) {
-  const p = await b.newPage(); await p.goto(url); const found = await p.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))
+  const p = await b.newPage(); await p.goto(url); const ends = await p.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].filter((a) => a.getAttribute('href').length > 1 && !document.querySelector(a.getAttribute('href'))).map((a) => a.getAttribute('href'))); ok(ends.length === 0, `the links to ${ends} lead nowhere`); const found = await p.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))
   ok(found.includes('/end-it/') && found.includes('/past-us/'), 'the front page does not lead to the other two'); for (const to of found) ok((await p.request.get(new URL(to, url).href)).ok(), `the link to ${to} leads nowhere`); await p.close()
 }
 /** Runs all of them, and never more than four side by side: all at once, both browsers took over 4 GB and were killed. */
 const inTurn = async (jobs) => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { for (let job = left.shift(); job; job = left.shift()) await job() })) }
 const others = process.env.FOLDER ? Object.keys(OTHERS) : []
 const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
-await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name), ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
+await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => first(b, name, s)), ...SIZES.map((s) => () => walk(b, name, s)), () => wishKeys(b, name), () => keys(b, name), ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
 server.close()
 const lines = [...new Set(wrong)]; for (const l of lines) console.log('wrong:', l)
 console.log(`${checks} checks in ${use.map(([n]) => n).join(' and ')}, ${wrong.length} failed`); process.exit(wrong.length ? 1 : 0)

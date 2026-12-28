@@ -1,6 +1,7 @@
 """Tests below.py: `python3 site/test_below.py` (no virtax, no browser, no package)."""
 import collections
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -64,10 +65,20 @@ class Below(unittest.TestCase):
         """What the page says after a kill, against the checks of the run: which release is live, and who has what."""
         page = (below.HERE / "src/below.ts").read_text(encoding="utf-8")
         run = below.KILL.read_text(encoding="utf-8")
-        self.assertIn("Release 1 is live, and everybody has the version that they had.", page)
+        self.assertIn("The old app is live, and everybody has the version that they had.", page)
         self.assertRegex(run, r"(?m)^    ok  after going back: the release, the gate and the columns: wanted and got 'release-1 ")
-        self.assertIn("goes on. Release 2 is live.", page)
+        self.assertIn("goes on. The new app is live.", page)
         self.assertNotIn("Everybody has release", page)
+
+    def test_every_attack_has_plain_words_and_a_wall(self):
+        """The page stops with an error if a name is missing in src/walls.ts. This says it before anybody opens the page."""
+        plain = re.findall(r"^  '((?:[^'\\]|\\')+)': \['(room|door|page)', '", (below.HERE / "src/walls.ts").read_text(encoding="utf-8"), re.M)
+        walls = {name.replace("\\'", "'"): wall for name, wall in plain}
+        scenes = below.scenes()
+        self.assertEqual(set(walls), {scene["words"] for scene in scenes})
+        self.assertEqual(collections.Counter(walls.values()), {"room": 11, "door": 16, "page": 4})
+        still = {walls[scene["words"]] for scene in scenes if scene["state"] == "still-works"}
+        self.assertEqual(still, {"door", "page"})
 
 
 if __name__ == "__main__":
