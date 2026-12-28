@@ -21,13 +21,13 @@ export const STEPS: Step[] = [
   { id: 'build', name: 'Build', p: 3, phase: true, says: 'The AI writes the change, on a copy. Mira’s app stays as it is.' },
   { id: 'try', name: 'Try', p: 4, phase: true, says: 'Mira tries the copy, with real data. “No” leaves nothing behind.' },
   { id: 'keep', name: 'Keep', p: 5, phase: true, says: 'Mira said yes. Now it is Mira’s app, and nobody else’s has changed.' },
-  { id: 'others', name: 'Others can use it', p: 6, phase: false, says: 'Others with the same role can use it too, each in a machine of their own. Mira, the owner of the app and whoever joins each have to say yes.' },
+  { id: 'others', name: 'Share', p: 6, phase: false, says: 'Others with the same role can use it too, each in a machine of their own. Mira, the owner of the app and whoever joins each have to say yes.' },
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
 export const MADE = 'A drawing with invented people. No person has made a wish with it yet, only our test programs.'
 /** Where Mira's pages come from. That version was made before the run, and not through the button. The two film runs of 28 December went the whole way, but their pages are not the ones shown here. */
 export const FROM = 'Mira’s page is from a stored update run of 25 December, and that version was built before it, outside of our server. On 28 December the same sentence went the whole way twice on virtax: from the button to “Keep it”, and then through an update. We had chosen the sentence and knew the update, and test programs were the people, also the owner of the app.'
-/** The same two lines at the step "Others can use it". The run was with another wish than the one that the tree shows. */
+/** The same two lines at the step "Share". The run was with another wish than the one that the tree shows. */
 export const SHARED_MADE = 'A drawing. On virtax this ran once, with another person’s wish and one person joining. Test programs said every yes.'
 export const SHARED_FROM = 'Nobody has joined Mira’s branch on virtax. In the one run, on 28 December in the school app, a parent’s wish was shared, “Show me one page with everything for this week.”, and one other parent joined. All were test programs, also the owner: the page showed the whole code, and nobody judged it. Two of the AI’s four answers were kept ones from an earlier run. At most five others may join. That rule is tested only without virtax.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
