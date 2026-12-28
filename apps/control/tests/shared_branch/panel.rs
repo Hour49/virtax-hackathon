@@ -230,6 +230,34 @@ fn a_strip_keeps_only_the_trial_beside_it() {
     });
 }
 
+/// Then the normal app stands in the frame, and Ben has not seen the change. The button of an earlier strip is right in everything
+/// but what its page shows.
+#[test]
+fn a_change_of_others_that_could_not_start_is_not_kept() {
+    play(async {
+        let (town, _, version) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let (_, strip) = tries(&town, &ben).await;
+        let stage = town.stage();
+        stage
+            .change_version(version.as_str(), |row| row.cannot_start = true)
+            .await;
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let page = tab.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&page, "data-state"), "trying");
+        assert!(!has_form(&page, YES), "{}", page.html);
+        let before = town.rows().await;
+        let view = [("view", tab.view.as_str())];
+        let page = tab.sends(&town, &ben, (&strip, YES), &view).await;
+        is_stale(&page, "the normal app");
+        assert_eq!(town.rows().await, before);
+        // They can still say no to it.
+        let no = tab.looks(&town, &ben, "/wish?no").await;
+        let page = tab.sends(&town, &ben, (&no, NO), &[]).await;
+        assert_eq!(said(&page, "data-state"), "over");
+    });
+}
+
 /// Ben sees the change, and the owner takes it back at that moment. The page is still open, and its button does nothing.
 #[test]
 fn what_an_owner_took_back_is_kept_by_nobody() {
