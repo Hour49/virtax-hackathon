@@ -23,6 +23,8 @@ for the stored code, and for the failure that the AI heard of. With a file `unan
 
 "Is it okay?" (spec 11) has an answer for each of these sentences, from the measured run of 28 December 2026 in evidence/wish-okay. It is only for the
 question that the AI got there, to the letter: the mark in it is made from all its parts.
+For the sentence in evidence/golden-1/stopped.txt, from a pupil, it says "harms". **We wrote that answer ourselves, and no AI was asked**: it shows
+what happens after a "no", and not that an AI says it.
 """
 import hashlib
 import json
@@ -45,6 +47,7 @@ PACKAGE_ROLES = {"waiting-for": "guest", "busy-people": "admin", "paste-a-list":
 # The questions "Is it okay?" of 28 December 2026 about these sentences, and the marks that they had.
 OKAY = EVIDENCE / "wish-okay"
 OKAY_RUN = OKAY / "results/2026-12-28-163605.json"
+STOPPED = EVIDENCE / "golden-1/stopped.txt"
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
@@ -117,6 +120,8 @@ def stored(sentence, prompt):
 
 def is_it_okay(sentence, role, question):
     """The stored answer to this very question, its tokens and its price."""
+    if (sentence, role) == (STOPPED.read_text(encoding="utf-8").strip(), "pupil"):
+        return '{"answer":"harms"}', 3000, 10, 12200
     rows = json.loads(OKAY_RUN.read_text(encoding="utf-8"))["answers"]
     row = next((row for row in rows if (row["words"], row["who"]) == (sentence, role) and not row["counts"]), None)
     if not row:
