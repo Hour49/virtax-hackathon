@@ -67,9 +67,9 @@ impl DataEndpoint {
         }
     }
 
-    /// The same contract as the one of the store.
-    pub fn with_app(mut self, app: Arc<Contract>) -> Self {
-        self.app = Some(app);
+    /// The same contract as the one of the store. `None`: the class app.
+    pub fn with_app(mut self, app: impl Into<Option<Arc<Contract>>>) -> Self {
+        self.app = app.into();
         self
     }
 

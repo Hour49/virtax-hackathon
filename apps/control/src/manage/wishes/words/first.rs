@@ -125,7 +125,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
         } => {
             let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
             let sent = sent.unwrap_or_default();
-            let steps = steps(*at, *try_number);
+            let steps = steps(*at, *try_number, around.role);
             format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
         }
         Now::Waits { words } => quote(words) + WAITS,
@@ -249,18 +249,24 @@ const STEPS: [(At, &str, &str, &str); 4] = [
     ),
 ];
 
-fn steps(at: At, try_number: u8) -> String {
+fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
+    // Only an app package has such roles.
+    let is_school = !matches!(role, Some(Role::Of(_)));
+    let named = |text: &str| match is_school {
+        true => text.to_owned(),
+        false => text.replace("in an invented school", "with invented people"),
+    };
     let mut lines = String::new();
     let mut is_done = true;
     for (step, done, doing, later) in STEPS {
         let (kind, mark, text) = if step == at {
             is_done = false;
-            let text = one_more_try(at, try_number).unwrap_or_else(|| doing.to_owned());
+            let text = one_more_try(at, try_number).unwrap_or_else(|| named(doing));
             (" class=\"now\" aria-current=\"step\"", "●", text)
         } else if is_done {
             ("", "✓", done.to_owned())
         } else {
-            (" class=\"later\"", "○", later.to_owned())
+            (" class=\"later\"", "○", named(later))
         };
         lines += &format!("<li{kind}><span aria-hidden=\"true\">{mark}</span>{text}</li>");
     }

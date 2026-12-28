@@ -2,8 +2,10 @@
 
 use crate::shell::settings::LiveSchool;
 use crate::wiring::live::Platform;
+use crate::wiring::package::AppPackage;
 use std::sync::Arc;
 use std::time::Duration;
+use yours_adapter_postgres::app::{self, AppSeed};
 use yours_adapter_postgres::v1::school::{Seed, fill_machine};
 use yours_adapter_postgres::v1::{Login, Tunnel, Tunnels};
 use yours_adapter_virtax::Virtax;
@@ -76,10 +78,16 @@ impl Tunnels for Databases {
     }
 }
 
-/// Fills new databases with one of the two schools.
+/// What a new database begins with.
+enum Begins {
+    School(Seed),
+    App(AppSeed),
+}
+
+/// Fills new databases.
 struct Filler {
     databases: Databases,
-    seed: Seed,
+    begins: Begins,
 }
 
 impl SchoolFiller for Filler {
@@ -91,15 +99,15 @@ impl SchoolFiller for Filler {
         Box::pin(async move {
             let starting = Secret::new(STARTING_PASSWORD.to_owned());
             let tunnels = Arc::new(self.databases.clone());
-            let filled = fill_machine(
-                tunnels,
-                machine,
-                release,
-                self.seed,
-                &starting,
-                FIRST_ANSWER,
-            );
-            let filled = filled.await;
+            let limit = FIRST_ANSWER;
+            let filled = match &self.begins {
+                Begins::School(seed) => {
+                    fill_machine(tunnels, machine, release, *seed, &starting, limit).await
+                }
+                Begins::App(seed) => {
+                    app::fill_machine(tunnels, machine, release, seed, &starting, limit).await
+                }
+            };
             filled.map_err(|error| match error {
                 StoreError::Unknown { why } => StepError::Unknown { why },
                 StoreError::Failed { .. }
@@ -112,19 +120,41 @@ impl SchoolFiller for Filler {
     }
 }
 
-/// Makes the machine of a new live database, with the school that the profile asks for.
+/// Makes the machine of a new live database, with the package or the school that the profile asks for.
 pub(super) fn live_school<P: Platform>(
     school: LiveSchool,
+    package: Option<&AppPackage>,
     platform: &Arc<P>,
     databases: &Databases,
     image: &ImageRef,
     size: Size,
 ) -> Arc<SchoolMachine> {
-    let seed = match school {
-        LiveSchool::Test => Seed::Test,
-        LiveSchool::Demo => Seed::Demo,
+    let begins = match (package, school) {
+        (Some(package), _) => Begins::App(package.seed()),
+        (None, LiveSchool::Test) => Begins::School(Seed::Test),
+        (None, LiveSchool::Demo) => Begins::School(Seed::Demo),
     };
-    machines(seed, platform, databases, image, size)
+    machines(begins, platform, databases, image, size)
+}
+
+/// Makes the databases of test worlds, with the data of the package if there is one.
+pub(super) fn test_worlds<P: Platform>(
+    package: Option<&AppPackage>,
+    platform: &Arc<P>,
+    databases: &Databases,
+    image: &ImageRef,
+    size: Size,
+) -> Arc<SchoolMachine> {
+    match package {
+        Some(package) => machines(
+            Begins::App(package.seed()),
+            platform,
+            databases,
+            image,
+            size,
+        ),
+        None => schools(platform, databases, image, size),
+    }
 }
 
 /// Makes machines with the school of test worlds, whatever the profile says.
@@ -134,11 +164,11 @@ pub fn schools<P: Platform>(
     image: &ImageRef,
     size: Size,
 ) -> Arc<SchoolMachine> {
-    machines(Seed::Test, platform, databases, image, size)
+    machines(Begins::School(Seed::Test), platform, databases, image, size)
 }
 
 fn machines<P: Platform>(
-    seed: Seed,
+    begins: Begins,
     platform: &Arc<P>,
     databases: &Databases,
     image: &ImageRef,
@@ -149,7 +179,7 @@ fn machines<P: Platform>(
         machines: platform.clone(),
         networks: platform.clone(),
         disks: platform.clone(),
-        filler: Arc::new(Filler { databases, seed }),
+        filler: Arc::new(Filler { databases, begins }),
         image: image.clone(),
         size,
     }))

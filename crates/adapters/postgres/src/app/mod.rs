@@ -4,7 +4,7 @@
 mod fill;
 mod sql;
 
-pub use fill::{AppSeed, fill};
+pub use fill::{AppSeed, fill, fill_machine};
 pub(crate) use sql::AppSql;
 
 use crate::v1::access;

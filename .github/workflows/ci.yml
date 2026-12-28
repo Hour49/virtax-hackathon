@@ -111,6 +111,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The live database on real Postgres, in a container
         run: bash crates/adapters/postgres/tests/run-postgres.sh
+      - name: The data of an app package, on the same Postgres
+        run: |
+          docker run -d --name app-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:5433:5432 \
+            postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 -c max_connections=200
+          until docker exec app-pg pg_isready -q -h 127.0.0.1; do sleep 1; done
+          VX_PG_ADMIN='host=127.0.0.1 port=5433 user=postgres' bash crates/adapters/postgres/tests/run-app-postgres.sh
 
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
   # Its limit is longer than a build without a cache (5 to 10 minutes, calculated) and the time that whole-update.sh
