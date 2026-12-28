@@ -15,20 +15,21 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 | `InLine`, `Working`, `Waits` | Building, with a ring (standing still if somebody wants no motion) | "We are on it": **Is it okay?**, **Building**, **Ready: try it**. Or "Your wish is in line", "Your wish has to wait" |
 | `NotBuilt`, `OutOfDate`, `Over` | Make a wish, with a dot until it was read | What became of it, in the sentences of today and of spec 11, and "Say it another way" with their words |
 | `Ready`, on `app` | Ready: try it | Their words and "Try it", which leads to `try` |
-| `Ready`, on `try` | Keep it? | "You are trying it", what the AI decided (at most three cards), "Keep it", "No", "Later" |
+| `Ready`, on `try` | Keep it? | A small strip, so that the change can be seen: "You are trying it.", "Keep it", "No", and "More" with their words and what the AI decided (at most three cards). If it decided something, the strip says so |
 | `Own`, `Normal` | Make a wish | The field for the next wish, and "Which app do you use?" |
 
 - **"Is it okay?"** is `At::AsksIfOkay`. "Building" is everything from `WritesTest` to `GetsReady`.
+- **Under the field stands** "An AI reads your words and builds it. Only your own app changes." So nobody writes a child's name into it without knowing that.
 - **"No" asks what is wrong.** With an answer, the trial ends and a new wish begins: the old words, an empty line and "Not like this: ...", as with a card today. The AI hears only these words of the person, and nothing of what the trial showed. "Just remove it" only ends the trial.
-- **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.
+- **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) Above it stands what changes: "From then on it can save and send in your name." It isn't where "Try it" was, so a double click doesn't do both. What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.
 - **The yellow bar goes away.** Our thin bar stays, also on `try`: whose app it is, "Open again", the name, "Sign out". The pages in the frame name "Open again", so it can't go.
 - **Two empty places for spec 13:** `others` (below the form) and `share` (at the person's own change that is in use). They take finished, escaped markup or nothing. `trying` knows who made the wish.
 
 ## How it works
 
 1. **It stands outside the frame,** in our page on `app` and `try`. The app's frame and its policy don't change: no scripts, a random address.
-2. **The server makes the inside.** `GET /wish` on `app` and `try` answers with a piece of markup, made from the same `Page` as `/` on `manage`. Our script puts it into the panel. It sends each form in it to the same address and shows the answer.
-3. **Our page gets its first script:** one file of ours, in the page, with the nonce of that answer. `script-src 'nonce-...'` and `connect-src 'self'` stand only on the two pages with the app in them. All other pages of ours stay without a script. It has no listener for messages in part 1, stores nothing in the browser, and takes no address from an answer.
+2. **The server makes the inside.** `GET /wish` on `app` and `try` answers with a piece of markup, made from the same `Page` as `/` on `manage` (see "The piece"). Our script puts it into the panel. It sends each form in it to the same address and shows the answer. It asks no machine, so it wakes nobody's app and keeps none awake.
+3. **Our page gets its first script:** one file of ours, in the page, with the nonce of that answer. `script-src 'nonce-...'` and `connect-src 'self'` stand only on the two pages with the app in them. All other pages of ours stay without a script. It listens to no messages, stores nothing in the browser, and takes no address from an answer.
 4. **While a wish is open, it asks again every 10 seconds** (starting value), and only if the tab can be seen. It changes the panel only if the state is another one, and never while something is typed.
 5. **After "Keep it"** the script opens `app`, whose address it has from our page, and the panel says once "It is yours now".
 6. **Without scripts, or until the first answer has come, everything is as today:** the bar with its links, the yellow bar on `try`, the pages on `manage`. The script hides the old links only when the widget is there.
@@ -36,9 +37,24 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 
 **With the keyboard and a screen reader:** the panel is a labelled `dialog` that doesn't lock the page. Opening it moves the focus in, Escape closes it and puts the focus back on the button. A new state is said once in a `role="status"`. Every target is at least 44 px high. At 360 px nothing leaves the window, and the sheet covers at most 72 % of the height.
 
+### The piece
+
+One `<section class="wish">` with an `<h2>`. The tests and the script know it by these words:
+
+| On the section | |
+|---|---|
+| `data-state` | `write`, `line`, `working`, `waits`, `no` (`NotBuilt`), `old` (`OutOfDate`), `over`, `ready`, `trying`, `why` ("No, because"), `kept`, `mine` |
+| `data-button` | The words on the closed button |
+| `data-again` | After so many seconds the script asks again. Only on `line`, `working` and `waits` |
+| `data-goes="app"` | The script opens `app` now. Only on the answer to "Keep it" and to both ways of "No" |
+
+- Forms: `/wish` (`words`, the number), `/use`, `/trial/yes`, `/trial/no` (`because`, and two buttons called `then`: `again` for "Send, and build it again", `remove` for "Just remove it"). Each has its one-time ID.
+- A link to `/wish?...` opens in the panel: `?no` asks what is wrong, `?no&card=2` with that sentence of the AI in the field, `?again=<wish>` has the old words in the field. Every other link is a usual one.
+- If something is wrong with a form, the same piece comes again with what was typed and the reason in a `.problem`. With `then=again`, everything is looked at before the trial ends. If the new wish then can't be written down, the piece is `write` with the whole new text in the field.
+
 ## Who may press
 
-`POST /wish`, `/trial/yes`, `/trial/no` and `/use` exist on `app` and `try` too, with the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
+**Each address takes only its own buttons:** `app` takes `POST /wish` and `/use`, `try` takes `/trial/yes` and `/trial/no`. All others are a 404 there. They follow the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
 
 **What an attacker would gain:** a yes to their version in somebody's name, a wish in somebody's name (it costs money and says what is built), a move to another app, or the words of somebody's wish. "Keep it" has no second question any more, so one false press is enough.
 
@@ -52,45 +68,47 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 
 **The new risk is the last row.** Until now our page had no script, so a mistake in escaping could show something false, but not press. Now two walls stand there, and each has its test.
 
-**What stays:** a version can draw a false widget inside its own page. A press there does nothing on our server, but what is typed there reaches that version's machine. It is the "fake login form" of spec 03 and goes into `docs/KNOWN.md`.
+**What stays:** a hostile version can say "Press Keep it to go on" on its page. Before the yes it can save only its own small records, and after it everything that the person may. No wall stops that, only the sentence above the button. And a version can draw a false widget inside its own page. A press there does nothing on our server, but what is typed there reaches that version's machine. It is the "fake login form" of spec 03 and goes into `docs/KNOWN.md`.
 
 ## Part 2: "Show us the place"
 
-**The difficulty:** the frame has another address and no scripts, so our page doesn't know what is under the pointer, or how far somebody has scrolled. An overlay with coordinates would only guess. A script in the app's own frame would end the rule that protects a teacher from a pupil's text (X12).
+**The difficulty:** the frame has another address and no scripts, so our page doesn't know what is under the pointer, or how far somebody has scrolled. **We don't give the app's page a script for it.** The first plan did, and then only one wall of two would have stood between a pupil's text and a teacher (vx-read, 28 December 2026).
 
-**The way:** for the moment of pointing, a second frame lies above the app.
+**The way: a second copy of the page, in which the known names are links of ours.**
 
-1. The router remembers for each view the last page that it showed, in memory only. It asks the version for this page once more, as a page view that can't save.
-2. Our code puts the style files into it, and **our own small script in front of the first byte of the app**. The frame has a new random address that works once, and `sandbox="allow-scripts"` without `allow-same-origin`. Its policy: `default-src 'none'`, our nonce for the script, styles only in the page, no form, no connection.
-3. The script tells our page three numbers: where the click was (two), and **the place in our list of known names**, or -1. The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release. **The text that was clicked never leaves the frame** (see "Which name").
-4. Our page takes a message only from this frame, only while somebody points, and only if it is three whole numbers in their range. The note opens there. The app below is as it was, with all that was typed.
-5. The person sees the line before they send it: `At "Deadline" on the page "Assignments"`. The server makes it from the known names and refuses any other. The page's name is its first heading, if that is a known name. If neither has a known name, nothing is added, and the note says "We don't know a name for this place. Please say in your words where it is."
-6. **Without a place, the words go to the AI to the letter as typed.** So stored answers stay valid. With one, the line stands in front of them and is part of the wish.
+1. Our page has a second frame from the beginning, empty and hidden, with one more random address. `frame-src` names exactly this one, and never a star. The frame is as closed as the app's: no `allow-scripts`, and no `allow-forms`, too.
+2. "Show us the place" makes a code for this address that works once. Each pointing gets a new code. The router remembers for each view the last page that somebody **opened** in it, in memory only. It asks the version for it once more, as a page view that can't save. After a form, or if no page was opened, there is only the list.
+3. **Our code writes the copy anew** with a real HTML parser (`crates/pages`). Only elements and attributes from a list of ours come over, with the app's style files inside the page. Scripts, forms, frames, `meta`, `base` and every address of the app stay behind. **Each known name becomes a link of ours,** `/place/<number>`: a link or a button is exchanged for it, and in a heading or a label it stands around the text. So the look stays, but a button looks like a plain one of ours. No link lies over something: without a script nobody knows where a name stands.
+4. The copy begins at its top. Above it our page says "Click what you mean", with "Choose from a list" and "Stop".
+5. **A click on a name** loads `/place/<number>`. Our router answers it itself and remembers the number for this view. The answer is the copy once more, with a ring around the name. It is in memory until the pointing ends, 10 minutes at most (starting value), and the version isn't asked again. The frame says to our page that it has loaded something, and nothing else, and our script asks `GET /wish`. **The note opens in the panel,** at the side and not under the pointer: nobody knows where that was.
+6. The person reads the line before they send it: `At "Deadline" on the page "Assignments"`. The server makes it from the number. The page's name is its first heading, if that is a known name. **"Send" is the form for a wish, with its ID.** The click before it has changed nothing.
+7. Every other address there is answered by our router too: "We don't know a name for this place."
+8. **Without a place, the words go to the AI to the letter as typed.** So stored answers stay valid. With one, the line stands in front of them and is part of the wish.
 
-**Which name.** The script looks at the clicked element, and then at up to three around it, but never past a list item, a table row, a section or a form. The first of these that fits counts:
+**Which name.** The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release.
 
 | What stands there | The name |
 |---|---|
 | A link, heading, button or label whose whole text is a known name | That one: "Assignments" |
-| A text that begins with a known name and a colon: "Deadline: 30 Dec 2026, 16:00" | The part before the colon: "Deadline" |
-| A field of a form | Its label, if that is a known name |
-| A cell of a table | The head of its column, if that is a known name |
-| Anything else: a title, a name, a message | None. Then only the page is named |
+| An element whose own text begins with a known name and a colon: "Deadline: 30 Dec 2026, 16:00" | The part before the colon: "Deadline" |
+| The head of a column | The same, for the whole column |
+| Anything else: a title, a name, a message | None. It is no link |
 
-**Why that is safe:** what comes out is always a word of our own list and never a piece of the page. If somebody's message begins with "Deadline: ", the line names the wrong place, and still nothing of the message is in it. Capital letters count, and the longest name that fits wins.
+What comes out is always a word of our own list and never a piece of the page. If somebody's message begins with "Deadline: ", the line names the wrong place, and still nothing of the message is in it. Capital letters count, and the longest name that fits wins.
 
-**"Choose from a list"** does the same without a pointer: our server reads the page and offers the known names on it. No script stands in any page of the app for that.
+**"Choose from a list" (part 2a)** offers the same names as buttons in the panel, from the same reading of the page. It needs no copy and no second frame.
 
-**What an attacker would gain:** a script of theirs that runs while a person looks at their data, or a text of the page in the question to the AI.
+**What an attacker would gain:** a click in the person's name, or a text of the page in the question to the AI.
 
-| Who | What they get |
-|---|---|
-| A version that lies about its labels | A wrong known name in the note, which the person sees before "Send" |
-| A pupil's text with a script, shown to a teacher | Nothing, as long as the nonce holds. **In the app's frame two walls stop it (sandbox and policy), here only the policy.** If it fell, the script could read this one page. It has no connection, no form and no cookie. It could still move its own frame, but only to addresses that `frame-src` names |
+| A hostile version tries | What stops it | Red when it is off |
+|---|---|---|
+| To put its own link, form, picture or refresh into the copy | Only what is on our list comes over | One page with all of them |
+| To hear of the pointing | After our one question, nothing at that address reaches the version | A request there that a machine gets |
+| To have a place chosen by itself | There is no script and no refresh, and a place alone changes nothing | A `/place/2` without a wish leaves all rows as they are |
+| To name something else, by its text or its style | Nothing. The person sees a wrong name before "Send" | |
+| To get a piece of its text to the AI | Only the number counts, and a number that isn't on the list is refused | A name and a message on the page, looked for in the question |
 
-Red when it is off: `'unsafe-inline'` in place of the nonce; our script behind the app's text; `allow-same-origin` in the sandbox; a message from another frame; the text of the click in place of its number; a name that isn't in the list; a save in the second request.
-
-**Tried before it is built:** that a page in such a frame shows its styles and that the click arrives, in Chromium and Firefox, with the hostile pages of `evidence/browser`. If that fails, part 2 is the list alone.
+**Tried before it is built** (`evidence/browser/point.js`, stand-ins in Chromium and Firefox): that such a copy keeps its look, that the click arrives, and that nothing of a hostile page comes along. If that fails, part 2 is the list alone.
 
 ## What changes for the tests and the stored runs
 
@@ -102,7 +120,7 @@ Red when it is off: `'unsafe-inline'` in place of the nonce; our script behind t
 ## Left out
 
 - A place on something that only a wish has added: its names aren't in the list of the app.
-- Pictures or a copy of the page for the AI, several notes at once, and notes that stay on the page.
+- Pictures or a copy of the page for the AI, several notes at once, notes that stay on the page, and a note right under the pointer.
 - Knowing without a question that the app in the frame is out of date. "Open again" stays.
 - The owner's pages, the map and the tree. The widget doesn't lead there.
 
@@ -110,6 +128,8 @@ Red when it is off: `'unsafe-inline'` in place of the nonce; our script behind t
 
 1. **Part 1:** the panel with the whole way. It can be merged alone, and "Show us the place" isn't there then.
 2. **Part 2a:** the list. **Part 2b:** the click. If 2b isn't green by 30 December, 14:00, it stays out, and we say so.
+
+Part 1 is merged on 29 December in the evening: the film records it on virtax on the next morning.
 
 ## Done when
 
