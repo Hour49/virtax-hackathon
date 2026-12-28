@@ -22,6 +22,22 @@ python3 evidence/golden-1/test_then_update.py    # the six rules, each with worl
 `parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
 then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
 
+### The same with a teacher, for the film
+
+```bash
+WIDGET=yes KEEP=FOLDER apps/control/tests/whole-wish.sh film               # the rehearsal: containers and stored answers, about five minutes
+WISHER=teacher-1 UPDATE=yes FILM=yes WIDGET=yes KEEP=FOLDER evidence/golden-1/live.sh    # on virtax, with the AI. The results are called film-DATE-TIME
+```
+
+`teacher-1` makes the only wish, "Show me who has missed two deadlines in a row.", and nobody says no. Before it she sets two tasks for class 7b that are over
+about 2 and 3 minutes later. `pupil-5` hands in both, `pupil-6` none, and the wish is sent when both are over. Her page has to name `pupil-6` and all four pupils of class 7a,
+who never handed in the two tasks of 24 December, and not `pupil-5`. Her tab is filmed (1920x1080) until she has opened the app after the update.
+`film.py` prints twelve moments of it with their seconds. With `WIDGET=yes` she asks, tries and keeps in the panel beside the app ([spec 12](../../docs/specs/12-wish-widget.md)), and without it on our pages.
+
+**Not run on virtax yet** (28 December 2026). In the rehearsal the code for release 2 is the first code with the new names, and we have changed those, not an AI.
+
+### The run of 25 December
+
 **Run on virtax once,** at commit `42a5c81f`, on 25 December 2026 from 00:52:17 UTC, 319 seconds: 49 checks of the script and 34 in Chromium, 0 failed ([output](results/wish-update-2026-12-25-005217.txt)). The AI got 4 questions, 0.59 dollars at list prices.
 
 The AI rebuilt the wish, as we had guessed after the rehearsal. The code that `parent-1` had tried did not work on release 2: it reads the field `deadline`, which release 2 calls `due_at`, and the wish's own test got an error (502) in the place of the page. The AI got one try, and it passed. A page looked different, and the owner, who is a program, said yes to it. `parent-1` then opened release 2 with the page of their wish in it, and our bar said "The app was updated, and your version came along." Each of 17 answered saves was there once.
@@ -237,6 +253,7 @@ that Chromium draws, 1920x1200, with their times, and lie in `KEEP/shots/film`. 
 two each time. What goes wrong while it is filmed is written down there (`trouble`) and stops
 nobody, but a film that can't start, or a picture that can't be written, can fail the run. Only our pages and the app are in it, no address, no terminal
 and no pointer. The text of the pages lies beside the pictures, so that the search for the account reads it too.
+(That there is no pointer is true of the film of 24 December. Since then our script draws one into the filmed tab, because Chromium films none, and types the sentence letter by letter.)
 `evidence/golden-1/film.py KEEP/shots/film results/golden-1-DATE-TIME.txt FILM.mp4` makes one film of it, uncut and at the real times. It refuses a run that did
 not end with 0, and one with a `trouble`.
 
