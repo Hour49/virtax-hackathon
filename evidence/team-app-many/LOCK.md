@@ -170,7 +170,7 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 **What it doesn't say**
 
 - **Where the rest of the time goes.** The plan names what keeps presses apart: 4 PHP processes in each container, containers in which versions take turns, 16 connections. We haven't measured which of them it is.
-- **How it is with more saves at once than here.** While everybody worked, the lock was taken for up to 66 % of the time. With more containers and connections it would be more.
+- **How it is with more saves at once than here.** While everybody worked, the lock was taken for up to 66 % of the time. With more containers and connections it can be more, and we haven't tried that.
 - **Anything about virtax.** The database there is on another disk and another machine.
 - It is one run, so there is no spread.
 
