@@ -1224,11 +1224,14 @@ def the_pages_merges(root):
 
 
 def the_pages_kills(root):
-    own = all_kills_in_the_switch(root)
+    own, newest = all_kills_in_the_switch(root), all_kills_in_the_switch(root, in_the_pause=True)
+    run = kills_in_the_switch(root, newest["name"])
     return [
         Count("In {} runs on virtax, on 25 December 2026, our server was killed {} in the middle of its own switch", [own["runs"], own["kills"]]),
         Count("{} in the first run, {} in the second", own["saves"][:2]),
         Count("Our script chose the {} steps", [own["steps"]]),
+        Count("our script killed it {} times in today's switch with twelve steps", [newest["kills"]]),
+        Count("{} at the first kill, {} at the second, {} in all", run["paused"] + run["saves"]),
     ]
 
 
