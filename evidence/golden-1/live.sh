@@ -41,7 +41,7 @@ fi
 APP=${APP:-class-app}
 AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
 RESULTS=evidence/golden-1/results
-PROMPTS='wish-okay wish-check wish-code wish-cards'
+PROMPTS='wish-check wish-code wish-cards'
 case $APP in
 class-app) ;;
 team-app)
@@ -50,7 +50,7 @@ team-app)
     WORDS=${WORDS:-Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top.}
     AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
     RESULTS=evidence/team-app-wishes/live
-    PROMPTS='wish-okay app-wish-check app-wish-code' # no cards for a package yet
+    PROMPTS='app-wish-check app-wish-code' # no cards for a package yet
     package=guests/team-app
     ;;
 *) echo "APP is class-app or team-app" >&2; exit 2 ;;

@@ -33,7 +33,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
+It plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 and 28 December. The test is real: the check has to fail without the wish and pass with it.
 Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm.** The first copy of a version costs about as much memory

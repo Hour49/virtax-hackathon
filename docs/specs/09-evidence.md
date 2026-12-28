@@ -279,7 +279,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 
 Somebody without virtax and without a key for an AI types a wish, sees it being made and tested, tries it, and says yes or no. The pages, the builder, the check runner and the trial are the real ones. **The AI is not there. Its answers were recorded.**
 
-**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. They were given for release 1 without any wish in it.
+**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. That each of them is okay ([spec 11](11-wish-okay.md)) the AI said on 28 December. They were given for release 1 without any wish in it.
 
 | Who may make it | The wish, word for word |
 |---|---|
@@ -299,7 +299,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 and 28 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
 - **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |

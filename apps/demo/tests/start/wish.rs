@@ -197,7 +197,7 @@ async fn the_form_says_what_can_be_made_before_somebody_types() {
     for person in [IONA, MIRA] {
         let page = Browser::sign_in(public, person).await.manage("/").await;
         assert!(page.contains("There is no AI in this demo"), "{page}");
-        assert!(page.contains("24 December 2026"), "{page}");
+        assert!(page.contains("24 and 28 December 2026"), "{page}");
         assert!(page.contains("comes back to you"), "{page}");
         for wish in recorded() {
             assert!(page.contains(&wish.words), "{person}: {page}");
