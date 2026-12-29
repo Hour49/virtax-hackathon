@@ -48,7 +48,7 @@ The repository is public from 2 January, so until then a visitor gets a 404 behi
 
 ## The page of the film
 
-`/film/` (`film/index.html`) needs no script. The film is not in git: `film.json` has its size, its SHA-256 and its address, and `folder.py` refuses another file. The address has the first signs of the SHA-256, so that a new cut never mixes with an old one in a cache. The subtitles are in the picture already, so the text track is off at first.
+`/film/` (`film/index.html`) needs no script. The film is not in git: `film.json` has its SHA-256 and its seconds, and `folder.py` refuses another file. The address (with the first signs of the SHA-256, so that a new cut never mixes with an old one in a cache), the length on the page and what `check.mjs` expects are made from it. Another cut: change `film.json`, `public/film/wishtree-film.en.vtt` and the still `public/film/wishtree-film-still.jpg`, and read the description and the still's words in `film/index.html` again. The subtitles are in the picture already, so the text track is off at first.
 
 One can only jump in the film if the server answers a part of a file with 206. Cloudflare Pages itself answers 200 ([its documentation](https://developers.cloudflare.com/pages/configuration/serving-pages/)). The cache before our own address answers 206, also at the first request, for the types that it keeps: measured on 28 December 2026 with `.png`, `.webp` and `.js`, and `.mp4` is on [its list](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). So look at the film's own answer after the deploy, and never link to the address at pages.dev.
 

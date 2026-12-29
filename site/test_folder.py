@@ -52,11 +52,14 @@ class Folder(unittest.TestCase):
                 film.write_bytes(data)
             with mock.patch.object(folder, "LARGEST", 30), self.assertRaises(folder.Wrong):
                 folder.the_film(film)
-        want = folder.json.loads((folder.HERE / "film.json").read_text(encoding="utf-8"))
-        self.assertLess(want["bytes"], folder.LARGEST)
-        self.assertEqual(want["online"], f"film/wishtree-{want['sha256'][:8]}.mp4", "a new cut needs a new address, or the old one stays in caches")
+        sha = folder.json.loads((folder.HERE / "film.json").read_text(encoding="utf-8"))["sha256"]
+        with mock.patch.object(folder.hashlib, "sha256") as made:
+            made.return_value.hexdigest.return_value = sha
+            self.assertEqual(folder.the_film(film), f"film/wishtree-{sha[:8]}.mp4")
         page = (folder.HERE / "film/index.html").read_text(encoding="utf-8")
-        self.assertEqual(page.count(f'"/{want["online"]}"'), 2)
+        self.assertEqual(page.count('"{{film}}"'), 2)
+        for file in ("site/film/index.html", "site/check.mjs", "site/folder.py", "site/vite.config.ts", "site/README.md"):
+            self.assertNotIn(sha[:8], (folder.HERE.parent / file).read_text(encoding="utf-8"), f"{file}: only film.json names the film")
         for wrong in ("autoplay", "<script", "default>"):
             self.assertNotIn(wrong, page)
 

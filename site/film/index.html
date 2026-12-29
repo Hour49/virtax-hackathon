@@ -13,15 +13,17 @@
 <nav class="bar" aria-label="Page"><a class="name" href="/">Wishtree</a><a href="/">Back to the story</a></nav>
 <main>
 <h1>Wishtree: apps that become yours</h1>
-<video controls playsinline preload="metadata" width="1920" height="1080" poster="/film/wishtree-film-still.jpg" aria-label="The film, 2 minutes 58 seconds. The picture before it starts: four windows of the school app above the ground, and below it our server, three people’s versions, the app for all, the doorman and the database.">
-<source vite-ignore src="/film/wishtree-362ba7f9.mp4" type="video/mp4">
+<video controls playsinline preload="metadata" width="1920" height="1080" poster="/film/wishtree-film-still.jpg" aria-label="The film, {{film-length}}. The picture before it starts: a tree, the app that everybody uses. Mira’s wish grows out of it as a thin twig, and beside it the app’s window shows the page “Missed two deadlines in a row”.">
+<source vite-ignore src="{{film}}" type="video/mp4">
 <track vite-ignore kind="subtitles" srclang="en" label="English" src="/film/wishtree-film.en.vtt">
-<a href="/film/wishtree-362ba7f9.mp4">The film as a file</a>
+<a href="{{film}}">The film as a file</a>
 </video>
 <div class="about">
 <div>
 <p>Wishtree is our entry for the virtax holiday hackathon. A person asks for a change to an app in plain words, an AI writes their own version of it, and each version runs in a virtual machine of its own on virtax. When the app itself gets a new release, every version meets it on forks of a snapshot of the running database, and nobody is switched to a version that failed its tests.</p>
-<p>In it: a wish, from one sentence to a version that is kept. An update with four wishes: one came along, two were written again, and one person kept the old version. We knew the four results of the update before, from earlier tests. In later runs, after the new release had said which label it renamed, the wish that stayed behind came along too: once in a run that failed, and on 28 December in one that passed. A hostile version that is refused. Our own server, killed in the middle of an update. A second app: its pictures are from containers. On virtax one run failed, by our mistake, and then one passed, with another wish. And three results that go against us.</p>
+<p>In it: Mira, a teacher, and one wish. The first shot was made in the panel beside the app, on virtax with the real AI, on 28 December 2026. A test program types and clicks. The film shows three pieces of that take and leaves out 72 seconds of waiting. The AI’s check of the wish ran in three runs on virtax, all on that day, and one of them is this take.</p>
+<p>Then the app gets an update. That is a replay of a stored run of 25 December. Mira’s version in it was built before, outside of our server, from the same sentence. The wish moves to the new app and breaks a page there, and its own test catches that. The AI writes it again, and the owner of the app, also a test program, says yes.</p>
+<p>The switch and the kill are recordings of two other runs of that day. Everybody is switched at one moment, and one parent keeps the old version. Then we kill our own server in the middle of an update. Our script chose the moment and started the server again, and each save that was answered is there once. At the end, what goes against us: six of ten wishes survived our first update test, and we wanted nine. The comparison stopped seven of twenty harmless changes by mistake. Two attacks still work.</p>
 </div>
 <div>
 <p>The film shows each moment twice: what a person sees, and what runs behind it. Every shot says on the screen whether it is a recording, a replay of a stored run, or a drawing. The people in the recordings are test programs. Nobody else has used the app.</p>

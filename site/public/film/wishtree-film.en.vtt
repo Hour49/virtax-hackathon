@@ -3,225 +3,221 @@ WEBVTT
 NOTE Wishtree: apps that become yours. The film's subtitles are its spoken words (an AI voice).
 
 1
-00:00:00.400 --> 00:00:03.076
-One school app, one address, four people.
+00:00:00.400 --> 00:00:03.350
+This is a school’s app, and Mira is a teacher.
 
 2
-00:00:03.076 --> 00:00:05.628
-Three of them have a version of their own,
+00:00:03.350 --> 00:00:05.950
+She writes one wish, in one sentence.
 
 3
-00:00:05.628 --> 00:00:07.511
-and each began as one sentence.
+00:00:05.950 --> 00:00:08.500
+Then her app has that page.
 
 4
-00:00:07.511 --> 00:00:10.530
-Behind each is a virtual machine of its own.
+00:00:08.500 --> 00:00:11.000
+Only hers. This is Wishtree.
 
 5
-00:00:10.530 --> 00:00:12.804
-All their data goes through one door.
+00:00:11.400 --> 00:00:15.000
+This tree is the normal app, which everybody uses.
 
 6
-00:00:12.804 --> 00:00:14.939
-This is Wishtree.
+00:00:15.000 --> 00:00:17.570
+Her wish grows out of it as a thin twig.
 
 7
-00:00:15.400 --> 00:00:17.318
-A test program plays a parent
+00:00:17.570 --> 00:00:21.310
+An AI writes the change, and nobody reads its code.
 
 8
-00:00:17.318 --> 00:00:19.700
-and asks for one page with her week.
+00:00:21.310 --> 00:00:23.530
+So every version runs locked in,
 
 9
-00:00:19.700 --> 00:00:24.299
-An AI writes the change, and a check that fails without it.
+00:00:23.530 --> 00:00:26.660
+in a virtual machine of its own, with virtax.
 
 10
-00:00:26.500 --> 00:00:28.478
-She tries it,
+00:00:26.660 --> 00:00:29.280
+virtax runs whole virtual machines,
 
 11
-00:00:30.500 --> 00:00:32.512
-and says yes.
+00:00:29.280 --> 00:00:31.600
+and can copy one while it runs.
 
 12
-00:00:34.400 --> 00:00:36.700
-Below, the check runs on fresh forks:
+00:00:32.000 --> 00:00:35.220
+She asks, and her sentence goes to our server.
 
 13
-00:00:36.700 --> 00:00:40.493
-first without the change, where it has to fail, then with it.
+00:00:35.220 --> 00:00:40.060
+First an AI looks at the wish, and stops what looks meant to harm.
 
 14
-00:00:40.493 --> 00:00:43.087
-Her trial is a fork of the tested build.
+00:00:40.060 --> 00:00:43.520
+It can be fooled, so it is only the first wall.
 
 15
-00:00:43.087 --> 00:00:45.047
-Her yes builds nothing again.
+00:00:43.520 --> 00:00:48.020
+The test comes first: an AI turns her words into a test.
 
 16
-00:00:45.047 --> 00:00:47.400
-What she tried is what she keeps.
+00:00:48.020 --> 00:00:52.080
+It has to fail on the normal app, or it proves nothing.
 
 17
-00:00:47.800 --> 00:00:50.318
-Then the app itself gets a new release.
+00:00:52.080 --> 00:00:54.590
+Then the AI builds the change.
 
 18
-00:00:50.318 --> 00:00:54.811
-Here custom versions die: git merged ours without a conflict,
+00:00:54.590 --> 00:00:56.980
+It isn’t told what the test expects.
 
 19
-00:00:54.811 --> 00:00:56.800
-and a page was unavailable.
+00:00:56.980 --> 00:00:59.450
+Its virtual machine has no internet,
 
 20
-00:00:57.200 --> 00:01:01.390
-virtax takes a snapshot of the running database, with its memory.
+00:00:59.450 --> 00:01:01.310
+and no way to the database.
 
 21
-00:01:01.390 --> 00:01:04.003
-Saves wait for that moment.
+00:01:01.310 --> 00:01:05.710
+Data comes through one door: only what Mira may see.
 
 22
-00:01:04.700 --> 00:01:07.743
-On forks of it, every wish meets the new release.
+00:01:06.710 --> 00:01:10.160
+She tries her own copy, with her real data.
 
 23
-00:01:07.743 --> 00:01:10.281
-The same day is played in five worlds.
+00:01:10.160 --> 00:01:12.760
+A no leaves nothing behind.
 
 24
-00:01:10.281 --> 00:01:14.438
-The old app runs twice: what differs there is noise.
+00:01:12.760 --> 00:01:16.000
+She keeps it: her yes changes her app only.
 
 25
-00:01:15.700 --> 00:01:17.560
-Élia’s change still fitted.
+00:01:16.400 --> 00:01:18.830
+The twig is now a branch of her own.
 
 26
-00:01:17.560 --> 00:01:20.317
-Mira’s broke a page: her check caught it,
+00:01:18.830 --> 00:01:20.930
+Others can use her branch too,
 
 27
-00:01:20.317 --> 00:01:23.410
-the AI wrote it again, and the owner said yes.
+00:01:20.930 --> 00:01:23.100
+each in a machine of their own.
 
 28
-00:01:23.410 --> 00:01:26.252
-Cai’s was stopped three times by its own test:
+00:01:23.100 --> 00:01:25.400
+Then the app gets an update.
 
 29
-00:01:26.252 --> 00:01:29.402
-it looked for a label that the release had renamed.
+00:01:25.800 --> 00:01:30.370
+virtax takes a copy of the running database, with its memory.
 
 30
-00:01:29.402 --> 00:01:32.900
-He keeps his old version, tested with the new data.
+00:01:30.370 --> 00:01:32.640
+Her wish moves to the new app.
 
 31
-00:01:33.300 --> 00:01:35.153
-The switch.
+00:01:32.640 --> 00:01:35.590
+Put together with the new app, it broke a page,
 
 32
-00:01:47.900 --> 00:01:49.980
-Three windows have the new release.
+00:01:35.590 --> 00:01:37.410
+and its own test caught that.
 
 33
-00:01:49.980 --> 00:01:51.844
-Cai’s has his old version.
+00:01:37.410 --> 00:01:39.970
+So the AI wrote it again.
 
 34
-00:01:51.844 --> 00:01:53.900
-Each answered save is there once.
+00:01:39.970 --> 00:01:42.350
+We compare the old app and the new,
 
 35
-00:01:54.300 --> 00:01:57.585
-We never count on anybody reading the AI’s code,
+00:01:42.350 --> 00:01:44.320
+with her wish and without it.
 
 36
-00:01:57.585 --> 00:01:59.981
-so every version counts as hostile.
+00:01:44.320 --> 00:01:46.560
+Her page looks different now.
 
 37
-00:01:59.981 --> 00:02:03.240
-The doorman asks virtax which machine is calling,
+00:01:46.560 --> 00:01:50.300
+The owner sees both pages and decides: yes.
 
 38
-00:02:03.240 --> 00:02:05.900
-and our server checks the person’s pass.
+00:01:50.700 --> 00:01:55.620
+Then the switch: everybody moves at one moment, or nobody.
 
 39
-00:02:06.100 --> 00:02:09.200
-This is our own server, in the middle of an update.
+00:02:00.800 --> 00:02:03.130
+Mira has the new app, with her wish.
 
 40
-00:02:09.200 --> 00:02:11.029
-We kill it.
+00:02:03.130 --> 00:02:05.670
+One parent keeps the old version:
 
 41
-00:02:13.700 --> 00:02:17.100
-Our script chose the moment and started the server again.
+00:02:05.670 --> 00:02:07.980
+the test for that wish failed.
 
 42
-00:02:17.100 --> 00:02:20.470
-Each save that was answered is there once.
+00:02:08.300 --> 00:02:11.400
+This is our own server, in the middle of an update.
 
 43
-00:02:21.300 --> 00:02:23.666
-Killed before the mark, it went back.
+00:02:11.400 --> 00:02:13.270
+We kill it.
 
 44
-00:02:23.666 --> 00:02:25.884
-After it, forward.
+00:02:15.900 --> 00:02:19.300
+Our script chose the moment and started the server again.
 
 45
-00:02:26.300 --> 00:02:28.433
-A second app runs from a package
+00:02:19.300 --> 00:02:22.730
+Each save that was answered is there once.
 
 46
-00:02:28.433 --> 00:02:30.033
-that describes its data.
+00:02:23.500 --> 00:02:26.120
+Killed before that moment, it went back.
 
 47
-00:02:30.033 --> 00:02:33.426
-The AI’s first answer to this wish passed its check.
+00:02:26.120 --> 00:02:28.380
+After it, forward.
 
 48
-00:02:33.426 --> 00:02:34.779
-In containers.
+00:02:28.800 --> 00:02:31.700
+The app grew, and her branch grew along.
 
 49
-00:02:34.779 --> 00:02:37.872
-On virtax, one run failed, by our mistake.
+00:02:32.100 --> 00:02:36.540
+Another app comes as a package, through the same phases.
 
 50
-00:02:37.872 --> 00:02:39.900
-Then another wish passed.
-
-51
-00:02:40.300 --> 00:02:44.621
+00:02:37.200 --> 00:02:41.720
 Against us: six of ten wishes survived our first update test,
 
-52
-00:02:44.621 --> 00:02:45.967
+51
+00:02:41.720 --> 00:02:43.120
 and we wanted nine.
 
-53
-00:02:45.967 --> 00:02:50.267
+52
+00:02:43.120 --> 00:02:47.550
 The comparison stopped seven of twenty harmless changes by mistake.
 
-54
-00:02:50.267 --> 00:02:52.646
+53
+00:02:47.550 --> 00:02:49.700
 Two attacks still work.
 
-55
-00:02:53.200 --> 00:02:55.843
+54
+00:02:50.100 --> 00:02:52.860
 The raw results are in the repository.
 
-56
-00:02:55.843 --> 00:02:58.000
+55
+00:02:52.860 --> 00:02:54.900
 Failed runs, too.

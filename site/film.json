@@ -1,7 +1,5 @@
 {
-  "what": "The film of /film/. The file itself is not in git: site/folder.py --film takes it and refuses another one.",
-  "bytes": 24254938,
-  "sha256": "362ba7f94ccec766fa6b0240990e7139cfa417cb7d5b9e818fde1202fedb19fa",
-  "seconds": 178.0,
-  "online": "film/wishtree-362ba7f9.mp4"
+  "what": "The film of /film/. The file itself is not in git: site/folder.py --film takes it and refuses another one. Its address and its length on the page are made from this.",
+  "sha256": "112ae384f78208ade19b6ef7445266e99a284ecec6af6f4fad3763b6555ead33",
+  "seconds": 174.9
 }

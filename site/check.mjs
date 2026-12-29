@@ -27,7 +27,7 @@ const server = createServer((q, a) => {
   a.writeHead(200, { ...type, 'Accept-Ranges': 'bytes', 'Content-Length': size }); a.end(readFileSync(file))
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
-const url = `http://127.0.0.1:${server.address().port}/`
+const url = `http://127.0.0.1:${server.address().port}/`, FILM = JSON.parse(readFileSync(new URL('film.json', import.meta.url), 'utf8'))
 let checks = 0; const wrong = [], notes = []
 const ok = (good, what) => { checks++; if (!good) wrong.push(what) }
 
@@ -248,7 +248,7 @@ async function film(b, browser) {
   const said = await p.evaluate(async () => { const v = document.querySelector('video'), until = (ready) => new Promise((done) => { const began = performance.now(), look = () => ready() ? done(true) : performance.now() - began > 15000 ? done(false) : setTimeout(look, 50); look() }); v.muted = true; v.textTracks[0].mode = 'showing'; await v.play()
     const plays = await until(() => v.currentTime > 0.5); v.currentTime = 160; const jumps = await until(() => !v.seeking && v.currentTime > 160.3 && v.readyState > 2), cues = await until(() => v.textTracks[0].cues?.length > 0); v.pause()
     return { plays, jumps, cues: cues ? v.textTracks[0].cues.length : 0, now: v.textTracks[0].activeCues?.[0]?.text, seconds: v.duration, size: `${v.videoWidth}x${v.videoHeight}`, error: v.error?.message } })
-  ok(said.plays && said.jumps && said.cues === 56 && Math.abs(said.seconds - 178) < 0.1 && said.size === '1920x1080', `${at}: ${JSON.stringify(said)}`); ok(parts.length > 1 && parts.every((n) => n === 206), `${at}: answers ${parts.join()}`); if (out) await p.screenshot({ path: `${out}/${browser}-film-at-160.png` }); await p.close()
+  ok(said.plays && said.jumps && said.cues === readFileSync(join(folder, 'film/wishtree-film.en.vtt'), 'utf8').split(' --> ').length - 1 && Math.abs(said.seconds - FILM.seconds) < 0.1 && said.size === '1920x1080', `${at}: ${JSON.stringify(said)}`); ok(parts.length > 1 && parts.every((n) => n === 206), `${at}: answers ${parts.join()}`); if (out) await p.screenshot({ path: `${out}/${browser}-film-at-160.png` }); await p.close()
   const c = await b.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), q = await c.newPage(); await q.goto(`${url}film/`); ok(await q.locator('video').isVisible() && await q.getByText('AI voice').isVisible(), `${at}: without JavaScript something is missing`); await c.close()
 }
 /** Every address of ours that the front page leads to is there. */

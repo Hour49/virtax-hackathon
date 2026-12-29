@@ -88,20 +88,20 @@ def licences(site):
 
 
 def the_film(film):
-    """What site/film.json says about the film, if this is that file."""
+    """Where the film goes, if this is the file of site/film.json. A new cut gets a new address, or the old one stays in caches."""
     want = json.loads((HERE / "film.json").read_text(encoding="utf-8"))
     if not film.is_file():
         raise Wrong(f"{film} is not there, and /film/ would have no film")
     data = film.read_bytes()
     if len(data) > LARGEST:
         raise Wrong(f"{film} has {len(data)} bytes, and Cloudflare Pages takes {LARGEST} at most")
-    if (len(data), hashlib.sha256(data).hexdigest()) != (want["bytes"], want["sha256"]):
+    if hashlib.sha256(data).hexdigest() != want["sha256"]:
         raise Wrong(f"{film} is not the film of site/film.json")
-    return want
+    return f"film/wishtree-{want['sha256'][:8]}.mp4"
 
 
 def put_together(site, work, film):
-    want = the_film(film)
+    address = the_film(film)
     attacks, faults, before = stored()
     end, past = work / "end", work / "past"
     # Cargo takes one build after the other, so only what doesn't compile runs beside it.
@@ -116,7 +116,7 @@ def put_together(site, work, film):
     shutil.copytree(past / "past-us", site / "past-us")
     shutil.copyfile(work / "break-it.html", site / "break-it.html")
     licences(site)
-    shutil.copyfile(film, site / want["online"])
+    shutil.copyfile(film, site / address)
     (site / "_headers").write_text(headers([end, past]), encoding="utf-8")
     for page in site.rglob("*.html"):
         with_head(page)
