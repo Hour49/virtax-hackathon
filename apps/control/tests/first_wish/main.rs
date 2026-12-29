@@ -4,6 +4,7 @@
 //! clock are fakes, so nothing here says anything about virtax.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod cards;
 mod notes;
 mod stage;
 #[path = "../release_checks/wire.rs"]
@@ -65,11 +66,12 @@ async fn the_stage_tells_a_right_change_from_a_wrong_one() {
     ];
     let answers =
         answers.map(|(prompt, number, text)| Recording::new(prompt, &text).on_try(number));
+    let answers = answers.into_iter().chain([Recording::okay()]);
     let stage = Stage::new().await;
     let (end, said) = stage
         .build(
             Wish::first(),
-            Arc::new(FakeModel::new(answers.into())),
+            Arc::new(FakeModel::new(answers.collect())),
             "a-model",
         )
         .await;

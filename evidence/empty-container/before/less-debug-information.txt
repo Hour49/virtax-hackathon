@@ -1,0 +1,74 @@
+== line-tables-only
+6618d2bd
+     Removed 0 files
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 14s
+19462	target
+thread 'panics' (45157) panicked at crates/core/tests/throwaway_panic.rs:3:51:
+not a number: ParseIntError { kind: InvalidDigit }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14
+   2: core::result::unwrap_failed
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/result.rs:1870:5
+   3: expect<usize, core::num::error::ParseIntError>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/result.rs:1184:23
+   4: {closure#0}
+             at ./tests/throwaway_panic.rs:3:51
+   5: {closure#0}<&&str, usize, usize, throwaway_panic::deeper::{closure_env#0}, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/iter/adapters/map.rs:88:28
+   6: fold<&str, usize, core::iter::adapters::map::map_fold::{closure_env#0}<&&str, usize, usize, throwaway_panic::deeper::{closure_env#0}, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/slice/iter/macros.rs:274:27
+   7: fold<usize, core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}, usize, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/iter/adapters/map.rs:128:19
+   8: panics
+             at ./tests/throwaway_panic.rs:7:16
+   9: {closure#0}
+             at ./tests/throwaway_panic.rs:6:12
+  10: call_once<throwaway_panic::panics::{closure_env#0}, ()>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+  11: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+target: 19462 MB
+== line-tables-only, dependencies without
+6618d2bd
+     Removed 38732 files, 22.1GiB total
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 05s
+14463	target
+thread 'panics' (90290) panicked at crates/core/tests/throwaway_panic.rs:3:51:
+not a number: ParseIntError { kind: InvalidDigit }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14
+   2: core::result::unwrap_failed
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/result.rs:1870:5
+   3: expect<usize, core::num::error::ParseIntError>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/result.rs:1184:23
+   4: {closure#0}
+             at ./tests/throwaway_panic.rs:3:51
+   5: {closure#0}<&&str, usize, usize, throwaway_panic::deeper::{closure_env#0}, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/iter/adapters/map.rs:88:28
+   6: fold<&str, usize, core::iter::adapters::map::map_fold::{closure_env#0}<&&str, usize, usize, throwaway_panic::deeper::{closure_env#0}, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/slice/iter/macros.rs:274:27
+   7: fold<usize, core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}, usize, core::iter::traits::accum::{impl#48}::sum::{closure_env#0}<core::iter::adapters::map::Map<core::slice::iter::Iter<&str>, throwaway_panic::deeper::{closure_env#0}>>>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/iter/adapters/map.rs:128:19
+   8: panics
+             at ./tests/throwaway_panic.rs:7:16
+   9: {closure#0}
+             at ./tests/throwaway_panic.rs:6:12
+  10: call_once<throwaway_panic::panics::{closure_env#0}, ()>
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+  11: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+exit 0

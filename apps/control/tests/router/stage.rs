@@ -4,8 +4,9 @@ pub use crate::watch::{Plan, html};
 use crate::watch::{Sent, Site, Watch};
 use control::router::{OurPage, Outside, Router, Settings, Show, Typed, View, ViewError};
 use http::{Request, Response};
+use std::collections::BTreeSet;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::runtime::Builder;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -79,6 +80,8 @@ pub struct Stage {
     pub turns: Arc<Turns>,
     pub watch: Arc<Watch>,
     pub router: Arc<Router>,
+    /// The addresses that this router gave our page for its frame, and that nobody has asked for yet.
+    pub waiting: Arc<Mutex<BTreeSet<String>>>,
     outside: Outside,
 }
 
@@ -125,6 +128,7 @@ impl Stage {
             turns,
             watch,
             router: Arc::new(Router::start(outside.clone(), settings).await),
+            waiting: Arc::default(),
             outside,
         };
         stage.build().await;
@@ -173,6 +177,7 @@ impl Stage {
         let (mut settings, mut outside) = (Settings::new("https", HOST), self.outside.clone());
         change(&mut settings, &mut outside);
         self.router = Arc::new(Router::start(outside, settings).await);
+        self.waiting = Arc::default();
     }
 
     pub fn hash(id: &str) -> BuildHash {
@@ -215,6 +220,7 @@ impl Stage {
         let change = AccessChange::StartTrial {
             version: version(id),
             until: self.clock.now().plus(3600),
+            copies: None,
         };
         self.change(name, change).await
     }
@@ -337,6 +343,9 @@ impl Stage {
 
     /// Whatever the answer is, it protects the browser.
     pub async fn ask(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+        if let Some(Ok(host)) = request.headers().get("host").map(|host| host.to_str()) {
+            self.waiting.lock().unwrap().remove(host);
+        }
         let answer = self.router.answer(request).await;
         assert_ne!(answer.status(), 501, "{}", text(&answer));
         crate::headers::assert_protected(&answer);
@@ -390,6 +399,7 @@ fn passed(id: &str, person: &PersonId) -> Candidate {
         how: None,
         found: parts.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person.clone(), Verdict::Passed)].into(),
+        had_in_the_copy: [].into(),
         owner: None,
         not_seen: Default::default(),
     }

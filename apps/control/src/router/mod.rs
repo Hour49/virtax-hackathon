@@ -14,6 +14,7 @@ mod admission;
 pub(crate) mod forms;
 mod gate;
 pub(crate) mod headers;
+mod no_machine;
 mod request;
 mod routing;
 mod site;
@@ -29,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
-use yours_core::ids::{FormId, ReleaseId, RequestId};
+use yours_core::ids::{FormId, PersonId, ReleaseId, RequestId};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
@@ -37,6 +38,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
@@ -49,6 +51,9 @@ pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
 /// The only headers of the app that the browser gets. The router checks `location`, and adds the
 /// browser protection.
 pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
+
+/// After so many seconds, the browser asks again for a page that waits for something of ours to start.
+pub(crate) const AGAIN: &str = "5";
 
 /// Everything that the router reaches outside of itself.
 #[derive(Clone)]
@@ -81,7 +86,16 @@ pub trait Passes: Send + Sync {
     fn open(&self, page: &OpenPage) -> Result<Secret<String>, PassError>;
     /// The page is over: answered, failed or cancelled. The router asks before it shows the app's
     /// answer, because the app cannot know: its machine hears "refused" for everything.
-    fn close(&self, request: &RequestId) -> Saves;
+    fn close(&self, request: &RequestId) -> Ended;
+}
+
+/// What we know ourselves about a page request that is over. Nothing of it comes from the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the person has to hear that a save is uncertain"]
+pub struct Ended {
+    pub saves: Saves,
+    /// We gave up a read of this page because its time was over.
+    pub data_took_too_long: bool,
 }
 
 /// What became of the saves of one page request.
@@ -90,6 +104,10 @@ pub trait Passes: Send + Sync {
 pub enum Saves {
     /// We know of each one whether it was saved. Also when there was none.
     Known,
+    /// The same, and we refused at least one, because this version saved too much today.
+    TooMany,
+    /// The same, and at least one was refused, because a trial doesn't save that.
+    NotInATrial,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -103,8 +121,13 @@ pub struct PassError {
 /// What we say ourselves in the frame, in place of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OurPage {
-    /// Not signed in here, a wrong origin, or a request that no browser sends.
+    /// A wrong origin, or a request that no browser sends.
     Refused,
+    /// We don't know this view, or the key doesn't fit, for example after a restart of ours. Nothing was sent. It is the
+    /// same for everybody and every address, so nobody learns whether there is such a view.
+    NotOpen,
+    /// The session of this view is over: they signed out, chose another person, or it was too long ago. Nothing was sent.
+    SignedOut { typed: Option<Typed> },
     /// The request is over a limit: its bytes, its headers or the number of its fields. Nothing was sent,
     /// and the text is not here.
     TooLarge,
@@ -126,18 +149,28 @@ pub enum OurPage {
         offers_normal_app: bool,
         typed: Option<Typed>,
     },
+    /// "This is taking longer than usual." A page view whose data took too long. Nothing can have been saved.
+    /// `loads_again`: the browser asks once more by itself.
+    SlowData { loads_again: bool },
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown { typed: Typed },
+    /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
+    TooManySaves { typed: Typed },
+    /// "This is only a trial." At least one save has to wait for the yes. The app heard only "refused", and what the
+    /// trial does save can be saved, also from the same form.
+    NotInATrial { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
+    /// In the frame in which somebody points at a place: only the known names are places, and nothing else is there.
+    NoSuchPlace,
 }
 
 /// The fields of a save, in order and without our form ID. Every page of ours that stands in place of a
 /// save shows them again, so that a person doesn't lose what they typed. `None`: it was a page view.
 ///
 /// Only a save that we did not read completely has no text here: `TooLarge` and `TooSlow`. Those pages
-/// say that nothing was saved, and that "back" in the browser usually still has the text.
+/// say that nothing was saved, and that "back" has the text only in some browsers (not in Firefox).
 ///
 /// It prints only how many fields there are, so that no log shows what somebody wrote.
 #[derive(Clone, PartialEq, Eq)]
@@ -161,11 +194,17 @@ impl OurPage {
     pub fn status(&self) -> u16 {
         match self {
             Self::Refused => 403,
-            Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
+            Self::Moved
+            | Self::AfterUpdate { .. }
+            | Self::GivenBack { .. }
+            | Self::NotInATrial { .. } => 409,
+            Self::NoSuchPlace => 404,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::NotOpen | Self::SignedOut { .. } => 403,
+            Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
-            Self::Starting { .. } | Self::Updating { .. } => 503,
+            Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
         }
     }
 }
@@ -174,6 +213,9 @@ impl OurPage {
 pub trait OurPages: Send + Sync {
     fn html(&self, page: &OurPage) -> Vec<u8>;
 }
+
+pub use request::NoPage;
+pub use views::PointedAt;
 
 /// What our page wants to show in its frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,19 +228,36 @@ pub enum Show {
     NormalApp,
 }
 
+/// What an open view shows, for the panel beside its frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InFrame {
+    pub show: Show,
+    /// What the person uses or tries.
+    pub version: AppVersion,
+    /// What answers. It is the normal app if that version can't start.
+    pub displayed: AppVersion,
+    /// The app itself has shown a page there. Until its machine is there, the frame has a page of ours.
+    pub has_shown: bool,
+}
+
 /// A new view: one session, person, version and epoch on a random address of its own.
 #[derive(Debug, Clone)]
 pub struct View {
-    /// `<label>.<host>`. It is also the only thing that `frame-src` may name.
+    /// `<label>.<host>`. Besides it, `frame-src` may only name those that the same page of ours had in this browser before.
     pub address: String,
+    pub show: Show,
     /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,
     /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
     /// of a version that cannot start.
     pub words: Option<WishWords>,
+    /// Whose wish that is, if it is somebody else's (spec 13).
+    pub made_by: Option<PersonId>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
+    /// The address of the second frame, in which somebody can point at a place. `None` on `try`: the wish is made already.
+    pub point: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -239,6 +298,10 @@ pub struct Settings {
     /// How long the code in `View::enter` works. (guess)
     pub code_life: Duration,
     pub form_life: Duration,
+    /// The app's own pages may run scripts. `false` for the class app: it has none, so one that runs there came
+    /// from what somebody typed. An app that needs scripts says so where it is started, and nothing that a
+    /// version answers can change it.
+    pub app_has_scripts: bool,
 }
 
 impl Settings {
@@ -258,6 +321,7 @@ impl Settings {
             session_requests: 16,
             code_life: Duration::from_secs(60),
             form_life: Duration::from_secs(24 * 60 * 60),
+            app_has_scripts: false,
         }
     }
 }
@@ -269,6 +333,7 @@ pub struct Router {
     views: std::sync::Mutex<views::Views>,
     gate: gate::Gate,
     requests: admission::Requests,
+    no_machine: no_machine::NoMachine,
 }
 
 impl Router {
@@ -287,6 +352,7 @@ impl Router {
             views: std::sync::Mutex::default(),
             gate: gate::Gate::new(closed),
             requests: admission::Requests::default(),
+            no_machine: no_machine::NoMachine::default(),
         }
     }
 

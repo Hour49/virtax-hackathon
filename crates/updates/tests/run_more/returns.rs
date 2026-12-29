@@ -5,8 +5,10 @@ use crate::outside::until_it_ends;
 use crate::stage::{BROKEN, GOOD, How, Now, Stage, Wish, a_wish, id};
 use yours_core::choice::{NoReturn, may_return};
 use yours_core::ports::ledger::Ledger;
+use yours_core::sharing::{NamedWish, Open, OwnersNo, SharedWish};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{UpdateState, VersionRecord, WishState};
+use yours_testkit::build::{family, person, version};
 use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
 
@@ -27,7 +29,7 @@ fn new_ones(stage: &Stage) -> Vec<VersionRecord> {
 /// Its author asks for it by its ID.
 fn asks_for(stage: &Stage, version: &VersionRecord) -> Result<(), NoReturn> {
     let updates = run(stage.ledger.updates()).unwrap();
-    may_return(&version.author, version, &updates)
+    may_return(&version.author, version, None, &updates)
 }
 
 fn nobody_gets_a_new_one(stage: &Stage) -> usize {
@@ -120,19 +122,61 @@ fn nobody_gets_a_new_version_that_the_update_does_not_know_yet() {
 }
 
 #[test]
-fn a_version_is_only_for_its_author() {
+fn a_version_is_only_for_its_author_and_whoever_joined_it() {
     let stage = Stage::new(&SCHOOL[..1]);
     let good = stage.version("good");
-    let other = yours_testkit::build::person("pupil-2");
-    assert_eq!(may_return(&other, &good, &[]), Err(NoReturn::NotTheirs));
-    assert_eq!(may_return(&good.author, &good, &[]), Ok(()));
+    let other = person("pupil-2");
+    assert_eq!(
+        may_return(&other, &good, None, &[]),
+        Err(NoReturn::NotTheirs)
+    );
+    assert_eq!(may_return(&good.author, &good, None, &[]), Ok(()));
     for state in [WishState::Trying, WishState::Checking, WishState::Refused] {
         let not_yet = VersionRecord {
             state,
             ..good.clone()
         };
-        let answer = may_return(&good.author, &not_yet, &[]);
+        let answer = may_return(&good.author, &not_yet, None, &[]);
         assert_eq!(answer, Err(NoReturn::NotUsable));
     }
     assert_eq!(good.id, id("good"));
+
+    // Somebody's wish was only named as alike. Another person joined.
+    let joined = person("pupil-3");
+    let mut shared = SharedWish {
+        family: good.family.clone(),
+        wishes: vec![NamedWish {
+            version: version("plan"),
+            family: family("plan"),
+            build: good.build.as_ref().unwrap().hash.clone(),
+            author: other.clone(),
+        }],
+        joined: [joined.clone()].into(),
+        factory: None,
+        open: None,
+    };
+    let back = |who, shared: &SharedWish| may_return(who, &good, Some(shared), &[]);
+    assert_eq!(back(&joined, &shared), Ok(()));
+    assert_eq!(back(&good.author, &shared), Ok(()));
+    assert_eq!(back(&other, &shared), Err(NoReturn::NotTheirs));
+    let gone = VersionRecord {
+        cannot_start: true,
+        ..good.clone()
+    };
+    let answer = may_return(&joined, &gone, Some(&shared), &[]);
+    assert_eq!(answer, Err(NoReturn::NotUsable));
+    // An owner took it back, for everybody but its author.
+    shared.open = Some(Open {
+        offered: None,
+        approved: None,
+        taken_back: Some(OwnersNo {
+            by: person("teacher-1"),
+            at: yours_testkit::build::school_time(),
+        }),
+    });
+    assert_eq!(back(&joined, &shared), Err(NoReturn::NotTheirs));
+    assert_eq!(back(&good.author, &shared), Ok(()));
+    shared.open = None;
+    shared.family = family("another");
+    assert_eq!(back(&joined, &shared), Err(NoReturn::NotTheirs));
 }

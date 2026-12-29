@@ -1,14 +1,15 @@
 //! From one record to the next.
 
 use super::standing::{
-    Parent, candidate, has_another, last_try, parent, result, rounds, tested, tries,
+    Parent, candidate, has_a_no, has_another, last_try, parent, result, rounds, tested, tries,
 };
 use super::work::{is_open_for_versions, needs_old_version};
 use super::{
-    Event, InUse, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, Refused, VersionEvent, Versions,
+    Event, InUse, MOST_COPIES, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, Refused, VersionEvent,
+    Versions,
 };
-use std::collections::BTreeMap;
-use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
+use std::collections::{BTreeMap, BTreeSet};
+use yours_core::ids::{BuildHash, Hash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
@@ -38,7 +39,7 @@ pub fn apply(
             id,
             info,
         }
-        .apply(event, &mut next)?;
+        .apply(event, next.versions.entry(id.clone()).or_default())?;
     } else {
         next.state = next_state(record, versions, event)?;
         if let Event::SwitchBegins(operation) = event {
@@ -60,6 +61,12 @@ pub fn apply(
         }
         if *event == Event::ClearedUp {
             next.cleared_up = true;
+        }
+        if *event == Event::WithoutTheOwner {
+            next.without_the_owner = true;
+        }
+        if let Event::SavedSince { copy, people } = event {
+            saved_since(&mut next, *copy, people)?;
         }
     }
     Ok(next)
@@ -86,6 +93,7 @@ fn next_state(
             },
             Stopped,
         ) => Ok(Stopped),
+        (Event::WithoutTheOwner | Event::SavedSince { .. }, Migrated) => Ok(Migrated),
         (Event::Tested { without_the_owner }, Migrated) => {
             tests_are_over(record, versions, *without_the_owner)?;
             Ok(VersionsTested)
@@ -100,8 +108,7 @@ fn next_state(
         }
         (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
         (Event::SwitchLost { switch, .. }, Switching) => {
-            let is_last = record.lost_switches + 1 >= MOST_LOST_SWITCHES;
-            same_switch(record, switch, if is_last { Stopped } else { Ready })
+            same_switch(record, switch, after_a_lost_switch(record))
         }
         // The record has forgotten that switch.
         (Event::SwitchPutOff(_) | Event::SwitchLost { .. }, Ready) => Ok(Ready),
@@ -119,6 +126,8 @@ fn next_state(
             Event::Copied
             | Event::Migrated { .. }
             | Event::Version(..)
+            | Event::WithoutTheOwner
+            | Event::SavedSince { .. }
             | Event::Tested { .. }
             | Event::Prepared
             | Event::SwitchBegins(_)
@@ -133,6 +142,14 @@ fn next_state(
     }
 }
 
+fn after_a_lost_switch(record: &UpdateRecord) -> UpdateState {
+    if record.lost_switches + 1 >= MOST_LOST_SWITCHES {
+        UpdateState::Stopped
+    } else {
+        UpdateState::Ready
+    }
+}
+
 fn same_switch(
     record: &UpdateRecord,
     operation: &OperationId,
@@ -143,6 +160,39 @@ fn same_switch(
     } else {
         Err(Refused::OtherSwitch)
     }
+}
+
+/// Everything else that was found out about these builds stays. The rounds begin again, because the builds had passed.
+fn saved_since(
+    next: &mut UpdateRecord,
+    copy: u8,
+    people: &BTreeMap<VersionId, BTreeSet<PersonId>>,
+) -> Result<(), Refused> {
+    let newest = next.later_copies + 1;
+    if copy == newest && newest > 1 {
+        // The same again.
+        return Ok(());
+    }
+    if copy != newest + 1 || copy > MOST_COPIES {
+        return Err(Refused::NotTheNextCopy);
+    }
+    next.later_copies += 1;
+    for (id, people) in people {
+        let row = next.versions.get_mut(id).ok_or(Refused::UnknownVersion)?;
+        let Some(Tries {
+            last: Try::Built(new),
+            ..
+        }) = &mut row.tries
+        else {
+            return Err(Refused::OtherBuild);
+        };
+        for person in people {
+            new.records_of.remove(person);
+            new.had_in_the_copy.remove(person);
+        }
+        row.rounds.remove(&new.build);
+    }
+    Ok(())
 }
 
 /// An unsure version does not hold up the update: its people don't go to the new one.
@@ -177,8 +227,7 @@ struct Change<'a> {
 }
 
 impl Change<'_> {
-    fn apply(&self, event: &VersionEvent, next: &mut UpdateRecord) -> Result<(), Refused> {
-        let row = next.versions.entry(self.id.clone()).or_default();
+    fn apply(&self, event: &VersionEvent, row: &mut TestedVersion) -> Result<(), Refused> {
         match event {
             VersionEvent::OldVersion { build, safety } => {
                 row.old_version = Some(self.old_version(build, *safety)?);
@@ -192,12 +241,9 @@ impl Change<'_> {
                 row.rounds.insert(build.clone(), left);
             }
             VersionEvent::TryFails { number, why } => {
-                self.current(*number)?;
-                fails(row, *number, why);
+                fails(row, self.current(*number)?.number, why);
             }
-            VersionEvent::TryBegins { parent, number } => {
-                begins(row, self.begin(parent, *number)?);
-            }
+            VersionEvent::TryBegins { parent, number } => begins(row, self.begin(parent, *number)?),
             VersionEvent::GoBegins { number, go } => {
                 self.is_running(*number)?;
                 may_begin(*go, row.goes, MOST_GOES, &GO)?;
@@ -210,6 +256,7 @@ impl Change<'_> {
             VersionEvent::NotUsable { number } => {
                 row.tries = Some(self.end(*number, Try::NotUsable)?);
             }
+            VersionEvent::NoAnswer { number } => self.no_answer(*number, row)?,
             VersionEvent::Built {
                 number,
                 version,
@@ -232,8 +279,11 @@ impl Change<'_> {
                 person,
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
-            VersionEvent::OwnerSays { build, by, is_fine } => {
-                row.tries = Some(self.owner_says(build, by, *is_fine)?);
+            VersionEvent::HadInTheCopy { build, person, had } => {
+                row.tries = Some(self.had_in_the_copy(build, person, had)?);
+            }
+            VersionEvent::OwnerSays { build, answer } => {
+                row.tries = Some(self.owner_says(build, answer)?);
             }
         }
         Ok(())
@@ -290,6 +340,18 @@ impl Change<'_> {
         })
     }
 
+    fn had_in_the_copy(
+        &self,
+        build: &BuildHash,
+        person: &PersonId,
+        had: &Hash,
+    ) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            new.had_in_the_copy.insert(person.clone(), had.clone());
+            Ok(())
+        })
+    }
+
     fn not_seen(&self, build: &BuildHash, not_seen: &NotSeen) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
             new.not_seen = not_seen.clone();
@@ -297,18 +359,13 @@ impl Change<'_> {
         })
     }
 
-    fn owner_says(
-        &self,
-        build: &BuildHash,
-        by: &PersonId,
-        is_fine: bool,
-    ) -> Result<Tries, Refused> {
+    fn owner_says(&self, build: &BuildHash, answer: &OwnerAnswer) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
-            if tested(new, self.info) != Some(Verdict::LooksDifferent) {
+            let is_asked = tested(new, self.info) == Some(Verdict::LooksDifferent);
+            if !is_asked || !(answer.is_fine || has_a_no(new)) {
                 return Err(Refused::NotAsked);
             }
-            let by = by.clone();
-            new.owner = Some(OwnerAnswer { by, is_fine });
+            new.owner = Some(answer.clone());
             Ok(())
         })
     }
@@ -420,6 +477,14 @@ impl Change<'_> {
         })
     }
 
+    /// `last_failure` stays as it was: that there was no answer is nothing that the next try can repair.
+    fn no_answer(&self, number: u8, row: &mut TestedVersion) -> Result<(), Refused> {
+        row.tries = Some(self.end(number, Try::NotUsable)?);
+        let why = "There was no answer.".to_owned();
+        row.failures.insert(number, LastFailure::NotUsable { why });
+        Ok(())
+    }
+
     fn built(
         &self,
         number: u8,
@@ -441,6 +506,7 @@ impl Change<'_> {
                 how: Some(how),
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
+                had_in_the_copy: BTreeMap::new(),
                 owner: None,
                 not_seen: NotSeen::default(),
             }),

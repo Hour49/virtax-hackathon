@@ -33,6 +33,8 @@ const BEFORE_NEXT_ACCEPT: Duration = Duration::from_millis(100);
 pub enum Failure {
     /// Control never heard of the request.
     Refused(&'static str),
+    /// Control never heard of it either, but nobody said no: the worker did not say in time who is calling.
+    NotSaid,
     /// Control may have done what was asked.
     NoAnswer(&'static str),
     /// The same, because time ran out.
@@ -87,7 +89,7 @@ impl Door {
     }
 
     /// Reads what is left of a request that was refused before it was all here, until the machine
-    /// hangs up. If we hung up first, the machine could get a broken connection in place of the 403,
+    /// hangs up. If we hung up first, the machine could get a broken connection in place of our answer,
     /// and would not know whether something was saved.
     async fn rest(&self, stream: impl AsyncRead + Unpin) {
         let most = self.limits.header_bytes + self.limits.body_bytes;
@@ -130,10 +132,11 @@ impl Door {
         match said {
             Ok(Ok(machine)) => Ok(machine),
             Ok(Err(IdentityError::Nobody)) => Err(Failure::Refused("no machine has this address")),
+            // Its reason stays out of the log on purpose: it could hold what the worker said.
             Ok(Err(IdentityError::NoAnswer { .. })) => {
                 Err(Failure::Refused("the worker did not say who is calling"))
             }
-            Err(_) => Err(Failure::Refused("the worker took too long")),
+            Err(_) => Err(Failure::NotSaid),
         }
     }
 
@@ -148,6 +151,7 @@ impl Door {
         }
         let (what, why) = match failure {
             Failure::Refused(why) => ("refused", why),
+            Failure::NotSaid => ("refused", "the worker took too long"),
             Failure::NoAnswer(why) => ("no answer", why),
             Failure::Late => ("no answer", "control took too long"),
         };
@@ -198,14 +202,14 @@ pub async fn accept(listener: TcpListener, door: Arc<Door>) -> Infallible {
     }
 }
 
-/// A refusal always looks the same (contracts/class-app-v1). When control may have acted, the app
-/// must not read "refused", so that answer has no body.
+/// A refusal always looks the same (contracts/class-app-v1). When control may have acted, or when we were
+/// too slow to know who is calling, the app must not read "refused", so that answer has no body.
 impl From<Failure> for Answered {
     fn from(failure: Failure) -> Self {
         let (status, body) = match failure {
             Failure::Refused(_) => (StatusCode::FORBIDDEN, r#"{"error":"refused"}"#),
             Failure::NoAnswer(_) => (StatusCode::BAD_GATEWAY, ""),
-            Failure::Late => (StatusCode::GATEWAY_TIMEOUT, ""),
+            Failure::NotSaid | Failure::Late => (StatusCode::GATEWAY_TIMEOUT, ""),
         };
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));

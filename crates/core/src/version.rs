@@ -1,7 +1,7 @@
 //! What the ledger keeps about versions, approvals and updates.
 
 use crate::formats::change::{Change, FilePath};
-use crate::formats::check::Check;
+use crate::formats::check::SavedCheck;
 use crate::formats::journey::JourneyId;
 use crate::formats::release::AppSource;
 use crate::ids::{
@@ -83,7 +83,8 @@ pub struct Build {
     /// `Hash::of` every changed file, as it is after the change. The diff itself is not stored: it
     /// follows from the release and the change.
     pub files: BTreeMap<FilePath, Hash>,
-    pub check: Check,
+    /// The locked check of the wish. After an update it can look for a label by another text.
+    pub check: SavedCheck,
     pub clean_point: PointId,
     pub made_by: MadeBy,
 }
@@ -103,11 +104,11 @@ impl BuildHash {
     /// place of its own: a release never changes its image, and every chain of builds ends at one.
     ///
     /// It hashes JSON, which keeps the parts apart. Approvals are stored with this hash, so another
-    /// format makes all of them worthless.
+    /// format makes all of them worthless. The new texts of a check are in it: another check is another build.
     pub fn of(
         on: &BuiltOn,
         files: &BTreeMap<FilePath, Hash>,
-        check: &Check,
+        check: &SavedCheck,
     ) -> Result<Self, serde_json::Error> {
         let bytes = serde_json::to_vec(&(on, files, check))?;
         Ok(Self(Hash::of(&bytes)))
@@ -198,7 +199,7 @@ pub struct TestedVersion {
     /// Where a new build gave no answer. If another round ends in the same place, it has failed.
     #[serde(default)]
     pub silent: BTreeMap<Part, Silence>,
-    /// Why the last try did not pass, for the next one.
+    /// What last went wrong with the change, for the next try. A try whose question got no answer leaves it as it was.
     #[serde(default)]
     pub last_failure: Option<LastFailure>,
     /// Why each try did not pass, by its number, for the owner. Like the tries, it begins again when the
@@ -229,6 +230,7 @@ pub struct Tries {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[expect(clippy::large_enum_variant, reason = "an update has few of them")]
 pub enum Try {
     /// It has begun. After a crash it goes on with the same number.
     Running,
@@ -249,13 +251,17 @@ pub struct Candidate {
     pub found: BTreeMap<Part, Verdict>,
     /// Are the small records of each person who uses the version still found?
     pub records_of: BTreeMap<PersonId, Verdict>,
+    /// The SHA-256 of the small records that each of them had in the copy that they were tested in. Without any it
+    /// is left out, as `how` is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub had_in_the_copy: BTreeMap<PersonId, Hash>,
     pub owner: Option<OwnerAnswer>,
     /// What the comparison says nothing about, for the owner.
     #[serde(default)]
     pub not_seen: NotSeen,
 }
 
-/// What the journeys of a comparison did not reach. All of it is from the owner's own lists.
+/// What the journeys of a comparison did not reach. No text of a page or of a version is in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotSeen {
     /// The addresses of the pages that no journey opened in the tested version.
@@ -263,6 +269,12 @@ pub struct NotSeen {
     /// The journeys that were not played, because somebody in them neither made the wish nor is in its
     /// check, and so does not use the version.
     pub journeys: BTreeSet<JourneyId>,
+    /// The first step of the wish's own check that no world could do, such as "journey check, step 2, on /assignments".
+    /// The live school does not have what it needs, so nobody has seen with live data what comes after it. The version
+    /// goes live only after the owner has read this (spec 05, "Which data a test has"). Left out when there is none, as
+    /// `how` is in `Candidate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_step: Option<String>,
 }
 
 /// How a version was built again for a new release.
@@ -303,11 +315,16 @@ pub enum Verdict {
     Failed,
 }
 
-/// What the owner said about a build that `LooksDifferent`. It is not an approval for sharing.
+/// What the owner said about a build that `LooksDifferent`, or that they have read about its `check_step`. It is not an
+/// approval for sharing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnerAnswer {
     pub by: PersonId,
     pub is_fine: bool,
+    /// The yes was also to pages that could not be shown. False is left out, as in the rows of an older program,
+    /// which did not write it down.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub also_unseen: bool,
 }
 
 /// The test of the old version with the new data. It counts for this build only.
@@ -334,6 +351,13 @@ pub struct UpdateRecord {
     /// is in `Candidate`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub lost_switches: u8,
+    /// How many copies of the live system it takes after the first one, with the newest one. Stored before that one is
+    /// taken. Zero is left out.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub later_copies: u8,
+    /// The owner said "go on without an answer", and is not asked again in this update. `false` is left out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_the_owner: bool,
     /// Why it stopped, for the owner.
     #[serde(default)]
     pub why_stopped: Option<String>,

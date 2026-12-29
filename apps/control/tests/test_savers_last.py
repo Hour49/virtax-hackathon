@@ -51,6 +51,39 @@ class SaversLast(unittest.TestCase):
         self.assertGreaterEqual(lasts(*switch), 3 * 13_000 * 0.8)
         self.assertGreaterEqual(lasts(*after), 10 * 60_000)
 
+    def test_the_people_of_the_switch_with_its_kills_last_twice_as_long_as_it_takes(self):
+        # copy-switch-live.sh switch, 24 December 2026, 19:56: they had nobody left after 98 s.
+        rust = (HERE / "copy_switch/live/savers.rs").read_text()
+        people = re.findall(r'^    "((?:pupil|teacher)-\d)",$', rust, re.M)
+        at_once = int(re.search(r"^const AT_ONCE: usize = (\d+);", rust, re.M)[1])
+        most = ALLOWED - int(re.search(r"^const MOST_SAVES: usize = MOST_SENT - (\d+);", rust, re.M)[1])
+        script = (HERE / "copy_switch/switch.sh").read_text()
+        pause = int(re.search(r"^start_savers (\d+) ", script, re.M)[1])
+        # The script itself waits for so many saves. Each `stands` waits for some.
+        in_stands = int(re.search(r"^    some_saves (\d+)$", script, re.M)[1])
+        waits_for = sum(map(int, re.findall(r"^some_saves (\d+)$", script, re.M))) + in_stands * len(re.findall(r'^stands "', script, re.M))
+        self.assertEqual(waits_for, 60)
+        # Everything else takes about 100 s in a quiet run: 90 s, and `control` starts twice more to clear up.
+        takes = 100_000 + waits_for * pause // at_once
+        self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * takes)
+
+    def test_the_people_of_the_three_kills_last_longer_than_the_script_waits(self):
+        script, kill = (HERE / "kill-switch-live.sh").read_text(), (HERE / "kill_switch/kill.sh").read_text()
+        # Without a film, and with one.
+        lists = [people.split() for people in re.findall(r'^(?:! is_filmed \|\| )?PEOPLE="(.*)"$', script, re.M)]
+        self.assertEqual(len(lists), 2)
+        found = [[int(one) for one in group] for group in re.findall(r"^save_with (\d+) (\d+) (\d+) (\d+) \$PEOPLE$", script, re.M)]
+        self.assertEqual(len(found), 3)
+        # One time for all waits from "Begin" to the kill. The start of `control` and the last saves come after it.
+        longest = int(re.search(r"^LONGEST=\$\{LONGEST:-(\d+)\} ", kill, re.M)[1])
+        self.assertEqual(re.findall(r'soon "?\$\(?(\w+)\)?"? ', kill), ["left", "left", "left"])
+        for group in found:
+            for people in lists:
+                self.assertGreaterEqual(lasts(*group, people), (longest + 180) * 1000)
+        numbers = [number for _, first, last, _ in found for number in range(first, last + 1)]
+        self.assertEqual(len(numbers), len(set(numbers)))
+        self.assertLessEqual(len(numbers), ALLOWED - SPARE)
+
     def test_nobody_uses_a_number_twice_or_sends_too_much(self):
         numbers = {}
         for _, first, last, _, people in groups()[1]:

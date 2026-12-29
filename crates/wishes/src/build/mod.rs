@@ -3,11 +3,15 @@
 mod answer;
 mod app;
 mod blocks;
+mod cards;
 mod code;
 mod frozen;
 mod look;
 #[cfg(test)]
 mod more_tests;
+mod okay;
+mod owner_checks;
+mod package;
 mod question;
 mod rebuild;
 mod run;
@@ -15,28 +19,39 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
+pub use cards::{Card, Cards, MOST_CARDS, NoCard};
 pub use frozen::FrozenCheck;
+pub use okay::NotOkay;
+pub use owner_checks::{Misses, OwnerChecks};
+pub use package::{Package, Somebody};
 pub use steps::LAST_TRY;
 
+use crate::kind::{HasKind, Kind};
+use crate::owner::ForOwner;
 use answer::Known;
+use question::Told;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::sync::Arc;
-use steps::Asked;
+use steps::{Asked, Plan};
 use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::Check;
+use yours_core::formats::release::ContractVersion;
 use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId};
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
 };
+use yours_core::ports::connections::{Connections, TestDatabases};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
 use yours_core::ports::system::Clock;
+use yours_core::ports::updates::{ReleaseError, Releases};
 use yours_core::ports::versions::Checks;
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
@@ -47,11 +62,15 @@ pub struct Ports {
     pub model: Arc<dyn Model>,
     pub checks: Arc<dyn Checks>,
     pub fleet: Arc<dyn Fleet>,
+    /// The same as `store` and `release` find their databases with. A new test world has none before `connect`.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     pub store: Arc<dyn LiveStore>,
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
+    /// The owner's checks of the live release are in it, and the labels that it has renamed.
+    pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     /// The one of the whole program, or two could work on the same wish.
     pub runner: Arc<Runner>,
@@ -85,8 +104,10 @@ pub enum Look {
         /// When the person sent it.
         since: Time,
         doing: Doing,
-        /// 1 for the first try. The test and the code have `LAST_TRY` tries each.
+        /// 1 for the first try. "Is it okay?", the test and the code have `LAST_TRY` tries each.
         try_number: u8,
+        /// `false`: a wish from before that question. Nobody has judged its words, so no page may say so.
+        asks_if_okay: bool,
     },
     Ended(End),
 }
@@ -96,10 +117,13 @@ pub enum Look {
 pub enum Doing {
     /// Nobody has begun with it.
     Nothing,
+    /// Before anything is built.
+    AsksIfOkay,
     /// Also while the test is tried on the app without the wish.
     WritesTest,
     WritesCode,
-    /// The test runs on the app with the wish, also without one of its blocks.
+    /// The test runs on the app with the wish, also without one of its blocks. Also while the AI says what it decided,
+    /// and while we play that.
     RunsTest,
 }
 
@@ -125,13 +149,18 @@ pub struct Checked {
     /// Every changed file, as it is after the change.
     pub files: BTreeMap<FilePath, Hash>,
     pub made_by: MadeBy,
-    /// The clean point that the change was made for.
+    /// The clean point of the build that the change was made for. Nothing starts from it.
     pub parent: PointId,
     /// The live one, and the one of the code below.
     pub release: ReleaseId,
     /// Blocks without which the check passes too.
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// What the AI decided and the words left open.
+    pub cards: Cards,
+    pub owner_checks: OwnerChecks,
+    /// As in `Look::Working`.
+    pub asks_if_okay: bool,
     _made_here: (),
 }
 
@@ -147,6 +176,9 @@ pub struct NotNoticed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 #[serde(rename_all = "snake_case")]
 pub enum No {
+    /// An AI judged the words, and it can be wrong. Nothing was built.
+    #[error("{why}")]
+    NotOkay { why: NotOkay },
     #[error("The app can do this now. Look at \"{look_at}\".")]
     Already { look_at: Label },
     #[error("A wish can only use what you may see in the app.")]
@@ -178,21 +210,26 @@ pub enum No {
          which page."
     )]
     NoCheck,
-    /// So it says nothing about their words. Also if the last answer was cut off.
+    /// The last question about the test or the code got no answer, or one that was cut off, so nothing of that try was
+    /// tested. A cut-off one can mean that the wish is too big for one answer. Then asking again can end in the same way.
     #[error("We asked the AI three times and got no answer that we could use. Please ask again.")]
     NoAnswer,
     #[error("We tried three times and it didn't work.")]
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
-    #[error(
-        "Your version still waits for the last update of the app. You can make a new wish when it is \
-         done."
-    )]
+    /// It was for a version from before the last update. Whoever asked can use another one by now, so the text says nothing
+    /// about theirs.
+    #[error("The app was updated before we could begin with your wish.")]
     WaitsForUpdate,
-    /// `why` is for the owner.
+    /// `reason` is for the owner and the log. `why` is for neither: it can quote what the AI wrote.
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
-    Owner { why: String },
+    Owner {
+        /// Older rows don't have it.
+        #[serde(default)]
+        reason: ForOwner,
+        why: String,
+    },
 }
 
 /// The wish has not ended.
@@ -210,6 +247,19 @@ pub enum NotYet {
     Ledger(#[from] LedgerError),
 }
 
+impl NotYet {
+    /// This may go into a log. What was wrong before a `Later`, the log has heard already.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        match self {
+            Self::Later { .. } => "it can't be built now",
+            Self::Running => "somebody else works on it",
+            Self::NoSuchWish => "nobody knows it",
+            Self::Ledger(error) => error.kind(),
+        }
+    }
+}
+
 /// Makes a checked version from a sentence.
 pub struct Builder {
     tools: Arc<Tools>,
@@ -219,9 +269,54 @@ pub struct Builder {
 /// What every wish works with.
 struct Tools {
     ports: Ports,
-    /// The test school as the AI gets it.
-    school: String,
+    /// The app in its first contract. Who its people are is the same in each.
+    app: InContract,
+    /// In the next contracts of an app package.
+    later: Vec<InContract>,
+    /// Those of the test worlds that the builder makes.
+    databases: TestDatabases,
+}
+
+/// An app in one of its contracts.
+struct InContract {
+    /// `None`: the class app, which has all its contracts in one.
+    number: Option<ContractVersion>,
+    /// What the AI hears about the app besides its files.
+    told: Told,
+    /// With the names of the first release that has this contract. `Job::known` has those of the live one.
     known: Known,
+}
+
+impl InContract {
+    fn of(package: Package) -> Result<Self, serde_json::Error> {
+        Ok(Self {
+            number: Some(package.number),
+            known: Known::of(&package)?,
+            told: Told::package(package),
+        })
+    }
+}
+
+impl Tools {
+    fn in_contract(&self, number: ContractVersion) -> &InContract {
+        let mut later = self.later.iter();
+        let found = later.find(|one| one.number == Some(number));
+        found.unwrap_or(&self.app)
+    }
+
+    /// The app as this release has it.
+    async fn in_release(&self, release: &ReleaseId) -> Result<&InContract, ReleaseError> {
+        // Then nobody has to read the release, which hashes the whole app.
+        if self.later.is_empty() {
+            return Ok(&self.app);
+        }
+        match self.ports.releases.release(release).await {
+            Ok(release) => Ok(self.in_contract(release.contract)),
+            // As in `known`: nobody has written the first release down.
+            Err(ReleaseError::Missing) => Ok(&self.app),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
@@ -232,17 +327,39 @@ struct NotUsable(String);
 const KIND: &str = "build-wish";
 
 impl Builder {
-    /// Reads the test school and the names that the app keeps. Both are built in.
+    /// Reads the test school and the names of the app. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
-        let tools = Tools {
-            ports,
-            school: question::school()?,
+        let app = InContract {
+            number: None,
+            told: Told::school()?,
             known: Known::read()?,
         };
-        Ok(Self {
+        Ok(Self::with(ports, settings, app, Vec::new()))
+    }
+
+    /// For the app of a package, with one more `Package` for each next contract. It has no cards.
+    pub fn for_package(
+        ports: Ports,
+        settings: Settings,
+        package: Package,
+        next: Vec<Package>,
+    ) -> Result<Self, serde_json::Error> {
+        let next = next.into_iter().map(InContract::of);
+        let next = next.collect::<Result<_, _>>()?;
+        Ok(Self::with(ports, settings, InContract::of(package)?, next))
+    }
+
+    fn with(ports: Ports, settings: Settings, app: InContract, later: Vec<InContract>) -> Self {
+        let tools = Tools {
+            databases: TestDatabases::new(ports.connections.clone()),
+            ports,
+            app,
+            later,
+        };
+        Self {
             tools: Arc::new(tools),
             settings,
-        })
+        }
     }
 
     /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes
@@ -261,7 +378,7 @@ impl Builder {
         if let Some(there) = &there
             && (there.state != WishState::Asked || there.author != row.author)
         {
-            return Err(later("another version has this ID"));
+            return Err(later(&row.id, "another version has this ID"));
         }
         ledger.replace_version(there.as_ref(), &row).await?;
         let steps = steps.iter().map(|step| PlannedStep {
@@ -288,7 +405,9 @@ impl Builder {
     /// minutes, so it needs a task of its own: dropping it with a page request is like a crash.
     pub async fn start(&self, wish: NewWish) -> Result<End, NotYet> {
         let (new, steps) = self.plan(wish)?;
-        steps::end(self.tools.ports.runner.start(new, &steps).await)
+        let wish = new.id.clone();
+        let ended = self.tools.ports.runner.start(new, &steps).await;
+        steps::end(&wish, Plan::Today, ended)
     }
 
     /// Every wish that was taken and has not ended, the oldest first. The program calls `go_on` for each of them:
@@ -303,22 +422,26 @@ impl Builder {
 
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
-        let Operation { id, input, .. } = operation(&*self.tools.ports.ledger, wish).await?;
-        let asked = serde_json::from_value(input).map_err(later)?;
-        let steps = steps::plan(&self.tools, asked);
+        let found = operation(&*self.tools.ports.ledger, wish).await?;
+        let (id, plan) = (found.id, Plan::of(&found.steps));
+        let asked = serde_json::from_value(found.input).map_err(|error| later(wish, error))?;
+        let steps = plan.steps(&self.tools, asked);
         let runner = &self.tools.ports.runner;
-        steps::end(runner.resume(&id, &steps, Resume::Finish).await)
+        let ended = runner.resume(&id, &steps, Resume::Finish).await;
+        steps::end(&id, plan, ended)
     }
 
     /// The operation of a new wish, and its steps.
     fn plan(&self, wish: NewWish) -> Result<(NewOperation, Vec<Box<dyn Step>>), NotYet> {
-        let id = OperationId::new(wish.version.as_str()).map_err(later)?;
+        let id = OperationId::new(wish.version.as_str());
+        let id = id.map_err(|error| later(&wish.version, error))?;
         let settings = self.settings.clone();
         let asked = Asked { wish, settings };
+        let input = serde_json::to_value(&asked);
         let new = NewOperation {
+            input: input.map_err(|error| later(&id, error))?,
             id,
             kind: KIND.to_owned(),
-            input: serde_json::to_value(&asked).map_err(later)?,
         };
         Ok((new, steps::plan(&self.tools, asked)))
     }
@@ -333,13 +456,15 @@ pub async fn look(ledger: &dyn Ledger, wish: &VersionId) -> Result<Look, NotYet>
 }
 
 async fn operation(ledger: &dyn Ledger, wish: &VersionId) -> Result<Operation, NotYet> {
-    let id = OperationId::new(wish.as_str()).map_err(later)?;
+    let id = OperationId::new(wish.as_str()).map_err(|error| later(wish, error))?;
     let found = ledger.operation(&id).await?;
     let found = found.filter(|found| found.kind == KIND);
     found.ok_or(NotYet::NoSuchWish)
 }
 
-fn later(why: impl ToString) -> NotYet {
-    let why = why.to_string();
+/// Whoever gets this has only a text, and nobody may log that, so the log hears the kind here.
+fn later(wish: &impl Display, error: impl HasKind + ToString) -> NotYet {
+    tracing::warn!(%wish, kind = error.kind(), "our own side is in trouble");
+    let why = error.to_string();
     NotYet::Later { why }
 }

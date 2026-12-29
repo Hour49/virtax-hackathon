@@ -9,11 +9,14 @@
     clippy::indexing_slicing
 )]
 
+mod broken;
 mod documents;
 mod forms;
 #[path = "../../../pages/tests/pages/hostile_pages.rs"]
 mod hostile_pages;
+mod package;
 mod page;
 mod requests;
 mod runs;
 mod site;
+mod unseen;

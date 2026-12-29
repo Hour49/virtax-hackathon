@@ -1,11 +1,12 @@
 //! Our page around the app: sign-in, the closed frame and the trial bar (spec 03).
 //!
 //! `Frame` answers `app.<host>` and `try.<host>`, and tells the pages on `manage.<host>` who asks.
-//! `Pages` is what we say inside the frame in place of the app. No page of ours has a script, so the
-//! policy of each can forbid all of them.
+//! `Pages` is what we say inside the frame in place of the app. Only the two pages around the app have a script, the
+//! one of the widget (spec 12). The policy of every other page forbids all of them.
 
 mod answers;
 mod around;
+mod back;
 mod bar;
 mod codes;
 mod door;
@@ -18,6 +19,7 @@ mod site;
 mod starting;
 mod who;
 mod whose;
+mod widget;
 mod wish_news;
 
 use crate::router::{Router, Show, address};
@@ -30,6 +32,7 @@ pub use manage::{ManagePage, Says};
 pub use starting::{StartStep, StartSteps, Starting};
 use std::sync::Arc;
 use std::time::Duration;
+pub use widget::Place;
 use yours_core::access::Role;
 use yours_core::ids::{FormId, PersonId};
 use yours_core::ports::ledger::Ledger;
@@ -37,7 +40,9 @@ use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 
 /// The words in `sandbox`. `allow-same-origin` gives the app its own random address back, not ours.
-pub const SANDBOX: [&str; 3] = ["allow-forms", "allow-same-origin", "allow-scripts"];
+pub const SANDBOX: [&str; 2] = ["allow-forms", "allow-same-origin"];
+/// One more word, only if the router's settings say that the app has scripts.
+const ALLOW_SCRIPTS: &str = "allow-scripts";
 /// On `app.<host>`: `POST` with the field `person`.
 pub const SIGN_IN: &str = "/sign-in";
 /// On `app.<host>` and `manage.<host>`: `POST`.
@@ -200,7 +205,7 @@ impl Frame {
             return Err(self.nothing_here());
         }
         let session = self.arrives(request, To::Try).await?;
-        self.trial_page(&session).await
+        self.trial_page(request.headers(), &session).await
     }
 
     fn is_at(&self, host: &str, label: &str) -> bool {

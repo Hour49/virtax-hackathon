@@ -1,5 +1,5 @@
 //! The AI's code change: blocks that say what to find and what to put there (`contracts/change`).
-//! Reading the text form and applying it is the job of `crates/wishes`.
+//! Reading the text form is the job of `crates/wishes`. `crate::files` applies it.
 
 use crate::text::{Few, Text, checked_text};
 use serde::{Deserialize, Serialize};

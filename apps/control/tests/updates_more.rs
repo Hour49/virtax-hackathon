@@ -44,10 +44,10 @@ struct Held {
 }
 
 impl Run for Held {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         Box::pin(async {
             self.lets_go.notified().await;
-            self.script.state().await
+            self.script.going().await
         })
     }
 
@@ -61,6 +61,14 @@ impl Run for Held {
 
     fn go_on(&self) -> Pin<Box<dyn Future<Output = Now> + Send + '_>> {
         self.script.go_on()
+    }
+
+    fn is_pausing(&self) -> bool {
+        self.script.is_pausing()
+    }
+
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        self.script.keeps_people_waiting()
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {

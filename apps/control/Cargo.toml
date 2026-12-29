@@ -4,6 +4,7 @@ description = "The program that serves pages, versions and data"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 default-run = "control"
 
@@ -33,12 +34,22 @@ yours-adapter-virtax.workspace = true
 yours-checks.workspace = true
 yours-core.workspace = true
 yours-fleet.workspace = true
+yours-pages.workspace = true
 yours-sharing.workspace = true
-yours-testkit.workspace = true
+# Only behind `offline`.
+yours-testkit = { workspace = true, optional = true }
 yours-updates.workspace = true
 yours-wishes.workspace = true
 
+[features]
+# The `offline` profile, in which every port is a fake. Without it, there are no fakes in the program.
+offline = ["dep:yours-testkit"]
+
 [dev-dependencies]
+# So every test and example has the feature, also with a plain `cargo test`. It is not in their `required-features`:
+# cargo would leave them out and say nothing. Whoever builds a program together with an example gets the fakes in it.
+control = { path = ".", features = ["offline"] }
+yours-testkit.workspace = true
 # The page of a hostile name has to be read as a browser reads it. The same parser as in `yours-checks`.
 scraper = { version = "0.29", default-features = false }
 tracing.workspace = true
@@ -46,6 +57,10 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["io-std", "test-util"] }
+# A ledger of an earlier run, or of another branch, must not be there.
+tempfile = "3.27"
+# To write the ledger of an older program.
+rusqlite = "0.44"
 
 # The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
 [[test]]
@@ -72,6 +87,11 @@ path = "tests/shown_pages/serve/main.rs"
 name = "frame_log"
 path = "tests/frame/log.rs"
 
+# Golden path 1 on virtax, and its rehearsal. The scripts in `evidence/golden-1` start it.
+[[example]]
+name = "golden-1-live"
+path = "tests/golden_1/live/main.rs"
+
 # Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
 [[example]]
 name = "golden-3-live"
@@ -97,7 +117,17 @@ path = "tests/copy_switch/live/main.rs"
 name = "golden-2-live"
 path = "tests/golden_2/live/main.rs"
 
+# Everybody sleeps, and comes back one after the other. `evidence/everybody-home/live.sh` starts it.
+[[example]]
+name = "everybody-home-live"
+path = "tests/everybody_home/live.rs"
+
 # The live map with an invented update, for people and for the film.
 [[example]]
 name = "map-show"
 path = "tests/manage_map/show/main.rs"
+
+# The tree with invented wishes as files, to look at and to measure.
+[[example]]
+name = "tree-show"
+path = "tests/manage_tree/show/main.rs"

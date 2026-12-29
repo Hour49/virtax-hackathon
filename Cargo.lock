@@ -251,17 +251,20 @@ name = "control"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "control",
  "doorman",
  "hmac",
  "http",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "rusqlite",
  "scraper",
  "serde",
  "serde_json",
  "sha2",
  "tar",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -274,6 +277,7 @@ dependencies = [
  "yours-checks",
  "yours-core",
  "yours-fleet",
+ "yours-pages",
  "yours-sharing",
  "yours-testkit",
  "yours-updates",
@@ -344,6 +348,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
 dependencies = [
  "cmov",
+]
+
+[[package]]
+name = "demo"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "control",
+ "http",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "yours-core",
+ "yours-testkit",
+ "yours-wishes",
 ]
 
 [[package]]
@@ -3041,6 +3060,8 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-postgres",
+ "tracing",
+ "tracing-subscriber",
  "yours-core",
  "yours-testkit",
 ]
@@ -3099,6 +3120,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror",
+ "yours-testkit",
 ]
 
 [[package]]
@@ -3132,8 +3154,10 @@ dependencies = [
 name = "yours-sharing"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
  "thiserror",
+ "tracing",
  "yours-core",
  "yours-testkit",
 ]
@@ -3182,6 +3206,8 @@ dependencies = [
  "serde_json",
  "similar",
  "thiserror",
+ "tracing",
+ "tracing-subscriber",
  "yours-core",
  "yours-testkit",
 ]

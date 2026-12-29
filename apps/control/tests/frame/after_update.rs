@@ -1,7 +1,7 @@
 //! What our bar says after an update: one plain sentence, from the ledger and the live database.
 
 use crate::around::inside;
-use crate::browser::{APP, Browser, Ours, Shown, TRY, all, header, selector, text};
+use crate::browser::{APP, Browser, Ours, Shown, TRY, all, selector, text};
 use crate::stage::{ANA, BEN, NICO, ZOE, play};
 use control::frame::{NORMAL_APP, Pages};
 use control::router::{OurPage, OurPages};
@@ -167,7 +167,7 @@ fn the_browser_still_knows_it_when_it_was_closed() {
         let ours = Ours::new().await;
         let mut ana = ours.browser();
         ana.signs_in(ANA).await;
-        // Nothing of ours but the session and what was seen is set by this page.
+        // This page sets what was seen, and where its frame was.
         let mut request = ana.get(APP, "/");
         let session = format!(
             "{}={}",
@@ -178,15 +178,20 @@ fn the_browser_still_knows_it_when_it_was_closed() {
             .headers_mut()
             .insert("cookie", session.parse().unwrap());
         let answer = ours.frame.answer(request).await;
-        let cookie = header(&answer, "set-cookie").to_lowercase();
-        let life = cookie.split("max-age=").nth(1).unwrap_or("0");
-        let life: u64 = life.split(';').next().unwrap().trim().parse().unwrap();
-        assert!(life >= 90 * 24 * 60 * 60, "{cookie}");
-        // Whoever reads the cookies of this computer learns nobody's name from it.
-        assert!(
-            !cookie.contains(ANA) && !cookie.contains("release"),
-            "{cookie}"
-        );
+        let cookies = answer.headers().get_all("set-cookie").iter();
+        let cookies = cookies.map(|cookie| cookie.to_str().unwrap().to_lowercase());
+        let cookies: Vec<_> = cookies.collect();
+        assert_eq!(cookies.len(), 2, "{cookies:?}");
+        for cookie in cookies {
+            let life = cookie.split("max-age=").nth(1).unwrap_or("0");
+            let life: u64 = life.split(';').next().unwrap().trim().parse().unwrap();
+            assert!(life >= 90 * 24 * 60 * 60, "{cookie}");
+            // Whoever reads the cookies of this computer learns nobody's name from it.
+            assert!(
+                !cookie.contains(ANA) && !cookie.contains("release"),
+                "{cookie}"
+            );
+        }
     });
 }
 
@@ -208,7 +213,7 @@ fn a_ledger_that_fails_tells_nobody_a_wrong_story() {
 /// All that we can say, word for word. The page in the frame has the same sentence as the bar.
 #[test]
 fn every_sentence_is_plain_and_says_why() {
-    use Notice::{AppUpdated, OldVersionStays, VersionCameAlong, VersionLeftBehind};
+    use Notice::{AppUpdated, OldVersionStays, TakenBack, VersionCameAlong, VersionLeftBehind};
     use WhyNot::{BuiltOnAnother, DidNotWork, LooksDifferent, NotSure};
     let kept = "This is the normal app. Your wish and everything you saved are kept.";
     let stays = "The app was updated. You keep your old version for now, because";
@@ -243,6 +248,10 @@ fn every_sentence_is_plain_and_says_why() {
             VersionLeftBehind(NotSure),
             format!("{left} we could not test it completely. {kept}"),
         ),
+        (
+            TakenBack,
+            "This change was taken back, so this is the normal app.".to_owned(),
+        ),
     ];
     for (notice, says) in cases {
         let page = OurPage::AfterUpdate { notice };
@@ -251,6 +260,7 @@ fn every_sentence_is_plain_and_says_why() {
             VersionCameAlong => "Your version came along",
             OldVersionStays(_) => "You keep your old version for now",
             VersionLeftBehind(_) => "Your version could not come along",
+            TakenBack => "This change was taken back",
             AppUpdated | Notice::VersionCannotStart => "The app is newer now",
         };
         let html = String::from_utf8(Pages.html(&page)).unwrap();

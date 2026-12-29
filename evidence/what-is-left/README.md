@@ -4,8 +4,8 @@ A test beside [power-cuts](../power-cuts/README.md), and no part of the product.
 throwaway fork, so the machine itself never notices.
 
 1. A fresh machine with the class app: the text must not be there.
-2. Alice sends a message, and her page is over. We expect the text in memory, and don't know it yet.
-3. The same after 200 requests of others. Either answer is a result.
+2. Alice sends a message, and her page is over. We expect the text in memory.
+3. The same after 200 more requests, all to `/health`. Either answer is a result.
 
 Each time it also looks for a text that is certainly there. If it doesn't find that one, it is blind, and the run fails.
 
@@ -15,7 +15,15 @@ python3 evidence/what-is-left/test-scan.py   # the search itself, on made-up mem
 python3 evidence/test_live_run.py            # the script, on fakes
 ```
 
-**It has not run on virtax yet,** and the search has never read the memory of a real machine.
+**24 December 2026, 17:43, on virtax: 3 looks, 0 not as expected** (`results/`, commit 861b2d9, one run). Each look read 301 MiB, all parts of the memory.
+
+| Look | Alice's text |
+|---|---|
+| A fresh machine | not found |
+| Right after her page | found |
+| After 200 more requests, all to `/health` | still found |
+
+So a machine still knows what somebody wrote after their page is over, and a machine that nobody has used doesn't have it.
 
 - It is meant to show why nobody ever gets a fork that somebody else has used.
 - It finds plain text only. Code that hides a text, for example turned round or encrypted, gets past.

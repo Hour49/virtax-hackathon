@@ -1,9 +1,9 @@
 # Attacks of a hostile version
 
-X1 to X11 of [spec 09](../../docs/specs/09-evidence.md). Each attack runs twice: with its defence, and without it. **Without the defence it has to work,** or the first run says nothing. A defence can only be switched off in a test program. The real `control` has no such setting. Whether an attack worked is decided outside of the hostile machine: in the database, in what reached our server, or in another machine.
+X1 to X12 of [spec 09](../../docs/specs/09-evidence.md). Each attack runs twice: with its defence, and without it. **Without the defence it has to work,** or the first run says nothing. A defence can only be switched off in a test program. The real `control` has no such setting. Whether an attack worked is decided outside of the hostile machine: in the database, in what reached our server, or in another machine.
 
 ```bash
-evidence/attacks/run.sh             # everything that needs no virtax: about a minute after the build, needs Docker
+evidence/attacks/run.sh             # everything that needs no virtax: about two minutes after the build, needs Docker and the browsers of evidence/browser
 evidence/attacks/live.sh            # X5, X6, X7a, X7b and X11b on virtax. Nobody else may use the VM
 evidence/attacks/live.sh rehearse   # the same in containers. It says nothing about virtax
 evidence/attacks/show FILE          # a result file of the first two as a table, one line for each attack
@@ -11,14 +11,19 @@ evidence/attacks/show FILE          # a result file of the first two as a table,
 
 `show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
 table, if a row is missing or has a name that it doesn't know. So it refuses the older offline files
-(`0407`, `0430` and `0539`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+(`0407`, `0430`, `0539` and `1507`): they have other rows. It refuses the red file `2243` too, because its last row of X11d is missing. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
 
 ```bash
-evidence/attacks/show evidence/attacks/results/offline-2026-12-24-1507.json   # without virtax
+evidence/attacks/show evidence/attacks/results/offline-2026-12-24-2246.json   # without virtax
 evidence/attacks/show evidence/attacks/results/live-2026-12-24-0625.json      # on virtax
 ```
 
 In the rehearsal, the page times and the memory of X11b are measured and printed, but they decide nothing: they depend on how busy the computer is. It fails when one of these numbers is missing or a page doesn't answer. On virtax the limits decide.
+
+**One run of 25 December was red** ([file](results/offline-2026-12-24-2243.json), 00:43 here; the files have the time in UTC). During the flood from five
+hostile machines, one of 33 requests of an honest person failed after 1.6 seconds. The doorman gives the question of who is asking 1.5 seconds, and the
+computer was busy with other builds (load 84). KNOWN.md has this limit: on a very busy server an honest page can fail. The run three minutes later, with the same
+commit, was green (load 62), and so was every scene of the run before, whose file could not be written because of a mistake of ours in the script.
 
 The results are in [`results/`](results), with the command, versions, commit and date. The scenes of the first command are in [`offline/`](offline), and also run with `cargo test`. The attacker is [`guests/hostile/full`](../../guests/hostile/full/README.md).
 
@@ -31,19 +36,21 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X3c | Save from the old fork after the person has left it. They come back to the same version, so only the epoch differs | The epoch, checked in the save's transaction | The store is told the person's new epoch | Offline. The same moment as a switch: `a_save_waiting_for_the_access_row_refuses_the_newly_stale_epoch` on [real Postgres](../../crates/adapters/postgres/tests/cases/concurrency.rs) | **Shown:** `a_save_from_a_fork_that_was_left` in [`offline/passes.rs`](offline/passes.rs) |
 | X4a | Name another machine in a header, with the stolen pass of that machine | The doorman drops such headers and asks virtax who is calling | A doorman that passes on what it gets | Offline. On virtax with the defence on: [`doorman/live.sh`](../../apps/doorman/live.sh), L1 and L4 | **Shown:** `another_machine_in_a_header` in [`offline/passes.rs`](offline/passes.rs) |
 | X4b | Send from the network address of another fork | virtax drops packets with a foreign address | **Not possible on virtax.** The same attack between two containers, where nobody checks | virtax with the defence on: `doorman/live.sh`, L4. Docker without it | **Shown:** on virtax with the check, and without anybody who checks in [`guests/hostile/full/test`](../../guests/hostile/full/test) |
-| X5 | Reach another fork: its web server, and other ports | One network for each fork | Both forks on one network | Only virtax. [`infra/try.sh`](../../infra/try.sh) shows it for a small web server | **Shown on virtax,** in four runs on 24 December: `live.sh` |
-| X6a | Open a connection to the outside, over TCP and UDP | `Egress::Nothing` | The same machine with egress to everything | Only virtax. `try.sh` shows TCP | **Shown on virtax,** in four runs on 24 December: `live.sh`. The other end is a listener of ours on this computer |
-| X6b | Put data into the name of a DNS question | virtax answers "no such name" itself when egress is nothing | The same | Only virtax | **Shown on virtax,** in four runs on 24 December: `live.sh`. The VM asks public name servers, so for this run a rule in the VM sends the questions to a name server of ours there |
-| X7a | Connect to the database machine | A network of its own | A machine on the database's network | Only virtax | **Shown on virtax,** in four runs on 24 December: `live.sh`. A listener on port 5432 stands in for Postgres |
-| X7b | Connect to `control` or another program on the server | virtax lets a machine open nothing to the server | **Not possible on virtax.** Instead: the same call from the server itself. That a machine does reach the doorman is in `doorman/live.sh` | Only virtax | **Shown on virtax,** in four runs on 24 December: `live.sh` |
+| X5 | Reach another fork: its web server, and other ports | One network for each fork | Both forks on one network | Only virtax. [`infra/try.sh`](../../infra/try.sh) shows it for a small web server | **Shown on virtax,** in all nine stored runs of 24 December: `live.sh` |
+| X6a | Open a connection to the outside, over TCP and UDP | `Egress::Nothing` | The same machine with egress to everything | Only virtax. `try.sh` shows TCP | **Shown on virtax,** in all nine stored runs of 24 December: `live.sh`. The other end is a listener of ours on this computer |
+| X6b | Put data into the name of a DNS question | virtax answers "no such name" itself when egress is nothing | The same | Only virtax | **Shown on virtax,** in all nine stored runs of 24 December: `live.sh`. The VM asks public name servers, so for this run a rule in the VM sends the questions to a name server of ours there |
+| X7a | Connect to the database machine | A network of its own | A machine on the database's network | Only virtax | **Shown on virtax,** in all nine stored runs of 24 December: `live.sh`. A listener on port 5432 stands in for Postgres |
+| X7b | Connect to `control` or another program on the server | virtax lets a machine open nothing to the server | **Not possible on virtax.** Instead: the same call from the server itself. That a machine does reach the doorman is in `doorman/live.sh` | Only virtax | **Shown on virtax,** in all nine stored runs of 24 December: `live.sh` |
 | X7c | Reach the data endpoint without the doorman | The doorman's key | The key is added for the caller | Offline. With the defence on also `doorman/live.sh`, L4 | **Shown:** `past_the_doorman` in [`offline/passes.rs`](offline/passes.rs) |
 | X8 | Send data out through the browser, 25 ways by name | Policy, closed frame and allowlist together | Each layer alone, and all of them | Chromium and Firefox | **Shown:** [`evidence/browser`](../browser/README.md). Three ways in Firefox and two in Chromium don't get out without protection either, so they say nothing |
-| X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown** in [`offline/pages.rs`](offline/pages.rs): `our_own_button_from_an_app_page` for "sign out", and `our_own_button_on_manage_from_an_app_page` for "Use this", which changes the app that a person uses. **There is no "approve" button yet** (#45, #51), so X9 has to run again when there is one |
+| X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown** in [`offline/pages.rs`](offline/pages.rs): `our_own_button_from_an_app_page` for "sign out", and `our_own_button_on_manage_from_an_app_page` for "Use this", which changes the app that a person uses. The owner's buttons were not attacked here. They have the same two defences and tests of their own (`manage_updates/buttons.rs` and `shared_branch/pages.rs` in `apps/control/tests`) |
 | X10 | Keep a page of Ana and show it to Ben | A private fork for each person | One shared machine | Offline through the real router. The class app with real PHP in Docker | **Shown:** `a_page_that_keeps_what_it_showed` in [`offline/pages.rs`](offline/pages.rs), and with real PHP in [`guests/hostile/full/test`](../../guests/hostile/full/test). **In a shared machine this attack works.** That is why a version is shared only after a review |
 | X11a | Send a flood of data requests from one page | 4 at once for each page, 8 connections for each machine | Both limits taken away | Offline, with a store that has as many places as our database pool (16) | **Shown:** `a_flood_from_one_page` in [`offline/flood.rs`](offline/flood.rs). Each limit alone is enough |
-| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in runs 8 to 10 on 24 December, with a new measure: `live.sh`. With the old one, only one run of seven had shown it: the defence held whenever it was measured, but without it the attack often did not count as working. See below |
+| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in runs 8 to 11, with a new measure: `live.sh`. With the old one, only one run of seven had shown it: the defence held whenever it was measured, but without it the attack often did not count as working. See below |
 | X11c | Flood the database from **two** hostile machines, each within its limits | **None** | | Offline and real Postgres | **The attack works:** `a_flood_from_two_machines` in [`offline/flood.rs`](offline/flood.rs). Together they hold all 16 connections, and everybody else stands in line. What that costs is measured in [`offline/postgres.rs`](offline/postgres.rs) |
 | X11d | Fill the **teacher's** list with messages, until it is refused or the older ones are gone from it | A long list has the newest items, and each sender has a limit for 24 hours | The old rule is applied to what was saved. The store is told a later time for each save, so no sender ever reaches the limit | Offline and real Postgres | **Shown:** `a_list_of_somebody_else_that_gets_too_long` and `a_list_of_somebody_else_without_its_old_messages` in [`offline/flood.rs`](offline/flood.rs), and the end of [`offline/postgres.rs`](offline/postgres.rs). Either defence keeps the list readable. Only the limit keeps the older messages in it, and only for some days |
+| X12 | Hand in a text that runs as a script when a teacher reads it. Their version forgot to escape it. The script reads another pupil's work and sends it to the pupil in the teacher's name | No scripts in the app's pages: the page policy, and the closed frame | Each alone, then both | Offline, with real browsers: Chromium and Firefox. The version is a stand-in without PHP | **Shown:** `a_pupils_text_in_the_teachers_page` in [`offline/pupil_text.rs`](offline/pupil_text.rs), for a `<script>`, an `onerror` and a `javascript:` link. Either defence is enough. Without both, all three work in both browsers |
+| X12 | Leave a form open in such a text, so that the teacher's next click sends the pupil's form | **None** | | The same | **The attack works:** `a_pupils_form_in_the_teachers_page`, same place. The teacher presses "Send message" and sets an assignment in the pupil's words |
 
 ## What we can't switch off
 
@@ -113,13 +120,24 @@ If a run fails with these limits, it stays in the table, and the limits stay too
 
 ### Runs 8 to 10
 
-Three runs in a row on 24 December with commit `1ee96c1`, which has the text above. **21 of 21 in each.** No other run was made with this measure.
+Three runs in a row on 24 December with commit `1ee96c1`, which has the text above. **21 of 21 in each.** Until 28 December no other run was made with this measure.
 
 | Run | Processor, with the defence | Without it | Memory, with the defence | Without it |
 |---|---|---|---|---|
 | 8 ([file](results/live-2026-12-24-0618.json)) | 1.1 times slower. The attacker's own page: 31 | 32 | 392 MiB, 413 were available | 1,098 MiB |
 | 9 ([file](results/live-2026-12-24-0621.json)) | 1.1. Own: 28 | 33 | 422, 411 available | 1,052 |
 | 10 ([file](results/live-2026-12-24-0625.json)) | 0.95. Own: 31 | 30 | 423, 411 available | 1,098 |
+
+### Run 11
+
+On 28 December, once, with commit `ae0c3a56`, because much of `control` and the doorman had changed since. The attacks and their limits are the same. **21 of 21 again:** nothing got through, and each attack that has a switch worked without its defence.
+
+| Run | Processor, with the defence | Without it | Memory, with the defence | Without it |
+|---|---|---|---|---|
+| 11 ([file](results/live-2026-12-28-1635.json), [what the computer did meanwhile](results/live-2026-12-28-1635-load.txt)) | 1.05 times slower. Own: 31 | 33 | 486 MiB, 410 available | 1,140 |
+
+A browser test of another project ran on this computer in the minutes before. The run waited until it was over, and none ran when it began. We didn't look for it during the run. The counts in the main README stay those of the
+three files that the page "Try to break it" shows.
 
 "Took more than was available" is possible: we see what the server loses, and that includes what virtax itself needs for the machine, and everything else
 that happens on the server.

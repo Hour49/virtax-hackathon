@@ -16,6 +16,13 @@ use yours_steps::address::destination;
 use yours_steps::find;
 use yours_steps::form::{self, NotFilled};
 
+/// Which release runs in a world. The new one can call a label something else.
+#[derive(Clone, Copy)]
+pub(super) enum Side {
+    Old,
+    New,
+}
+
 /// As in the check runner.
 const MAX_REDIRECTS: usize = 5;
 
@@ -79,8 +86,10 @@ enum Styles {
     TooMuch,
     /// This one gave no answer.
     NoAnswer(Route),
-    /// Nothing more can be recorded in this world.
+    /// The machine is gone, or the time is over.
     Over,
+    /// There was no room for one.
+    Full,
 }
 
 /// What the person has in front of them.
@@ -96,25 +105,35 @@ pub(super) struct World<'a> {
     limits: &'a Limits,
     begin: Time,
     app: &'a MachineId,
+    side: Side,
     steps: BTreeMap<StepKey, RecordedStep>,
     here: Option<Here>,
     /// Of all pages and style files in `steps`.
     bytes: usize,
     /// It gets no request any more.
     is_over: bool,
+    /// There was no room for a page.
+    is_full: bool,
 }
 
 impl<'a> World<'a> {
-    pub fn new(outside: &'a Outside, limits: &'a Limits, begin: Time, app: &'a MachineId) -> Self {
+    pub fn new(
+        outside: &'a Outside,
+        limits: &'a Limits,
+        begin: Time,
+        (app, side): (&'a MachineId, Side),
+    ) -> Self {
         Self {
             outside,
             limits,
             begin,
             app,
+            side,
             steps: BTreeMap::new(),
             here: None,
             bytes: 0,
             is_over: false,
+            is_full: false,
         }
     }
 
@@ -122,9 +141,19 @@ impl<'a> World<'a> {
         self.is_over
     }
 
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// So many steps are written down.
+    pub fn done(&self) -> usize {
+        self.steps.len()
+    }
+
     pub fn into_run(self, planned: usize) -> Run {
         let state = match self.steps.len() {
             all if all == planned => RunState::Complete,
+            _ if self.is_full => RunState::Full,
             0 => RunState::Missing,
             _ => RunState::CutOff,
         };
@@ -136,7 +165,8 @@ impl<'a> World<'a> {
 
     /// What the step sends from the page in front of the person. `None`: it can't be done here.
     pub fn request(&self, step: &Planned<'_>) -> Result<Option<Request>, CheckError> {
-        if let Action::Open(path) = step.action {
+        let action = step.action(self.side);
+        if let Action::Open(path) = action {
             return Ok(Some(Request::get(path.clone())));
         }
         let Some((here, page)) = self
@@ -146,7 +176,7 @@ impl<'a> World<'a> {
         else {
             return Ok(None);
         };
-        let (address, form) = match step.action {
+        let (address, form) = match action {
             Action::Open(_) => return Ok(None),
             Action::Follow(link) => match find::address(page, link) {
                 Ok(address) => (address, None),
@@ -207,7 +237,8 @@ impl<'a> World<'a> {
                             path = at;
                             Err(NoPage::NoAnswer)
                         }
-                        Styles::Over => {
+                        end @ (Styles::Over | Styles::Full) => {
+                            self.is_full = matches!(end, Styles::Full);
                             self.is_over = true;
                             return Ok(None);
                         }
@@ -258,7 +289,7 @@ impl<'a> World<'a> {
         let page = step.page.as_ref().map_or(0, |page| page.body.len());
         let bytes = page + step.styles.values().map(Vec::len).sum::<usize>();
         if !self.has_room(bytes) {
-            self.is_over = true;
+            (self.is_over, self.is_full) = (true, true);
             return false;
         }
         self.bytes += bytes;
@@ -354,7 +385,7 @@ impl<'a> World<'a> {
                 End::Page(file, _) if styles::is_used(&file) => {
                     size += file.body.len();
                     if !self.has_room(size) {
-                        return Ok(Styles::Over);
+                        return Ok(Styles::Full);
                     }
                     ahead.extend(styles::of_file(&file.body, &at));
                     files.insert(address.to_string(), file.body);

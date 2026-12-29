@@ -8,7 +8,7 @@
 **Doorman** runs as a virtax host service, at one fixed address that every VM can reach.
 
 1. It accepts a request and takes the caller's address from the connection itself, never from a header.
-2. It asks the worker `WhoIs`. No answer means refused. The answer is never kept for the next connection, because addresses are used again. It asks **twice:** when the connection is accepted, and again before it passes the request on. If the two answers differ, it refuses. Otherwise a fork could send half a request, be removed, and have the rest counted as the next fork on its address. The pass names its machine too, so this is a second lock.
+2. It asks the worker `WhoIs`. No answer means that the request is never passed on. If the worker says that nobody has this address, or fails, the caller hears "refused" (403). If it only takes too long, nobody has said no, so the caller hears 504 without a text: the app then says "we don't know" and not "you may not", and one slow moment of ours does not count against a version ([05](05-update-tester.md), "An error page can be our own silence"). The answer is never kept for the next connection, because addresses are used again. It asks **twice:** when the connection is accepted, and again before it passes the request on. If the two answers differ, it refuses. Otherwise a fork could send half a request, be removed, and have the rest counted as the next fork on its address. The pass names its machine too, so this is a second lock.
 3. It removes any identity headers the caller sent, adds the VM's ID, and forwards the request to `control` on the server's local address with a shared key.
 
 It has no other logic, so it rarely changes. **To confirm live:** that a host service can open a local connection to `control`. virtax documents it as [a normal process on the worker](https://docs.virtax.dev/setup/services).
@@ -35,6 +35,7 @@ A pass also dies when its page request is finished. The 60 seconds are only the 
 |---|---|
 | version, epoch | What the person uses now |
 | trial_version, trial_epoch, trial_until | What they are trying, if anything |
+| trial_copies_from, trial_copies_to | For a trial of a shared version: the wish families whose records it reads, and where the "yes" copies them |
 | last_epoch | The highest number ever given out. It never goes down |
 
 Everyone has a row, also people on the main app.
@@ -45,7 +46,7 @@ Everyone has a row, also people on the main app.
 | Yes | Raise `last_epoch`. The trial version becomes the current one |
 | No, or time is up | Clear the trial fields. An old trial pass can never fit a later trial |
 
-**What a trial may save:** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely.
+**What a trial may save:** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely. The router shows the notice, because the app hears only "refused".
 
 The person may already have records of that wish, for example when they try a rebuilt version. So a trial keeps its own copy:
 
@@ -53,6 +54,9 @@ The person may already have records of that wish, for example when they try a re
 - **Deleting** is remembered as "deleted", so the accepted record does not show up again.
 - **The current version** sees only the accepted records, all the time.
 - **"Yes"** makes the trial's records and deletions the accepted ones. **"No"** throws them away.
+- **A trial of a shared version** also reads the person's records of their old wish, as they are at that moment, and only the "yes" copies them ([06](06-sharing.md), "Joining").
+
+**One trial at a time:** while a trial of another version runs, a new one is refused in the same transaction. A new trial of the same version takes the place of the old one.
 
 ## The decision
 
@@ -69,6 +73,39 @@ Every line must hold, in this order. The first that fails ends the request, and 
 The VM only ever learns "refused", never why.
 
 **At most 4 data requests of one page run at once** (starting value). One more is refused at once. Otherwise a hostile page could answer one click with thousands of saves and hold all connections of the database, and everyone else would wait.
+
+## A read has 1.5 seconds
+
+The doorman waits 2 seconds for `control`. If `control` does not know that, a stall ends in the doorman: `control` sees only a connection that closes, and nobody learns what the request waited for. So `control` gives up first.
+
+- **1.5 seconds in all for a read** (starting value), from the moment when the whole request is here: the ledger, the connection to the database and the statements together. After that the read is given up, and the machine hears "refused", as always.
+- **Never for a save.** Cut off, nobody would know whether it was done. So `control` never gives a save up. **The doorman still can:** its 2 seconds hold for every request, and when it hangs up, `control` drops the save where it is. What the person reads then depends on how far the save got. **As soon as the ledger has answered,** the page counts it as uncertain, and the person reads "Was it saved?" with what they typed, whatever the app says. They read that too if the save was still waiting for a connection and nothing was saved. **While it still waits for the ledger,** nothing is saved, and the page counts nothing: if the app answers with a status from 500 on, as the class app does, the person reads the same page of ours, and otherwise they see what the app says. In a test world, a save that has no answer yet after 1.5 seconds is our failure as long as it has none, so it costs a version no try. One that got as far as the store stays uncertain, which costs no try either.
+- **An answer that is there when the time ends counts.**
+- **The page remembers it,** and the router asks when the page ends ([03](03-router.md), "When the data takes too long"). Only what counts as a request of this page is remembered: its pass, from its machine. A call with a strange, changed or old pass can't mark somebody's page.
+- **Only our own limit counts as "too long".** If the caller closes the connection, nothing is remembered, because a version can do that itself.
+- **One line in the log for each read that was given up,** with the machine, the operation, what it waited for in that moment (`ledger`, `connection` or `statement`), and how many milliseconds it spent in the ledger and in the database. It has no key, no pass and nothing that somebody wrote.
+- **For a page in a test world,** it is a failure of ours and never the version's.
+
+Only the store knows whether it waits for a connection or for a statement. `Access` opens a `tracing` span for each read, with an empty field `waits_for`, and the store fills it in. So no port changes for it, and a store that says nothing leaves `database`.
+
+**A read that is given up keeps its connection until the database has answered,** or for 15 seconds at most. Then the connection is closed, and never used again. So there are never more than 16 connections, also in a stall. The other side of it: if 16 reads were given up and the database still stands still, nobody gets a connection. A new read waits for one and is given up after its 1.5 seconds. A save waits in the same line, first come, first served, and after 2 seconds the doorman ends it, as above.
+
+### Rows of the ledger from memory
+
+A data request reads one machine and each version in the chain. Every call to the ledger stands in one line, also behind the commits of others. In run 12 of golden path 2, on 24 December, a page got our error for it: a read had waited 1.5 seconds in that line. So the SQLite adapter answers these reads from memory (`crates/adapters/sqlite/src/memory.rs`). The rules:
+
+1. **Only `machine`, `version`, `approval`, and the lists of all versions and all updates.** Everything else stands in the line, also the list of machines. A list is remembered only as the whole table that was read, and never put together from rows.
+2. **The memory knows an answer or says "not known".** Whoever finds "not known" stands in the line, and then reads the file. That a row does not exist is never remembered.
+3. **From the call of a write until its end, its row and the list of its table are "not known".** That holds for each write of its own when two of them wait, and also when nobody waits for the write any more. Whoever asks stands in the line, behind the commit.
+4. **A write never puts a row into the memory. It only makes it forget,** after the commit and before its caller hears the answer, and also after an error or `Changed`. The next read brings the row from the file. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
+5. **After a start the memory is empty.** A crash between the commit and the memory therefore leaves nothing old.
+6. **Only the thread that has the file fills the memory.** If it breaks, nothing is answered from memory any more. No file may have two open ledgers in one program: each would miss what the other one writes. `crates/layers/tests/one_ledger.rs` looks where we open it.
+
+What it must never do: let an old epoch or a machine that is gone pass, not for one moment.
+
+**The tests:** `crates/adapters/sqlite/tests/same_program.rs` runs on a real file, with every write of the port except the journal of operations. The ledger's thread is stopped in the commit, after it, and in the middle of the answer, and each time another caller reads the row and its lists. The same with a write that nobody waits for any more, with an answer that is lost, and with a thread that breaks. `apps/control/tests/shell/held_commit.rs` asks for data through `control` while the commit of somebody else stands still. **Two things have no test:** a file that can't be read any more after a lost answer, and the time on a slow disk. **Two rules have none either, because nobody can see them from outside while a file has one ledger:** that "does not exist" is never remembered (rule 2), and that the row is forgotten after the commit and not before it (rule 4).
+
+**What still waits:** a page that wakes or starts a machine, because that writes, and the first read of a row after a start and after each write of it.
 
 ## One save, one transaction
 
@@ -88,7 +125,9 @@ One page can save several times, and a person can click twice. So a save is know
 - **action:** the router computes it from the form's random ID, the address and the content. **The router makes that ID** and hands it to the page. Forks of one point can repeat "random" numbers, and two equal IDs would swallow a real save. The same form sent twice is one action. Edited and sent again, it is a new one.
 - **step:** the app's data client numbers its saves 1, 2, 3 within a page request.
 
-We keep these records for 24 hours (starting value).
+We keep these records for 24 hours (starting value), and for the 60 seconds that a pass can live: a form that is sent in its last second can still save then. After that, each save deletes up to 20 old records of the same person. There is no job that goes through all of them.
+
+**One person saves at most 5,000 times in 24 hours through one version** (starting value), because each save leaves a record and a version decides how often it saves. The count is for the person *and* the version, so a hostile version can't use up what the person may save in the normal app. Saves in test worlds don't count, because their database goes with them. It is taken before the database is asked, and lives in memory: a restart begins again. A repeated save doesn't count and still gets its old answer at the limit. The machine hears the same refusal as always, and the person sees our page in place of the app's answer.
 
 ## Operations, not SQL
 
@@ -111,10 +150,10 @@ Nobody can delete a message. If a list that is too long were refused, one hostil
 
 1. **Size is counted on the stored text that a person typed,** in bytes of UTF-8: the text of a message, or the title and the instructions of an assignment. It is not counted on the JSON, so every contract cuts a list at the same item.
 2. **A list of messages or assignments has the newest items within 1,000 items and 400 KiB.** It starts with the newest and ends before the first item that doesn't fit; an older and shorter one behind it stays out. "Newest" goes by `created_at` or `sent_at` and then by `id`, which we set. It never goes by a deadline, because its author chooses that. The list is then sorted as always.
-3. **A sender may save 50 messages and 72 KiB of them in 24 hours,** and a teacher as many assignments. Each kind has a count of its own. It has the sender's items to everybody and through every contract. The 24 hours go back from the save, and an item that is exactly 24 hours old doesn't count any more. Over a limit, the save is refused and nothing is saved. 72 KiB, because the longest assignment that the contract allows has 66 KiB and has to stay possible.
+3. **A sender may save 50 messages and 72 KiB of them in 24 hours,** and a teacher as many assignments. Each kind has a count of its own. It has the sender's items to everybody and through every contract. The 24 hours go back from the save, and an item that is exactly 24 hours old doesn't count any more. **An item from after the save doesn't count either.** That happens in a test world: it has the fixed time of the invented school, and a copy of the live data in it was written later. Otherwise whoever has sent 50 messages since that time could send none in any test. Over a limit, the save is refused and nothing is saved. 72 KiB, because the longest assignment that the contract allows has 66 KiB and has to stay possible.
 4. **Hand-ins are never cut.** The page of hand-ins takes a missing one for "not handed in", so a shorter list would say something false about a pupil. Over 1,000 items or 5 MiB, the list is refused. Hand-ins don't count for a sender's limit, because there is only one for each task and pupil.
 5. **What this person may not see is left out first** and doesn't count, and neither does what a filter leaves out.
-6. **The limit for a sender comes after the repeat record.** A repeated save gets its old answer and doesn't count. Two saves of one sender at the same moment can't both be the last one that is allowed.
+6. **The limit for a sender comes after the repeat record.** A repeated save gets its old answer and doesn't count. Two saves of one sender in the same second can't both be the last one that is allowed. The time of a save is taken before its turn comes, so if two of them, a second or more apart, are done in the other order, the later one is not counted for the earlier one. That is one item too many, and it can only happen to saves that run at the same time.
 
 The app hears only "refused", as always. The form for a message and the one for an assignment will name the limit, and the list will say that it shows the newest ones. Both come after the result of first test 2 is published.
 
@@ -162,6 +201,9 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] Tick 1 is accepted. In a trial the person unticks 1 and ticks 2. The current version still shows only 1. After "no" it shows only 1, after "yes" only 2.
 - [ ] A "yes" that would end with more than 1,000 records is refused, and nothing has changed.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
+- [ ] A read that takes longer than 1.5 seconds is given up, its page knows it, and one line in the log says what it waited for. A save is never given up.
+- [ ] There are never more than 16 connections, also when reads are given up while the database stands still. When it goes on, or never does, the places are free again.
+- [ ] A page view can't save, with any operation of any contract and whatever the app sends.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
 - [ ] After a change of the data, every operation of the older contract gives a right answer or is refused, and what is private stays private through each contract. Same tests on the fake and on real Postgres.

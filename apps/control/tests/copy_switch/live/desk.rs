@@ -55,8 +55,9 @@ fn key() -> [u8; 32] {
     key
 }
 
-pub async fn serve(settings: &Settings, real: &Real) {
+pub async fn serve(settings: &Settings, real: &Real, saves: &str) {
     let stage = Stage::open(real).await;
+    *stage.stops.saves.lock().unwrap() = Some(saves.to_owned());
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let router = visitors(settings, settings.public_address.port());
@@ -66,9 +67,16 @@ pub async fn serve(settings: &Settings, real: &Real) {
         gate,
         work,
         ..
-    } = mount(stage.live.ports(), router, vec![], key())
-        .await
-        .unwrap();
+    } = mount(
+        stage
+            .live
+            .ports(Arc::new(yours_testkit::updates::FakeReleases::default())),
+        router,
+        vec![],
+        key(),
+    )
+    .await
+    .unwrap();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
@@ -76,7 +84,11 @@ pub async fn serve(settings: &Settings, real: &Real) {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(real.doorman_key.clone(), access.clone())),
+            site: Arc::new(DataEndpoint::new(
+                real.doorman_key.clone(),
+                access.clone(),
+                None,
+            )),
         },
         work,
         settings.limits,
@@ -252,7 +264,7 @@ impl Desk {
             "none" => vec![],
             other => panic!("not {other}"),
         };
-        *stage.stops.0.lock().unwrap() = match stop {
+        *stage.stops.stands.lock().unwrap() = match stop {
             "never" => None,
             "before" => Some(("switch", When::Started)),
             "after" => Some(("switch", When::Acted)),

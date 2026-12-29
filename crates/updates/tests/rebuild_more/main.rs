@@ -91,8 +91,11 @@ fn answers(story: &Story, number: u8, broken: Broken) -> Result<How, NoBuild> {
     let answer = stage.tries(&order).map(|made| made.how);
     if let Err(error) = &answer {
         assert_eq!(stage.left(), NOTHING);
-        let is_ours = matches!(error, NoBuild::NotNow { .. });
-        assert!(is_ours || !error.to_string().contains(WORDS), "{error}");
+        let goes_to_the_ai = matches!(error, NoBuild::NotUsable { .. });
+        assert!(
+            !goes_to_the_ai || !error.to_string().contains(WORDS),
+            "{error}"
+        );
     }
     stage.breaks(Broken::default());
     stage.retire(&order.version);
@@ -102,20 +105,9 @@ fn answers(story: &Story, number: u8, broken: Broken) -> Result<How, NoBuild> {
 
 fn costs_a_try(answer: &Result<How, NoBuild>) -> bool {
     match answer {
-        Err(NoBuild::NotUsable { .. }) => true,
+        Err(NoBuild::NotUsable { .. } | NoBuild::NoAnswer) => true,
         Err(NoBuild::NotNow { .. } | NoBuild::Ours { .. }) => false,
         Ok(how) => panic!("{how:?}"),
-    }
-}
-
-/// No version can remove a clean point. Whoever did it, the run reads the row of the parent again.
-#[test]
-fn a_new_parent_that_is_gone_is_our_own_trouble() {
-    for number in 1..=3 {
-        for story in [Story::fits(), Story::fits().on_a_wish()] {
-            let answer = answers(&story, number, start(App::NewParent, FleetError::NotBuilt));
-            assert!(!costs_a_try(&answer), "try {number}: {answer:?}");
-        }
     }
 }
 
@@ -152,21 +144,20 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
         for (story, app) in [
             (&on_a_wish, App::OldParent),
             (&on_a_wish, App::WithWish),
+            (&on_a_wish, App::NewParent),
             (&on_the_main_app, App::WithWish),
         ] {
             let answer = answers(story, 1, start(app, error.clone()));
-            assert_eq!(answer, Ok(How::Rebuilt), "{app:?}: {error:?}");
+            assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }
-        // At our own look, and at the one of `Rebuild`.
-        let looks = [
-            start(App::NewParent, error.clone()),
-            Broken {
-                answer: Some(error.into()),
-                ..Broken::default()
-            },
-        ];
-        for broken in looks {
-            only_a_wish_as_parent_costs_a_try(2, &broken);
+        // `Rebuild` starts only main apps, so this is never about the parent.
+        let broken = Broken {
+            answer: Some(error.into()),
+            ..Broken::default()
+        };
+        for story in [&on_a_wish, &on_the_main_app] {
+            let answer = answers(story, 2, broken.clone());
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
         }
     }
     // While the fork for the new version starts, with and without a question before it.
@@ -181,31 +172,37 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
 }
 
 /// Nobody can cause that on purpose, and the change still fits. A question would only put new code in the place of
-/// code that has passed. If the old parent is another wish, it can cause the same, and the AI is asked.
+/// code that has passed. If the old parent is another wish, it can cause the same, and nobody needs its machine.
 #[test]
 fn a_short_trouble_with_the_old_main_app_pays_no_question() {
-    let no_answer = PlatformError::Unknown { why: why() };
-    let while_it_is_read = Broken {
-        files: Some((App::OldParent, no_answer)),
-        ..Broken::default()
+    let troubles = |app: App| {
+        let no_answer = PlatformError::Unknown { why: why() };
+        let while_it_is_read = Broken {
+            files: Some((app, no_answer)),
+            ..Broken::default()
+        };
+        let at_its_start = by_a_guest().map(|error| start(app, error));
+        at_its_start.into_iter().chain([while_it_is_read])
     };
-    let at_its_start = by_a_guest().map(|error| start(App::OldParent, error));
-    for broken in at_its_start.into_iter().chain([while_it_is_read]) {
-        let stage = Stage::new(&Story::fits());
-        let order = stage.order(1);
-        stage.breaks(broken.clone());
-        let answer = stage.tries(&order);
-        let waits = matches!(answer, Err(NoBuild::NotNow { .. }));
-        assert!(waits, "{broken:?}: {answer:?}");
-        // The trouble is over, and the same try comes again.
-        stage.breaks(Broken::default());
-        assert_eq!(stage.good(&order).how, How::CarriedOver);
-        assert_eq!(stage.asked(), []);
-
+    for story in [Story::fits(), Story::fits().on_a_wish()] {
+        for broken in troubles(App::OldMain) {
+            let stage = Stage::new(&story);
+            let order = stage.order(1);
+            stage.breaks(broken.clone());
+            let answer = stage.tries(&order).map(|made| made.how);
+            // Which of the two it is, `rebuild/trouble.rs` says.
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
+            // The trouble is over, and the same try comes again.
+            stage.breaks(Broken::default());
+            assert_eq!(stage.good(&order).how, How::CarriedOver);
+            assert_eq!(stage.asked(), []);
+        }
+    }
+    for broken in troubles(App::OldParent) {
         let stage = Stage::new(&Story::fits().on_a_wish());
         stage.breaks(broken);
-        assert_eq!(stage.good(&stage.order(1)).how, How::Rebuilt);
-        assert_eq!(stage.asked().len(), 1);
+        assert_eq!(stage.good(&stage.order(1)).how, How::CarriedOver);
+        assert_eq!(stage.asked(), []);
     }
 }
 
@@ -228,8 +225,7 @@ fn nobody_is_blamed_for_a_machine_that_ends_while_it_is_published() {
         })
     };
     let [hangs, ends] = by_a_guest();
-    let parent = hears(start(App::NewParent, ends.clone()));
-    assert!(parent.contains("built on"), "{parent}");
+    // Nobody looks at the parent alone, so nobody can say that it was the parent.
     let ended = published(ends);
     assert!(!ended.contains("built on"), "{ended}");
     assert_ne!(ended, published(hangs), "as if it were the change");
@@ -253,9 +249,14 @@ fn whatever_else_the_fleet_says_is_our_own_trouble() {
         PlatformError::Full { why: why() }.into(),
         PlatformError::Gone.into(),
     ] {
-        for app in [App::OldParent, App::WithWish, App::NewParent] {
+        for app in [App::OldMain, App::NewMain] {
             let answer = answers(&Story::fits().on_a_wish(), 1, start(app, error.clone()));
             assert!(!costs_a_try(&answer), "{app:?}: {error:?}: {answer:?}");
+        }
+        // Nobody needs these machines.
+        for app in [App::OldParent, App::WithWish, App::NewParent] {
+            let answer = answers(&Story::fits().on_a_wish(), 1, start(app, error.clone()));
+            assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }
     }
 }

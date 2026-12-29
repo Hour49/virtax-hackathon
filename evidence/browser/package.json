@@ -5,8 +5,18 @@
   "scripts": {
     "test": "node run.js",
     "ours": "node ours.js",
+    "back": "node back.js",
+    "earlier": "node earlier.js",
     "shown": "node shown.js",
-    "bar": "node bar.js"
+    "starting": "node starting.js",
+    "bar": "node bar.js",
+    "widget": "node widget.js",
+    "point": "node point.js",
+    "programs": "node programs.js",
+    "end-it": "node end-it.js",
+    "past-us": "node past-us.js",
+    "slow": "node slow.js",
+    "tree": "node tree.js"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

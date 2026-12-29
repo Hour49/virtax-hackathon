@@ -1,11 +1,13 @@
 //! The owner looks at the two pages side by side and answers.
 
+mod in_pieces;
+
 use crate::browser::{MANAGE, NASTY, Shown, directives, header};
 use crate::office::{OWNER, Office, buttons, presses};
 use crate::stage::play;
 use control::frame::FORM_ID;
 use control::manage::updates::{
-    BEGIN, FINE, GO_ON, LOOK, NOT_FINE, NOT_SHOWN, RELEASE, STOP, UPDATES, VERSION,
+    BEGIN, FINE, FINE_UNSEEN, GO_ON, LOOK, NOT_FINE, NOT_SHOWN, RELEASE, STOP, UPDATES, VERSION,
 };
 use control::shell::site::Site;
 use http::{Method, Request};
@@ -20,15 +22,15 @@ use yours_core::text::Text;
 use yours_core::version::{UpdateState, VersionRecord, VersionResult};
 use yours_testkit::build::{built, update, version};
 use yours_testkit::kept_pages::KeptCall;
-use yours_updates::plan::Refused;
+use yours_updates::plan::{Refused, TreeError};
 use yours_updates::run::{Asks, NotDone, Now, OldVersionCan, Question, Stands};
 
 /// The new build of a wish, in one of its tries.
-fn build(id: &str, number: u8) -> BuildHash {
+pub fn build(id: &str, number: u8) -> BuildHash {
     BuildHash(Hash::of(format!("{id}, try {number}").as_bytes()))
 }
 
-fn question(id: &str, number: u8) -> Question {
+pub fn question(id: &str, number: u8) -> Question {
     Question {
         version: version(id),
         new: version(&format!("{id}-new")),
@@ -36,7 +38,7 @@ fn question(id: &str, number: u8) -> Question {
     }
 }
 
-fn pair(name: &str) -> PagePair {
+pub fn pair(name: &str) -> PagePair {
     let page = |which: &str| KeptPage {
         address: Route::new("/messages").unwrap(),
         html: format!("<title>kestrel</title><p>{name} {which}</p>{NASTY}"),
@@ -46,10 +48,11 @@ fn pair(name: &str) -> PagePair {
         place: format!("journey check, {name}, on /messages"),
         old: page("before"),
         new: page("after"),
+        in_pieces: false,
     }
 }
 
-fn kept(id: &str, number: u8, differs: Differs) -> SideBySide {
+pub fn kept(id: &str, number: u8, differs: Differs) -> SideBySide {
     SideBySide {
         update: update("first"),
         version: version(id),
@@ -58,15 +61,16 @@ fn kept(id: &str, number: u8, differs: Differs) -> SideBySide {
     }
 }
 
-fn pages(names: &[&str]) -> Differs {
+pub fn pages(names: &[&str]) -> Differs {
     Differs {
         pairs: names.iter().map(|name| pair(name)).collect(),
         left_out: vec![],
+        in_pieces: false,
     }
 }
 
-/// These wishes wait for the owner, each in its first try.
-async fn asks(ids: &[&str]) -> Office {
+/// These wishes wait for the owner, each in its first try, and all of their pages can be shown.
+pub async fn asks(ids: &[&str]) -> Office {
     let questions = ids.iter().map(|id| question(id, 1)).collect();
     let office = Office::during(UpdateState::Migrated, Some(Now::WaitsForOwner(questions))).await;
     for id in ids {
@@ -75,26 +79,27 @@ async fn asks(ids: &[&str]) -> Office {
             ..built(id)
         };
         office.ours.stage.ledger.save_version(&wish).await.unwrap();
+        keeps(&office, &kept(id, 1, pages(&["home"]))).await;
     }
     office
 }
 
-async fn keeps(office: &Office, pages: &SideBySide) {
+pub async fn keeps(office: &Office, pages: &SideBySide) {
     office.kept.keep(pages).await.unwrap();
 }
 
-fn path(id: &str) -> String {
+pub fn path(id: &str) -> String {
     format!("{LOOK}?{VERSION}={id}")
 }
 
-async fn looks(office: &Office, id: &str) -> Shown {
+pub async fn looks(office: &Office, id: &str) -> Shown {
     let page = office.person(OWNER).await.open(MANAGE, &path(id)).await;
     assert_eq!(page.status, 200, "{}", page.html);
     page
 }
 
 /// The origins and the first addresses of the frames, in order.
-fn frames(page: &Shown) -> Vec<(String, String)> {
+pub fn frames(page: &Shown) -> Vec<(String, String)> {
     let split = |address: String| {
         let rest = address.strip_prefix("https://").unwrap();
         let (host, path) = rest.split_once('/').unwrap();
@@ -104,7 +109,7 @@ fn frames(page: &Shown) -> Vec<(String, String)> {
 }
 
 /// What a frame shows in the end.
-async fn opens(office: &Office, (host, enter): &(String, String)) -> String {
+pub async fn opens(office: &Office, (host, enter): &(String, String)) -> String {
     let get = |path: &str, cookie: &str| {
         let request = Request::get(path).header("host", host);
         let request = request.header("sec-fetch-dest", "iframe");
@@ -208,6 +213,31 @@ fn it_does_not_load_itself_again() {
     });
 }
 
+/// "Back" in the browser loads this page anew, with new addresses for its frames, but gives the frames those that they had before. Then
+/// both stay empty, with the question under them. So the owner has to know what helps.
+#[test]
+fn it_says_what_helps_when_a_frame_stays_empty() {
+    play(async {
+        let help = "If a frame stays empty, load this page again.";
+        let office = asks(&["steps"]).await;
+        let mut owner = office.person(OWNER).await;
+        let before = frames(&owner.open(MANAGE, &path("steps")).await);
+        let after_back = owner.open(MANAGE, &path("steps")).await;
+        let policy = directives(&after_back.policy);
+        for (host, _) in before {
+            assert!(!policy["frame-src"].contains(&host), "it is not empty");
+        }
+        assert!(after_back.text().contains(help), "{}", after_back.text());
+        for frame in frames(&owner.open(MANAGE, &path("steps")).await) {
+            assert!(opens(&office, &frame).await.contains("home"));
+        }
+        // Without a frame, there is nothing that loading helps with.
+        keeps(&office, &kept("steps", 1, Differs::default())).await;
+        let text = owner.open(MANAGE, &path("steps")).await.text();
+        assert!(text.contains(NOT_SHOWN) && !text.contains(help), "{text}");
+    });
+}
+
 /// A yes says something about everything that differs, so the owner has to know that there is more.
 #[test]
 fn it_names_what_was_left_out() {
@@ -217,6 +247,7 @@ fn it_names_what_was_left_out() {
         let with = |pairs| Differs {
             pairs,
             left_out: left_out.clone(),
+            in_pieces: false,
         };
         let mut texts = BTreeSet::new();
         for (pairs, shown) in [(vec![pair("one")], 2), (vec![], 0)] {
@@ -225,7 +256,7 @@ fn it_names_what_was_left_out() {
             assert_eq!(frames(&page).len(), shown);
             assert_eq!(page.text().contains(NOT_SHOWN), shown == 0);
             assert!(page.text().contains(&left_out[0]), "{}", page.text());
-            assert!(can_answer(&page), "{shown}");
+            assert!(can_answer(&page, FINE_UNSEEN), "{shown}");
             texts.insert(page.text());
         }
         keeps(&office, &kept("steps", 1, pages(&["one"]))).await;
@@ -234,11 +265,13 @@ fn it_names_what_was_left_out() {
     });
 }
 
-fn can_answer(page: &Shown) -> bool {
-    let found = buttons(page);
-    [FINE, NOT_FINE]
-        .iter()
-        .all(|one| found.contains(&(*one).to_owned()))
+/// With this yes and with a no, and with nothing else.
+fn can_answer(page: &Shown, yes: &str) -> bool {
+    let mut found = buttons(page);
+    found.sort();
+    let mut expected = [yes, NOT_FINE];
+    expected.sort_unstable();
+    found == expected
 }
 
 /// The update must not wait for pages that nobody has any more.
@@ -251,10 +284,12 @@ fn without_the_pages_it_says_so_and_the_owner_can_answer() {
         assert!(!shown.contains(NOT_SHOWN), "{shown}");
         // Those of another wish, and those of an earlier try, are not the ones.
         keeps(&office, &kept("steps", 2, pages(&["one"]))).await;
+        let nothing = kept("dark", 1, Differs::default());
+        keeps(&office, &nothing).await;
         for id in ["dark", "steps"] {
             let page = looks(&office, id).await;
             assert!(frames(&page).is_empty(), "{id}");
-            assert!(can_answer(&page), "{id}");
+            assert!(can_answer(&page, FINE_UNSEEN), "{id}");
             assert!(page.text().contains(NOT_SHOWN), "{id}");
         }
         keeps(&office, &kept("steps", 1, pages(&["one"]))).await;
@@ -265,7 +300,7 @@ fn without_the_pages_it_says_so_and_the_owner_can_answer() {
         ] {
             office.kept.faults.next(KeptCall::Read, error);
             let page = looks(&office, "steps").await;
-            assert!(frames(&page).is_empty() && can_answer(&page));
+            assert!(frames(&page).is_empty() && can_answer(&page, FINE_UNSEEN));
             assert!(page.text().contains(NOT_SHOWN));
             assert!(!page.text().contains(&why), "it is for the log");
         }
@@ -342,6 +377,7 @@ fn an_answer_counts_only_for_the_pages_that_were_shown() {
 
             // The run goes on, and it asks about the next try.
             let next = Now::WaitsForOwner(vec![question("steps", 2)]);
+            keeps(&old, &kept("steps", 2, pages(&["home"]))).await;
             *old.script.now.lock().unwrap() = Some(next);
             let go_on = owner.open(MANAGE, UPDATES).await.form_id(GO_ON);
             presses(&mut owner, GO_ON, &go_on, &[]).await;
@@ -449,6 +485,36 @@ fn without_a_question_there_is_no_such_page() {
     });
 }
 
+/// The results know the question. The run doesn't have to wait for it yet.
+fn its_page_differs(id: &str) -> Stands {
+    Stands {
+        version: version(id),
+        result: Some(VersionResult::NeedsPerson),
+        tries: 1,
+        failures: Default::default(),
+        not_seen: Default::default(),
+        asks: Some(Asks {
+            question: question(id, 1),
+            old_version: OldVersionCan::StillChecking,
+        }),
+    }
+}
+
+fn results(office: &Office, results: Result<Vec<Stands>, NotDone>) {
+    *office.script.results.lock().unwrap() = Some(results);
+}
+
+/// It is for the log, and never on a page.
+const REASON: &str = "the-reason";
+
+fn cannot_be_read() -> [NotDone; 2] {
+    let why = REASON.to_owned();
+    [
+        NotDone::Ledger(LedgerError::Failed { why }),
+        NotDone::Versions(TreeError::ParentMissing(version(REASON))),
+    ]
+}
+
 /// The question is open before the old version is tested. So the owner can look and answer while that runs.
 #[test]
 fn the_owner_can_answer_while_something_else_runs() {
@@ -464,25 +530,87 @@ fn the_owner_can_answer_while_something_else_runs() {
             let mut owner = office.person(OWNER).await;
             let nothing = owner.open(MANAGE, &path("steps")).await;
             assert_eq!(nothing.status, 404);
-            let its = Stands {
-                version: version("steps"),
-                result: Some(VersionResult::NeedsPerson),
-                tries: 1,
-                failures: Default::default(),
-                not_seen: Default::default(),
-                asks: Some(Asks {
-                    question: question("steps", 1),
-                    old_version: OldVersionCan::StillChecking,
-                }),
-            };
-            *office.script.results.lock().unwrap() = Some(Ok(vec![its]));
+            results(&office, Ok(vec![its_page_differs("steps")]));
             let page = owner.open(MANAGE, &path("steps")).await;
-            assert!(can_answer(&page), "{}", page.text());
+            assert!(can_answer(&page, FINE), "{}", page.text());
             let form = page.form_id(FINE);
             let page = presses(&mut owner, FINE, &form, &[(VERSION, "steps")]).await;
             assert_eq!((page.status, page.path.as_str()), (200, UPDATES));
             let heard = format!("{OWNER} says true to steps, {:?}", build("steps", 1));
             assert_eq!(office.said(), [heard]);
+        }
+    });
+}
+
+/// "There is no such page" would say that nobody is asked, and we don't know that.
+#[test]
+fn a_question_that_cannot_be_read_now_is_not_a_missing_page() {
+    play(async {
+        let office = Office::during(UpdateState::Migrated, None).await;
+        keeps(&office, &kept("steps", 1, pages(&["home"]))).await;
+        let mut owner = office.person(OWNER).await;
+        for error in cannot_be_read() {
+            results(&office, Err(error.clone()));
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert_eq!(page.status, 502, "{error:?}");
+            assert!(page.text().contains("can't read"), "{}", page.text());
+            assert!(!page.html.contains(REASON), "{}", page.html);
+            assert!(buttons(&page).is_empty(), "nobody answers unseen");
+            assert!(page.all("a", "href").contains(&path("steps")), "again");
+
+            results(&office, Ok(vec![its_page_differs("steps")]));
+            assert!(can_answer(&owner.open(MANAGE, &path("steps")).await, FINE));
+        }
+        // No wish can have such an ID, so there is no link to it.
+        results(&office, Err(NotDone::Busy));
+        let page = owner.open(MANAGE, &path("..%2Fsteps")).await;
+        assert_eq!(page.status, 502);
+        let mut links = page.all("a", "href").into_iter();
+        assert!(links.all(|link| !link.starts_with(LOOK)), "{}", page.html);
+    });
+}
+
+#[test]
+fn an_answer_whose_question_cannot_be_read_changes_nothing_and_can_come_again() {
+    play(async {
+        for button in [FINE, NOT_FINE] {
+            for error in cannot_be_read() {
+                let office = Office::during(UpdateState::Migrated, None).await;
+                keeps(&office, &kept("steps", 1, pages(&["home"]))).await;
+                results(&office, Ok(vec![its_page_differs("steps")]));
+                let mut owner = office.person(OWNER).await;
+                let form = owner.open(MANAGE, &path("steps")).await.form_id(button);
+
+                results(&office, Err(error.clone()));
+                let page = presses(&mut owner, button, &form, &[(VERSION, "steps")]).await;
+                assert_eq!(page.status, 502, "{button}: {error:?}");
+                assert!(page.text().contains("can't read"), "{}", page.text());
+                assert!(page.text().contains("nothing was changed"));
+                assert!(!page.html.contains(REASON), "{}", page.html);
+                assert!(page.all("a", "href").contains(&path("steps")), "again");
+                assert!(office.said().is_empty(), "{button}");
+
+                results(&office, Ok(vec![its_page_differs("steps")]));
+                presses(&mut owner, button, &form, &[(VERSION, "steps")]).await;
+                assert_eq!(office.said().len(), 1, "{button}: the same form works");
+            }
+        }
+    });
+}
+
+/// The run waits for it, so it is known without the results.
+#[test]
+fn a_question_of_the_run_is_there_also_when_the_results_cannot_be_read() {
+    play(async {
+        for error in cannot_be_read() {
+            let office = asks(&["steps"]).await;
+            results(&office, Err(error));
+            let mut owner = office.person(OWNER).await;
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert!(can_answer(&page, FINE), "{}", page.text());
+            let form = page.form_id(FINE);
+            presses(&mut owner, FINE, &form, &[(VERSION, "steps")]).await;
+            assert_eq!(office.said().len(), 1);
         }
     });
 }

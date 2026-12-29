@@ -36,6 +36,33 @@ fn table(bytes: usize) -> Vec<u8> {
     page(&format!("<table>\n{rows}</table>"))
 }
 
+/// The longest list of messages that the data service gives (spec 02, "Long lists"): 1,000 with 400 KiB of text. All of
+/// it is `"`, which the app has to write with six bytes. The markup is that of the class app, release 2, with a form in
+/// each message, as the wish to put messages away has it.
+fn longest_list() -> Vec<u8> {
+    let (messages, text) = (1_000, 400 * KIB);
+    let mut list = String::new();
+    for number in 0..messages {
+        let quotes = text / messages + usize::from(number < text % messages);
+        let text = "&quot;".repeat(quotes);
+        list += &format!(
+            r#"            <li class="panel" id="message-{number}">
+                <div class="record-meta">
+                    <strong>Iona Mărginean-Ștefănescu <span aria-hidden="true">→</span> Constantin Brâncoveanu</strong>
+                    <span>24 Dec 2026, 16:41 UTC</span>
+                </div>
+                <p class="prose">{text}</p>
+                <p class="muted">About Constantin Brâncoveanu</p>
+                <form method="post" action="/messages" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="_form_id" value="0123456789abcdef0123456789abcdef">
+<input type="hidden" name="message" value="{number}"><button type="submit">Put away</button></form>
+            </li>
+"#
+        );
+    }
+    page(&format!("<ol class=\"cards messages\">\n{list}</ol>"))
+}
+
 fn nested(depth: usize) -> Vec<u8> {
     let (open, close) = ("<div>".repeat(depth), "</div>".repeat(depth));
     page(&format!("{open}deep{close}"))
@@ -68,8 +95,10 @@ pub fn readable() -> Vec<(&'static str, Vec<u8>)> {
     let odd: &[u8] = b"\xff\xfe\0<p>\xc3</p><\0p>\xf0\x9f<p a=\0 a='>'>&#0;&#xD800;<b><i></b></u>";
     vec![
         ("a table of 511 KiB", table(511 * KIB)),
+        ("the longest list of messages", longest_list()),
         ("240 elements inside each other", nested(240)),
         ("95,000 elements and attributes", parts(95_000)),
+        ("95,000 comments", page(&"<!---->".repeat(95_000))),
         ("a tag of 60 KiB", long_tag(60 * KIB)),
         ("a long title, opened 50 times", long_title_again(50)),
         ("broken bytes and tags", [odd, &page("</p></br>")].concat()),
@@ -79,7 +108,8 @@ pub fn readable() -> Vec<(&'static str, Vec<u8>)> {
 /// A bit over each limit. A reader must stop.
 pub fn too_much() -> Vec<(&'static str, Vec<u8>)> {
     vec![
-        ("a table of 513 KiB", table(513 * KIB)),
+        ("a text of 3,501 KiB", page(&"x ".repeat(3_501 * KIB / 2))),
+        ("105,000 comments", page(&"<!---->".repeat(105_000))),
         ("270 elements inside each other", nested(270)),
         ("105,000 elements and attributes", parts(105_000)),
         ("a tag of 70 KiB", long_tag(70 * KIB)),

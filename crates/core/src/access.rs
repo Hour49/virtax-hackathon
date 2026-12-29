@@ -8,15 +8,78 @@ use crate::ids::{ActionId, Epoch, FamilyId, MachineId, PersonId, ReleaseId, Requ
 use crate::machine::{MachineRecord, MachineState, Purpose};
 use crate::serves::{AppVersion, Serves, World};
 use crate::time::Time;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
-/// What somebody is in the school. It comes from the live database, never from a form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What somebody is in the app. It comes from the live database, never from a form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Pupil,
     Teacher,
     Parent,
+    /// In an app package (spec 10). In the ledger it has another form than the three above, so that a package can call
+    /// somebody "teacher" too.
+    Of(RoleWords),
+}
+
+/// All that somebody is in the groups of an app package, in the order of the alphabet: `admin, guest`. Whoever is in no
+/// group is nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct RoleWords(&'static str);
+
+impl RoleWords {
+    /// The words are those of one contract, so there are only a few such sets, and each is kept once.
+    fn of(words: &BTreeSet<String>) -> Self {
+        static KNOWN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let words = words.join(", ");
+        let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        let found = known.get(words.as_str()).copied();
+        Self(found.unwrap_or_else(|| {
+            let words: &'static str = Box::leak(words.into_boxed_str());
+            known.insert(words);
+            words
+        }))
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// The ledger keeps the role of whoever made a wish.
+impl<'de> Deserialize<'de> for RoleWords {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(from)?;
+        let words = text.split(", ").filter(|word| !word.is_empty());
+        let known = Self::of(&words.map(str::to_owned).collect());
+        if known.as_str() == text {
+            Ok(known)
+        } else {
+            Err(D::Error::custom(
+                "the words of a role in another order or form",
+            ))
+        }
+    }
+}
+
+impl Role {
+    pub fn of(words: &BTreeSet<String>) -> Self {
+        Self::Of(RoleWords::of(words))
+    }
+
+    /// **May the change of one of them be used by the other (spec 13, rule 1)?** Only with the same one of the three roles of the
+    /// class app. `None`: nobody knows it, so it is like no other. And nobody has thought through what the roles of an app
+    /// package may send to each other, so those fit nobody.
+    pub fn is_the_same(one: Option<Self>, other: Option<Self>) -> bool {
+        match one {
+            Some(Self::Pupil | Self::Teacher | Self::Parent) => one == other,
+            Some(Self::Of(_)) | None => false,
+        }
+    }
 }
 
 /// What one person uses now, and what they are trying. One row of the live database.
@@ -33,6 +96,15 @@ pub struct Trial {
     pub version: VersionId,
     pub epoch: Epoch,
     pub until: Time,
+    /// For joining a shared version: the person's small records of their old wish, as they are at every
+    /// moment of the trial, count in it as records of the new one. The yes copies them.
+    pub copies: Option<CopyRecords>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyRecords {
+    pub from: FamilyId,
+    pub to: FamilyId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -41,6 +113,8 @@ pub enum AccessError {
     NoSuchTrial,
     #[error("the trial has run out")]
     TrialOver,
+    #[error("the person is trying another version")]
+    OtherTrial,
     #[error("the row does not fit together")]
     BadRow,
     #[error("no epoch is left")]
@@ -102,14 +176,29 @@ impl PersonAccess {
         self.trial.as_ref().filter(|trial| now < trial.until)
     }
 
-    /// The current version keeps working. A trial that is already there is replaced.
-    pub fn start_trial(&self, version: VersionId, until: Time) -> Result<Self, AccessError> {
+    /// The current version keeps working. A new trial of the same version takes the place of the old one, and
+    /// so does any other when the time of the old one is up. Nobody loses a running trial of another version:
+    /// more than one part of the program starts trials, and only here can they not miss each other.
+    pub fn start_trial(
+        &self,
+        version: VersionId,
+        copies: Option<CopyRecords>,
+        until: Time,
+        now: Time,
+    ) -> Result<Self, AccessError> {
+        if self
+            .trial_at(now)
+            .is_some_and(|trial| trial.version != version)
+        {
+            return Err(AccessError::OtherTrial);
+        }
         let epoch = self.next_epoch()?;
         Ok(Self {
             trial: Some(Trial {
                 version,
                 epoch,
                 until,
+                copies,
             }),
             last_epoch: epoch,
             ..self.clone()
@@ -360,6 +449,14 @@ impl Admitted<'_> {
         }
     }
 
+    /// As `may_write`, for a save that changes the rows of an app package.
+    pub fn may_change_the_app(&self) -> Result<(), Refusal> {
+        if self.is_trial {
+            return Err(Refusal::TrialMayNotSave);
+        }
+        Ok(())
+    }
+
     /// Line 6 of the decision, for a save. A trial saves only the small records of its own wish, so
     /// that a "no" can be undone completely.
     pub fn may_write(&self, write: &Write) -> Result<(), Refusal> {
@@ -372,11 +469,7 @@ impl Admitted<'_> {
                 Ok(())
             }
             Write::CreateAssignment(_) | Write::CreateSubmission(_) | Write::CreateMessage(_) => {
-                if self.is_trial {
-                    Err(Refusal::TrialMayNotSave)
-                } else {
-                    Ok(())
-                }
+                self.may_change_the_app()
             }
         }
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """The page "Try to break it" as one HTML file, made from stored results (docs/specs/09-evidence.md):
 
-evidence/break-it/page --out break-it.html --golden FILE --attacks FILE [--attacks FILE] [--kills FILE] [--faults FILE]
+evidence/break-it/page --out break-it.html --golden FILE --attacks FILE [--attacks FILE] [--kills FILE] [--faults FILE [--before FILE]]
 
 Everything on a card comes from a file. The words for the attacks of evidence/attacks are in its `show`, those for the
 planted faults in evidence/faults/words.json, and evidence/faults/show.py counts them.
@@ -80,6 +80,9 @@ class Group(NamedTuple):
     note: str = ""
     wrong: tuple = ()  # what is not as expected and is on no card
     has_x10: bool = False
+    later: str = ""  # which faults only a later rule notices, and the file from before it
+    before: str = ""
+    plain: str = ""  # what went wrong, for somebody who doesn't read the checks
 
 
 # Reading the files
@@ -239,6 +242,24 @@ def golden_card(attack, seen):
     return Card(attack, words, STOPPED, f"Stopped by {' or '.join(names)}", f"Works without {without}")
 
 
+# Why a run failed is in no result file, so each sentence is for one run. Where the cause is written down: evidence/copy-switch/README.md.
+LEFT_OVER = "nothing else is left"
+WHY_LEFT_OVER = {
+    "live-switch-2026-12-24-190446.txt":
+        "In plain words: an app that nobody needed and its two snapshots were left over until the next start of our controller, because our test script "
+        "began updates before the last one was cleared up. Each of {} answered saves was there.",
+}
+
+
+def plain_words(name, run):
+    """The sentence of this run, only if every failed check is about what was left over and the last count of the saves is fine."""
+    checks = [check for _, checks in run.parts for check in checks]
+    saves = [found[1] for ok, text in checks if ok and (found := re.match(r"at the end: each of (\d+) answered saves is there once\b", text))]
+    if name not in WHY_LEFT_OVER or len(saves) != 1 or not all(ok or LEFT_OVER in text for ok, text in checks):
+        return ""
+    return WHY_LEFT_OVER[name].format(saves[0])
+
+
 def kills(path):
     run = log(path)
     cards = [Kill(sentence(title), checks) for title, checks in run.parts if "kill -9" in title]
@@ -249,7 +270,7 @@ def kills(path):
     others = [f"FAILED: {text}" for title, checks in run.parts if "kill -9" not in title for ok, text in checks if not ok]
     counted = f"{run.checks} checks, {run.failed} failed, "
     line = recorded(run.head["date"], run.head["virtax"], None, run.head["commit"], path.name, counted)
-    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)))
+    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)), plain=plain_words(path.name, run))
 
 
 CHECKS = ("the app's own checks", "the check of the wish")
@@ -329,11 +350,27 @@ def faults(path):
     return Group(path.name, line, [*halves["F"], *halves["H"]], note)
 
 
+def since(now, before):
+    """The faults, with what a rule did that we wrote after the run `before`."""
+    if before.note:
+        raise Refused(before.note)
+    faults_now, faults_then = ({line.name: line.state == "noticed" for line in group.cards if line.name.startswith("F")} for group in (now, before))
+    if faults_now.keys() != faults_then.keys():
+        raise Refused("it has not the same faults as the --faults file")
+    later = sum(noticed and not faults_then[name] for name, noticed in faults_now.items())
+    if not later:
+        raise Refused("no fault is noticed only now, so it says nothing about a later rule")
+    words = (f"{later} of them only by a rule that we wrote after we had seen them slip through. "
+             f"Before it: {sum(faults_then.values())}\N{NO-BREAK SPACE}of\N{NO-BREAK SPACE}{len(faults_then)}")
+    if lost := sum(noticed and not faults_now[name] for name, noticed in faults_then.items()):
+        words += f". Noticed then, and no longer: {lost}"
+    return now._replace(later=words, before=before.file)
+
+
 # Writing the page
 
 STYLE = """
-:root{color-scheme:light dark;--back:#fff;--text:#14171c;--soft:#5a6270;--line:#d5d9e0;--strong:#0a55c4;--panel:#f3f5f9;--bad:#b3261e;--off:#878f9d}
-@media (prefers-color-scheme:dark){:root{--back:#12151a;--text:#eceff4;--soft:#a5adba;--line:#333a45;--strong:#8ab8ff;--panel:#1a1f27;--bad:#ff9b91;--off:#79828f}}
+:root{color-scheme:dark;--back:#1e2140;--text:#eceffa;--soft:#b3b9da;--line:#383d6b;--strong:#6fb1f7;--panel:#2a2e55;--bad:#ff7a66;--off:#b3b9da}
 *,::before{box-sizing:border-box}
 body{margin:0;background:var(--back);color:var(--text);font:1.125rem/1.6 system-ui,sans-serif}
 main{max-width:78rem;margin:0 auto;padding:clamp(1.5rem,3vw,2.5rem) 1.25rem 4rem}
@@ -342,9 +379,11 @@ h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.25;letter-spacing:-.015em;marg
 h3{font-size:1.3125rem;line-height:1.3;margin:0;text-wrap:balance}
 p{margin:0 0 1rem;max-width:66ch}
 .whose{margin:0 0 .25rem;font-weight:650;color:var(--soft)}
+a{color:var(--strong)}
+.whose a{color:inherit}
 .lead{font-size:clamp(1.125rem,2vw,1.3125rem);line-height:1.5;margin:0}
 .counts{display:flex;flex-wrap:wrap;gap:.75rem 2.5rem;margin:1.5rem 0 0;padding:0;list-style:none}
-.counts li{font-size:1rem;line-height:1.35;color:var(--soft)}
+.counts li{max-width:24rem;font-size:1rem;line-height:1.35;color:var(--soft)}
 .counts b{display:block;font-size:2.5rem;line-height:1.1;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
 .counts .stopped b{color:var(--strong)}
 .counts .bad b{color:var(--bad)}
@@ -455,6 +494,8 @@ def group_html(group, cards):
     html = [f'<div class="group" data-source="{escape(group.file)}">',
             f'<p class="recorded" data-recorded><b>{escape(where)}</b> {escape(rest)}</p>']
     html += [f'<p class="wrong"><b>NOT AS EXPECTED.</b> {escape(text)}</p>' for text in group.wrong]
+    if group.plain:
+        html.append(f'<p data-plain>{escape(group.plain)}</p>')
     if group.note:
         html.append(f'<p class="wrong">The file says about itself: {escape(group.note)}</p>')
     return "\n".join([*html, '<div class="cards">', *cards, "</div>", "</div>"])
@@ -478,15 +519,18 @@ def faults_html(group):
             ("harmless", "Changes that do no harm", "H", "stopped", "false-alarms", "harmless changes stopped by mistake")):
         lines = [line for line in group.cards if line.name.startswith(letter)]
         number = f"{sum(line.state == state for line in lines)} of {len(lines)}"
-        counts.append((name, number, what))
+        later = group.later if letter == "F" else ""
+        counts.append((name, number, f"{what}, {later}" if later else what))
+        later = f'<p class="recorded">{later} ({escape(group.before)})</p>\n' if later else ""
         short = "noticed by at least one test" if letter == "F" else f"stopped by mistake. A person is asked about {sum(line.state == 'asked' for line in lines)} more"
         items = "\n".join(line_html(line, letter == "H") for line in lines)
-        html.append(f'<div class="half" data-half="{mark}">\n<h3>{title}</h3>\n<p class="sum"><b>{number}</b> {short}</p>\n'
+        html.append(f'<div class="half" data-half="{mark}">\n<h3>{title}</h3>\n<p class="sum"><b>{number}</b> {short}</p>\n{later}'
                     f'<ul class="lines">\n{items}\n</ul>\n</div>')
     where, rest = group.recorded
     note = f'\n<p class="wrong">{escape(group.note)}</p>' if group.note else ""
     newline = "\n"
     return f"""<p>We break good versions on purpose, one small thing at a time, and look which of our tests notice it. A test that stops everything would notice every fault, too, so changes that do no harm stand beside them. This shows what kind of thing goes wrong, and not how often.</p>
+<p><a href="/past-us/">Try to get a mistake past us</a>: change a page or a save, and the comparison of our updates runs in your browser. The pages are a recording from containers with a stand-in for the database, and nothing there is virtax.</p>
 <div data-source="{escape(group.file)}">
 <p class="recorded" data-recorded><b>{escape(where)}</b> {escape(rest)}</p>{note}
 <p class="recorded">On the left, a wall means that a test noticed the fault. On the right, the line should come through, and a red wall is a false alarm. At a dashed wall, a person is asked. "Also without this change" means that the version gets the same answer if we change nothing.</p>
@@ -505,14 +549,17 @@ def page(attack_groups, kill_groups, fault_group=None):
         look = f' class="{look}"' if look else ""
         return f'<li{look} data-count="{name}"><b>{number}</b> {text}</li>'
 
-    bad = states.count(NOT_AS_EXPECTED)
+    bad = states.count(NOT_AS_EXPECTED) + sum(not kill.held for group in kill_groups for kill in group.cards)
+    bad += sum(len(group.wrong) for group in (*attack_groups, *kill_groups))
+    not_tried = sum(not card.was_tried for card in cards)
+    not_tried = {0: "", 1: " One attack was not tried in these runs."}.get(not_tried, f" {not_tried} attacks were not tried in these runs.")
     counts = [
         count("scenes", len(cards), "attack scenes"),
         count(STOPPED, states.count(STOPPED), "stopped, and we show by what", "stopped"),
         count(STILL_WORKS, states.count(STILL_WORKS), "still works" if states.count(STILL_WORKS) == 1 else "still work", "bad"),
         count(NOT_SHOWN, states.count(NOT_SHOWN), "not shown by what"),
         count(NOT_AS_EXPECTED, bad, "not as expected", "bad" if bad else ""),
-        count("kills", dead, "kill of our controller" if dead == 1 else "kills of our controller"),
+        count("kills", dead, "kill around an update" if dead == 1 else "kills around an update"),
     ]
     broken, fault_counts = faults_html(fault_group)
     counts += [count(*each) for each in fault_counts]
@@ -520,14 +567,17 @@ def page(attack_groups, kill_groups, fault_group=None):
     hostile = [group_html(group, [card_html(card, next(numbers)) for card in group.cards]) for group in attack_groups]
     if any(group.has_x10 for group in attack_groups):
         x10 = ("One person's page can be shown to the next one (X10 in our list of attacks) in a machine that several people "
-               "share, and that is why a version is shared only after a review.")
+               "share. That is why whoever uses another person's change gets a machine of their own.")
         hostile.append(f'<p class="note" data-note="shared">{x10}</p>')
     if kill_groups:
-        killed = ["<p>An update moves everybody to the new release at once. We killed our own controller with "
-                  "<code>kill -9</code> around that moment, started it again, and checked what people had saved.</p>"]
+        killed = ["<p>Our controller moves everybody to a new release at once. A test program with the same code moved everybody, "
+                  "and we killed it with <code>kill -9</code> around that moment. Then we started our controller and checked "
+                  "what people had saved. The stored run does not show a pause that our switch has since then: the live database stands still while its backup is taken. "
+                  "On 28 December 2026 our script killed the real server on virtax in that pause, just before the backup was asked for. We chose that moment, and the script had stopped the server first. No AI took part. Each answered save was there once.</p>"]
         killed += [group_html(group, [kill_html(kill) for kill in group.cards]) for group in kill_groups]
     else:
-        killed = ["<p>No run is stored in the repository yet.</p>"]
+        killed = ["<p>This page was made without a run with kills.</p>"]
+    killed.insert(1, '<p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>')
     newline = "\n"
     return f"""<!doctype html>
 <html lang="en">
@@ -541,9 +591,9 @@ def page(attack_groups, kill_groups, fault_group=None):
 <body>
 <main>
 <header>
-<p class="whose">Wishtree</p>
+<p class="whose"><a href="/">Wishtree</a></p>
 <h1>Try to break it</h1>
-<p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system, and every card is a recording of that. Take a defence away to see the same attack work. This page runs nothing.</p>
+<p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system: every card comes from a stored run, and each group says if that was on virtax.{not_tried} Take a defence away to see the same attack work. This page runs nothing.</p>
 <ul class="counts">
 {newline.join(counts)}
 </ul>
@@ -590,18 +640,28 @@ def main(arguments):
         parser.add_argument(name, dest="hostile", action="append", metavar="FILE", default=[], type=lambda file, read=read: (read, Path(file)))
     parser.add_argument("--kills", action="append", metavar="FILE", default=[], type=Path)
     parser.add_argument("--faults", action="append", metavar="FILE", default=[], type=Path)
+    parser.add_argument("--before", action="append", metavar="FILE", default=[], type=Path)
     wanted = parser.parse_args(arguments)
-    if len(wanted.faults) > 1:
-        parser.error("a page takes one --faults file")
+    for name, given in (("--faults", wanted.faults), ("--before", wanted.before)):
+        if len(given) > 1:
+            parser.error(f"a page takes one {name} file")
+    if wanted.before and not wanted.faults:
+        parser.error("--before needs a --faults file")
     if not any(read is attacks for read, _ in wanted.hostile):
         parser.error("there is no --attacks file")
 
     refused, groups = [], []
-    for read, path in [*wanted.hostile, *((kills, path) for path in wanted.kills), *((faults, path) for path in wanted.faults)]:
+    for read, path in [*wanted.hostile, *((kills, path) for path in wanted.kills), *((faults, path) for path in (*wanted.faults, *wanted.before))]:
         try:
             groups.append(read(path))
         except Refused as error:
             refused.append("\n  ".join([f"ERROR: {path} can't be shown", *str(error).splitlines()]))
+    if wanted.before and not refused:
+        before = groups.pop()
+        try:
+            groups[-1] = since(groups[-1], before)
+        except Refused as error:
+            refused.append(f"ERROR: {wanted.before[0]} can't be shown\n  {error}")
     if refused:
         print(*refused, "No page was written.", sep="\n", file=sys.stderr)
         return 2

@@ -2,6 +2,7 @@
 //! the release that is live.
 
 use crate::Answer;
+pub use crate::access::CopyRecords;
 use crate::access::{AccessError, Arrived, PersonAccess, Refusal, Role};
 use crate::formats::class_app_v1::{ExtraRef, Read, Write};
 use crate::formats::class_app_v2;
@@ -13,14 +14,17 @@ use crate::secret::Secret;
 use crate::serves::{AppVersion, World};
 use crate::time::Time;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// It serves every contract that fits the data (spec 02, "An older contract on newer data"). `read` and
 /// `save` are contract 1, on the data of release 1 and of release 2. Which data it is, the store finds out
 /// in the same transaction, also between the change and the switch.
 pub trait LiveStore: Send + Sync {
     /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
-    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
-    /// the app is told the time is: in a test world, the fixed one.
+    /// then the accepted ones. If the trial has `copies`, the accepted records of the old wish come
+    /// between the two, as they are now. So the trial shows what a yes would leave. The current version
+    /// sees only the accepted ones. `now` is also what the app is told the time is: in a test world, the
+    /// fixed one.
     fn read<'a>(
         &'a self,
         from: &'a Arrived,
@@ -112,6 +116,7 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, PersonAccess, ChangeError>;
 
+    /// A person keeps their newest `MOST_SESSIONS`, this one too. The others end with it, or nothing changes.
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError>;
     /// `Ok(None)`: there is no such session, or it has run out.
     fn session<'a>(
@@ -144,6 +149,9 @@ pub enum DataError {
     /// The same person, action and step came before with other content. Nothing was saved.
     #[error("repeated with other content")]
     OtherContent,
+    /// Only for an app package: somebody has changed the value that the person saw. Nothing was saved.
+    #[error("somebody else has changed it")]
+    Changed,
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -168,26 +176,18 @@ pub enum AccessChange {
     StartTrial {
         version: VersionId,
         until: Time,
+        /// For joining a shared version (`Trial::copies`). Nothing is copied before the yes, because the
+        /// person goes on using their old version, and a copy would get old.
+        copies: Option<CopyRecords>,
     },
-    /// The person said yes to the trial with this epoch. What it saved and deleted now counts.
-    Accept {
-        epoch: Epoch,
-        /// For joining a shared version: copies the person's small records into its family.
-        copy_records: Option<CopyRecords>,
-    },
+    /// The person said yes to the trial with this epoch. In one transaction, its `copies` are made, and
+    /// then what it saved and deleted counts. The records of the old wish stay as they are.
+    Accept { epoch: Epoch },
     /// The person said no, or the time is up. What the trial saved and deleted is forgotten, as it
     /// is whenever a trial ends without a yes.
-    EndTrial {
-        epoch: Epoch,
-    },
+    EndTrial { epoch: Epoch },
     /// Back to the main app, or to another version that the person already accepted.
     MoveTo(AppVersion),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CopyRecords {
-    pub from: FamilyId,
-    pub to: FamilyId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -206,6 +206,10 @@ pub enum ChangeError {
     Store(#[from] StoreError),
 }
 
+/// Open and run out ones, for each person (starting value). Whoever signs in doesn't have to sign out, so
+/// without a limit a stranger could fill the live database.
+pub const MOST_SESSIONS: usize = 10_000;
+
 #[derive(Debug, Clone)]
 pub struct Session {
     /// What the browser's cookie holds.
@@ -220,6 +224,14 @@ pub struct Job {
     pub id: JobId,
     pub kind: String,
     pub input: Value,
+}
+
+/// Who is in a school. Only the comparison of an update asks, so that it can see when a version names somebody whom
+/// nobody expects there (spec 05, "Names of people").
+pub trait Names: Send + Sync {
+    /// Everybody in the school of this world. These are names of real people: they go into no log and no error. A
+    /// school with nobody in it, or a person who can't be read, is an error and never a shorter list.
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError>;
 }
 
 /// Which release is live, and whether saving is open. The database decides both, so they survive a

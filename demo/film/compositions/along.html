@@ -1,0 +1,36 @@
+<!-- "What you see": the tree after the update. The trunk has a new top in the update's colour, and her branch has
+     grown along, with a leaf of the update on it (assets/one-tree.js, place 7). A drawing.
+     The window shows the last picture of the take of the first shot (see app.html): her own app after that run's own
+     update, with "The app was updated, and your version came along." in its bar and the update's new entry in its
+     menu. It is the same wish, really carried over (the orchestrator, 28 December 2026). The update and the switch
+     that the film shows before this scene are other runs, the line of origin says so, and no spoken sentence joins
+     them. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="along" data-width="1920" data-height="1080">
+    <div class="wt-world" data-layout-allow-overflow>
+      <div class="wt-ground"></div>
+      <div class="wt-app"><img src="assets/takes/mira-along.jpg" alt="" /></div>
+      <svg id="al-tree" class="wt-tree" viewBox="0 0 800 680"></svg>
+      <div class="wt-edge"></div>
+    </div>
+    <div class="wt-origin">drawing · in the window: the first shot’s take, after its own update · the update and the switch shown before it are other runs</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("along");
+      const tree = WT.draw(tl, document.getElementById("al-tree"), WT.tree, 6.4);
+      // "The app grew, and her branch grew along."
+      tree(7, S.l1.at, 1.8, "power2.out");
+      tl.set({}, {}, WT.length("along"));
+      window.__timelines["along"] = tl;
+    })();
+  </script>
+</template>

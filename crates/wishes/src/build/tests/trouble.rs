@@ -16,7 +16,9 @@ use yours_core::ids::FamilyId;
 use yours_core::operation::{Go, Hook, Moment};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::model::ModelError;
+use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::{CheckError, CheckRun, Checks};
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
@@ -28,7 +30,7 @@ pub type Trouble = (&'static str, fn(&Setup));
 
 /// Our own side fails. After each of these the wish waits, and nothing may be left behind. The four from the
 /// AI cost nothing.
-pub const OURS: [Trouble; 16] = [
+pub const OURS: [Trouble; 19] = [
     ("the AI is busy", |s| {
         s.fakes.model.faults.next((), ModelError::Busy)
     }),
@@ -47,6 +49,11 @@ pub const OURS: [Trouble; 16] = [
             .next((), ModelError::Unavailable { why });
     }),
     ("three visits fail", |s| s.break_runs(3)),
+    ("nobody can read the release", |s| {
+        let why = "no disk".to_owned();
+        let error = ReleaseError::Failed { why };
+        s.fakes.releases.faults.next((), error);
+    }),
     ("no workspace", |s| {
         s.fakes
             .fleet
@@ -82,6 +89,18 @@ pub const OURS: [Trouble; 16] = [
             .fleet
             .faults
             .next(FleetCall::CopyWorld, FleetFault::CannotStart);
+    }),
+    ("no database", |s| {
+        s.fakes
+            .connections
+            .faults
+            .next(ConnectionsCall::Connect, ConnectionsFault::Fails);
+    }),
+    ("a database that nobody lets go", |s| {
+        s.fakes
+            .connections
+            .faults
+            .next(ConnectionsCall::Disconnect, ConnectionsFault::Fails);
     }),
     ("no files", |s| {
         s.fakes
@@ -257,6 +276,7 @@ impl Calm {
         let spent = setup.fakes.model.spent_micro_dollars();
         assert_eq!(spent, self.spent, "{when}");
         assert_eq!(setup.fakes.left(), NOTHING, "{when}");
+        assert_eq!(setup.fakes.connections.count(), 0, "connected: {when}");
         // Not even beside a world that a crash has left behind.
         let is_alone = |found: &Run| found.machines == 2;
         assert!(setup.runs().iter().all(is_alone), "two worlds: {when}");

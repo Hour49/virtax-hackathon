@@ -8,16 +8,19 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
-use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{
+    BuildHash, FamilyId, MachineId, OperationId, PersonId, ReleaseId, UpdateId, VersionId,
+};
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LedgerCall {
-    /// Reading or changing a machine, a base, a version, an approval or an update.
+    /// Reading or changing a machine, a base, a version, an approval, a shared wish or an update.
     Read,
     Save,
     /// The part that the operation runner uses.
@@ -85,6 +88,7 @@ struct Rows {
     bases: Table,
     versions: Table,
     approvals: Table,
+    shared_wishes: Table,
     updates: Table,
     operations: Table,
 }
@@ -105,6 +109,18 @@ impl FakeLedger {
         }
     }
 
+    /// Another program wrote this operation, so its steps are others.
+    pub fn change_plan(
+        &self,
+        id: &OperationId,
+        change: impl FnOnce(&mut Operation),
+    ) -> Result<(), LedgerError> {
+        self.change_operation(id, |operation| {
+            change(operation);
+            Ok(())
+        })
+    }
+
     fn call<T>(
         &self,
         call: LedgerCall,
@@ -119,6 +135,19 @@ impl FakeLedger {
                 Err(planned(fault))
             }
         }
+    }
+
+    fn change_shared_wish(
+        &self,
+        family: &FamilyId,
+        change: impl FnOnce(&mut SharedWish),
+    ) -> Result<(), LedgerError> {
+        self.call(LedgerCall::Save, |rows| {
+            let found = rows.shared_wishes.get(family.as_str())?;
+            let mut wish = found.ok_or(LedgerError::Missing)?;
+            change(&mut wish);
+            rows.shared_wishes.put(family.as_str(), &wish)
+        })
     }
 
     fn change_operation(
@@ -234,6 +263,93 @@ impl Ledger for FakeLedger {
         Box::pin(async move {
             self.call(LedgerCall::Read, |rows| {
                 rows.approvals.get(build.0.as_str())
+            })
+        })
+    }
+
+    fn set_sharing<'a>(
+        &'a self,
+        version: &'a VersionId,
+        from: Sharing,
+        to: Sharing,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let found = rows.versions.get::<VersionRecord>(version.as_str())?;
+                let row = found.ok_or(LedgerError::Missing)?;
+                if row.sharing != from && row.sharing != to {
+                    return Err(LedgerError::Changed);
+                }
+                let row = VersionRecord { sharing: to, ..row };
+                rows.versions.put(version.as_str(), &row)
+            })
+        })
+    }
+
+    fn add_shared_wish<'a>(&'a self, wish: &'a SharedWish) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let family = wish.family.as_str();
+                if rows.shared_wishes.get::<SharedWish>(family)?.is_some() {
+                    return Err(LedgerError::AlreadyThere);
+                }
+                rows.shared_wishes.put(family, wish)
+            })
+        })
+    }
+
+    fn shared_wish<'a>(
+        &'a self,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Option<SharedWish>, LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Read, |rows| {
+                rows.shared_wishes.get(family.as_str())
+            })
+        })
+    }
+
+    fn shared_wishes(&self) -> Answer<'_, Vec<SharedWish>, LedgerError> {
+        Box::pin(async move { self.call(LedgerCall::Read, |rows| rows.shared_wishes.all()) })
+    }
+
+    fn set_factory_report<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        report: &'a FactoryReport,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.change_shared_wish(family, |wish| wish.factory = Some(report.clone()))
+        })
+    }
+
+    fn add_joined<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        person: &'a PersonId,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.change_shared_wish(family, |wish| {
+                wish.joined.insert(person.clone());
+            })
+        })
+    }
+
+    fn change_open<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        was: Option<&'a Open>,
+        now: &'a Open,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let found = rows.shared_wishes.get(family.as_str())?;
+                let mut wish: SharedWish = found.ok_or(LedgerError::Missing)?;
+                if wish.open.as_ref() != was {
+                    return Err(LedgerError::Changed);
+                }
+                wish.open = Some(now.clone());
+                rows.shared_wishes.put(family.as_str(), &wish)
             })
         })
     }

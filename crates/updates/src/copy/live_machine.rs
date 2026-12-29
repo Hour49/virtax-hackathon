@@ -8,7 +8,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::platform::{PlatformError, Tag};
+use yours_core::ports::platform::{Phase, PlatformError, Tag};
 use yours_core::serves::World;
 
 /// The machine of the live database. The ledger says which one it is: the row of a `Database` in the
@@ -53,7 +53,14 @@ impl LiveMachine {
         let (new, mut old): (Vec<_>, Vec<_>) = rows
             .into_iter()
             .partition(|row| row.operation == tag.operation && row.state == MachineState::Running);
-        let new = match new.into_iter().next() {
+        let mut new = new.into_iter().next();
+        if let Some(row) = &new
+            && self.has_ended(&row.id).await?
+        {
+            // Nobody has used it yet: the doors are closed until this is over. So another one starts from the point.
+            old.extend(new.take());
+        }
+        let new = match new {
             Some(new) => new.id,
             None => {
                 // The old machine goes only when there is something to go back to.
@@ -82,6 +89,15 @@ impl LiveMachine {
         Ok(())
     }
 
+    /// Only the platform's own report counts. A machine that gives no answer may still run.
+    async fn has_ended(&self, machine: &MachineId) -> Result<bool, StepError> {
+        match self.parts.machines.phase(machine).await {
+            Ok(Phase::Failed | Phase::Stopped) | Err(PlatformError::Gone) => Ok(true),
+            Ok(Phase::Running | Phase::Moving | Phase::Asleep) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// It counts as the live one from the moment that it is in the ledger.
     async fn start(&self, point: &PointId, tag: &Tag) -> Result<MachineId, StepError> {
         let parts = &self.parts;
@@ -99,6 +115,7 @@ impl LiveMachine {
             disk,
             network,
             last_used: parts.clock.now(),
+            sleeps: 0,
         };
         self.save(&mut row, MachineState::Running).await?;
         Ok(id)
@@ -122,6 +139,20 @@ impl LiveDatabase for LiveMachine {
             Err(PlatformError::Refused {
                 why: format!("the ledger names {} live databases", running.len()),
             })
+        })
+    }
+
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.pause(&machine).await
+        })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.resume(&machine).await
         })
     }
 

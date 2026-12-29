@@ -13,7 +13,9 @@ pub const MANIFESTS: [&str; 2] = [
     "releases/release-1/release.json",
     "releases/release-2/release.json",
 ];
-const PARTS: [&str; 5] = [
+const PARTS: [&str; 7] = [
+    "guests/team-app",
+    "guests/team-app-v2",
     "releases",
     "guests/class-app",
     "guests/class-app-v2",
@@ -114,9 +116,11 @@ impl Tree {
     /// As before anybody has read the renames.
     pub fn nobody_has_read(&self) {
         let mut manifest: Value = serde_json::from_slice(&self.read(MANIFESTS[1])).unwrap();
-        for rename in manifest["operation_renames"].as_array_mut().unwrap() {
-            for field in ["reviewed_by", "reviewed_at"] {
-                rename.as_object_mut().unwrap().remove(field);
+        for list in ["operation_renames", "label_renames"] {
+            for rename in manifest[list].as_array_mut().unwrap() {
+                for field in ["reviewed_by", "reviewed_at"] {
+                    rename.as_object_mut().unwrap().remove(field);
+                }
             }
         }
         self.write(MANIFESTS[1], &serde_json::to_vec_pretty(&manifest).unwrap());

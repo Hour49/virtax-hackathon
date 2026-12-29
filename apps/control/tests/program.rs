@@ -3,6 +3,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+use control::wiring::alone::Alone;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -12,6 +13,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use tempfile::TempDir;
 
 const OFFLINE: &str = include_str!("../profiles/offline.json");
 
@@ -25,18 +27,16 @@ impl Drop for Program {
     }
 }
 
-fn profile(name: &str, text: &str) -> PathBuf {
-    let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    fs::write(&file, text).unwrap();
-    file
+/// Empty, and of this test only: another run in the same target folder can go on at the same time. It is gone after the
+/// test, also when that fails.
+fn own_folder() -> TempDir {
+    tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap()
 }
 
-/// Empty, and of this run only.
-fn own_folder(name: &str) -> PathBuf {
-    let folder = format!("{name}-{}", std::process::id());
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(folder);
-    fs::create_dir(&folder).unwrap();
-    folder
+fn profile(folder: &TempDir, name: &str, text: &str) -> PathBuf {
+    let file = folder.path().join(name);
+    fs::write(&file, text).unwrap();
+    file
 }
 
 /// Without any variable of ours, so that a key on this computer changes nothing.
@@ -250,7 +250,8 @@ fn starts(name: &str) -> Started {
     let text = OFFLINE
         .replace("127.0.0.1:8080", "127.0.0.1:0")
         .replace("127.0.0.1:8081", "127.0.0.1:0");
-    let mut command = control(&profile(name, &text));
+    let folder = own_folder();
+    let mut command = control(&profile(&folder, name, &text));
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     let mut ready = String::new();
     let mut output = BufReader::new(program.0.stdout.take().unwrap());
@@ -359,10 +360,10 @@ fn in_the_offline_profile_the_owner_begins_an_update_and_sees_it_on_the_map() {
 fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let silent = Silent::new();
     let public = free_address();
-    let folder = own_folder("silent");
-    let mut settings = silent.settings(&folder.join("ledger.sqlite"));
+    let folder = own_folder();
+    let mut settings = silent.settings(&folder.path().join("ledger.sqlite"));
     settings["public_address"] = public.clone().into();
-    let file = profile("live-silent.json", &settings.to_string());
+    let file = profile(&folder, "live-silent.json", &settings.to_string());
     let mut command = with_secrets(control(&file));
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     let _called = silent.is_called_by(&mut program);
@@ -387,7 +388,6 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let mut output = program.0.stdout.take().unwrap();
     output.read_to_string(&mut said).unwrap();
     assert_eq!(said, "", "it was never ready");
-    fs::remove_dir_all(folder).unwrap();
 }
 
 /// Each start finishes or takes back what is open in the ledger, so a second program would do that with the
@@ -395,15 +395,16 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
 #[test]
 fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended() {
     let silent = Silent::new();
-    let folder = own_folder("one-ledger");
-    let (ledger, link) = (folder.join("ledger.sqlite"), folder.join("link.sqlite"));
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let link = folder.path().join("link.sqlite");
     symlink(&ledger, &link).unwrap();
     // The same profile twice, so its address is taken too. The answer has to be about the ledger all the same.
     let mut settings = silent.settings(&ledger);
     settings["public_address"] = free_address().into();
-    let by_name = profile("live-one-ledger.json", &settings.to_string());
+    let by_name = profile(&folder, "live-one-ledger.json", &settings.to_string());
     let by_link = silent.settings(&link).to_string();
-    let by_link = profile("live-one-ledger-link.json", &by_link);
+    let by_link = profile(&folder, "live-one-ledger-link.json", &by_link);
     let starts = |program: &str, profile: &PathBuf| {
         let mut command = Command::new(program);
         command.arg(profile).env_clear();
@@ -451,13 +452,107 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
     let (third, _called) = runs(first_database);
     refused(control, &by_name, &ledger);
     drop(third);
-    fs::remove_dir_all(folder).unwrap();
+}
+
+/// The program of the live update takes the place of `control`, so the same holds for it. Its two ways to write into the
+/// ledger end at once, and say why.
+#[test]
+fn the_program_of_the_live_update_is_refused_while_another_one_has_the_ledger() {
+    // cargo builds the examples with all the tests, but names them to nobody. `--test program` alone builds none, and
+    // then this can start an old one: run what the message below says first.
+    let ours = std::env::current_exe().unwrap();
+    let mut places = ours
+        .ancestors()
+        .map(|one| one.join("examples/golden-2-live"));
+    let live = places.find(|one| one.is_file());
+    let live = live.expect("build it first: cargo build -p control --example golden-2-live");
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-update.json", &settings);
+    let _another = Alone::with(&ledger).unwrap();
+    let hint = "Is it an old one? cargo build -p control --example golden-2-live";
+    for what in ["serves", "wishes"] {
+        let mut command = Command::new(&live);
+        command.env_clear().arg(&profile).arg(what);
+        command.arg(folder.path().join("file")).stdin(Stdio::null());
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut program = Program(with_secrets(command).spawn().unwrap());
+        // virtax never answers, so without the lock `serves` would stay there.
+        while program.0.try_wait().unwrap().is_none() {
+            assert!(
+                silent.virtax.accept().is_err(),
+                "{what} asked virtax. {hint}"
+            );
+            std::thread::yield_now();
+        }
+        let mut error = String::new();
+        let mut output = program.0.stderr.take().unwrap();
+        output.read_to_string(&mut error).unwrap();
+        let code = program.0.wait().unwrap().code();
+        assert_eq!(code, Some(1), "{what}: {error}{hint}");
+        let sentence = format!("the ledger {} is in use", ledger.display());
+        assert!(error.starts_with(&sentence), "{what}: {error}{hint}");
+    }
+}
+
+/// Its databases are from that program too. This one can't read the people in them, so each page would fail.
+#[test]
+fn a_ledger_of_an_older_program_stops_the_start_and_stays_as_it_is() {
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let format_1 = include_str!("../../../crates/adapters/sqlite/src/schema.sql");
+    let old = rusqlite::Connection::open(&ledger).unwrap();
+    old.execute_batch(format_1).unwrap();
+    old.close().unwrap();
+    let before = fs::read(&ledger).unwrap();
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-old-ledger.json", &settings);
+    for program in [
+        env!("CARGO_BIN_EXE_control"),
+        env!("CARGO_BIN_EXE_first-database"),
+    ] {
+        let mut command = Command::new(program);
+        command.arg(&profile).env_clear();
+        let output = with_secrets(command).output().unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(1), "{program}: {error}");
+        assert_eq!(output.stdout, b"", "{program} is not ready");
+        let sentence = format!("the ledger {} is from an older control", ledger.display());
+        // And what to do.
+        for part in [sentence.as_str(), "`ledger_file`", "first-database"] {
+            assert!(error.contains(part), "{part}: {program}: {error}");
+        }
+        assert!(fs::read(&ledger).unwrap() == before, "{program} changed it");
+        assert!(silent.virtax.accept().is_err(), "{program} asked virtax");
+    }
+}
+
+/// No `control` has ever made such a file: `ledger_file` names a wrong one.
+#[test]
+fn a_file_of_another_program_is_not_called_an_older_ledger() {
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("notes.sqlite");
+    let other = rusqlite::Connection::open(&ledger).unwrap();
+    other.execute_batch("CREATE TABLE notes (text)").unwrap();
+    other.close().unwrap();
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-not-a-ledger.json", &settings);
+    let output = with_secrets(control(&profile)).output().unwrap();
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{error}");
+    assert!(error.contains("no connection to the ledger"), "{error}");
+    assert!(!error.contains("older control"), "{error}");
 }
 
 #[test]
 fn a_wrong_start_names_the_setting() {
     let text = OFFLINE.replace("\"host\"", "\"hots\"");
-    let output = control(&profile("offline-wrong.json", &text)).output();
+    let folder = own_folder();
+    let output = control(&profile(&folder, "offline-wrong.json", &text)).output();
     let output = output.unwrap();
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
@@ -470,6 +565,7 @@ fn a_wrong_start_names_the_setting() {
 fn a_port_that_is_taken_is_named_with_what_to_do() {
     let other = TcpListener::bind("127.0.0.1:0").unwrap();
     let taken = other.local_addr().unwrap().to_string();
+    let folder = own_folder();
     for setting in ["public_address", "data_address"] {
         let mut settings: serde_json::Value = serde_json::from_str(OFFLINE).unwrap();
         for one in ["public_address", "data_address"] {
@@ -477,7 +573,7 @@ fn a_port_that_is_taken_is_named_with_what_to_do() {
         }
         settings[setting] = taken.clone().into();
         let text = settings.to_string();
-        let file = profile(&format!("offline-taken-{setting}.json"), &text);
+        let file = profile(&folder, &format!("offline-taken-{setting}.json"), &text);
         let output = control(&file).output().unwrap();
         assert_eq!(output.status.code(), Some(1));
         assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
@@ -499,7 +595,8 @@ fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
     let text = OFFLINE.replace("127.0.0.1:8080", "192.0.2.1:8080");
     // Plain http is only for this computer.
     let text = text.replace("\"http\"", "\"https\"");
-    let output = control(&profile("offline-foreign.json", &text)).output();
+    let folder = own_folder();
+    let output = control(&profile(&folder, "offline-foreign.json", &text)).output();
     let output = output.unwrap();
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
@@ -513,7 +610,8 @@ fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
 #[test]
 fn a_secret_that_is_not_text_does_not_fit() {
     let live = include_str!("../profiles/live.json");
-    let mut command = control(&profile("live-odd-secret.json", live));
+    let folder = own_folder();
+    let mut command = control(&profile(&folder, "live-odd-secret.json", live));
     command.env("CONTROL_DOORMAN_KEY", OsStr::from_bytes(&[0xff; 40]));
     let output = command.output().unwrap();
     assert_eq!(output.status.code(), Some(1));

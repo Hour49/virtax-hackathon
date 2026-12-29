@@ -2,7 +2,7 @@
 //! machine does. `apps/control` connects the two sides.
 
 use crate::Answer;
-use crate::formats::change::{Change, SourceFile};
+use crate::formats::change::Change;
 use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, FieldName, OperationKind, OperationName};
@@ -110,6 +110,10 @@ pub enum CheckError {
     /// one can repair that.
     #[error("the check cannot be used on this page: {why}")]
     NotTyped { why: String },
+    /// Something of ours failed before anybody opened a page, so no version can have caused it. The comparison
+    /// says this if it can't learn who is in the school.
+    #[error(transparent)]
+    NotBegun(StoreError),
     #[error(transparent)]
     Visit(#[from] VisitError),
 }
@@ -135,7 +139,7 @@ pub struct RebuildOrder {
     /// same broken answer again.
     pub try_number: u8,
     /// `None` on the first try, also after a merge that did not fit: the old change was right, for the older
-    /// release.
+    /// release. On a later one too, if all tries before it ended without an answer (`NoBuild::NoAnswer`).
     pub last_failure: Option<LastFailure>,
 }
 
@@ -155,22 +159,23 @@ pub enum LastFailure {
     NotUsable { why: String },
     /// Its own check passed, and something else did not: the checks of its parent, the owner's checks, or
     /// the comparison with the old release. It names the page and what kind of thing differs. It has no
-    /// text from a page, because that can be about a real person.
+    /// text from a page, because that can be about a real person. Or its check doesn't fit the labels of the
+    /// new release, so nothing was built.
     OtherTest { why: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rebuilt {
+    /// It fits the files of the new parent. Whoever asked makes the new files from it (`crate::files`), so nobody
+    /// can publish a file that the change does not make.
     pub change: Change,
-    /// Every file that the change makes or changes, whole, as it is afterwards on the new parent. One that ends
-    /// up as it was is not in here.
-    pub files: Vec<SourceFile>,
     pub made_by: MadeBy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RebuildError {
-    /// The answer breaks the format, or one of its blocks does not fit. It counts as a try.
+    /// The answer breaks the format, or one of its blocks does not fit. Or nobody was asked: the files of the new
+    /// parent can't be made again, are too large for the AI, or are no text. It counts as a try.
     #[error("the change cannot be used: {why}")]
     NotUsable { why: String },
     /// `ModelError` says which of them count as a try.

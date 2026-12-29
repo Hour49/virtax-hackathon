@@ -10,11 +10,13 @@
 
 mod after_update;
 mod around;
+mod back;
 mod browser;
 mod door;
 mod forms;
 mod hop;
 mod name;
+mod open_again;
 mod sentence;
 mod sign_in;
 #[path = "../router/stage.rs"]
@@ -25,6 +27,7 @@ mod trial;
 mod watch;
 mod who_is_who;
 mod whose;
+mod widget;
 mod wish_news;
 mod words;
 

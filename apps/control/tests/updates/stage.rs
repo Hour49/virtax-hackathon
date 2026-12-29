@@ -5,6 +5,7 @@ use control::shell::work::{Background, WorkState};
 use control::updates::{LOOK, OwnersUpdate, Run, Standing};
 use std::collections::VecDeque;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -22,11 +23,25 @@ pub enum Piece {
     Says(Now),
     /// It runs until the test lets it end.
     Runs(Now),
+    /// The same, but before that it takes a copy, until the test lets that end.
+    CopiesAndRuns(Now),
     Panics,
+}
+
+/// What the run answers when it is asked if people wait.
+#[derive(Clone, Copy, Default)]
+pub enum Door {
+    #[default]
+    Open,
+    Closed,
+    /// The ledger is away: it says so, or nothing at all.
+    NobodyKnows,
+    Hangs,
 }
 
 #[derive(Default)]
 pub struct Script {
+    pub door: Mutex<Door>,
     pieces: Mutex<VecDeque<Piece>>,
     /// What was asked, in order. `ended` and `cut off` are about a piece that runs.
     said: Mutex<Vec<String>>,
@@ -34,6 +49,7 @@ pub struct Script {
     /// The answer to each `stop`, `owner_says` and `go_without_the_owner`.
     pub refuses: Mutex<Option<NotDone>>,
     lets_end: Notify,
+    is_pausing: AtomicBool,
 }
 
 struct Cut<'a>(&'a Script, bool);
@@ -63,9 +79,9 @@ impl Script {
 }
 
 impl Run for Script {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         let state = self.state.lock().unwrap().clone();
-        Box::pin(async move { state.transpose() })
+        Box::pin(async move { Ok(state.transpose()?.map(|state| (update(), state))) })
     }
 
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun> {
@@ -83,12 +99,38 @@ impl Run for Script {
                 None => Now::NoUpdate,
                 Some(Piece::Says(now)) => now,
                 Some(Piece::Panics) => panic!("a mistake of ours"),
+                Some(Piece::CopiesAndRuns(now)) => {
+                    let mut cut = Cut(self, false);
+                    self.is_pausing.store(true, Ordering::Relaxed);
+                    self.lets_end.notified().await;
+                    self.is_pausing.store(false, Ordering::Relaxed);
+                    self.note("the copy is over");
+                    self.lets_end.notified().await;
+                    cut.1 = true;
+                    now
+                }
                 Some(Piece::Runs(now)) => {
                     let mut cut = Cut(self, false);
                     self.lets_end.notified().await;
                     cut.1 = true;
                     now
                 }
+            }
+        })
+    }
+
+    fn is_pausing(&self) -> bool {
+        self.is_pausing.load(Ordering::Relaxed)
+    }
+
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        let door = *self.door.lock().unwrap();
+        Box::pin(async move {
+            match door {
+                Door::Open => Ok(false),
+                Door::Closed => Ok(true),
+                Door::NobodyKnows => Err(LedgerError::Missing),
+                Door::Hangs => std::future::pending().await,
             }
         })
     }
@@ -230,6 +272,7 @@ pub fn is_fine() -> OwnerSays {
         build: build(),
         by: person("owner-1"),
         is_fine: true,
+        also_unseen: false,
     }
 }
 

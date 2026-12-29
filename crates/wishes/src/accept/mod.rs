@@ -9,7 +9,9 @@ mod steps;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::build::{Builder, Card, End, NotNoticed, NotYet, OwnerChecks};
+use crate::kind::Kind;
+use crate::owner::ForOwner;
 use ports::{later, refused};
 use settle::is_accepted;
 use std::collections::BTreeMap;
@@ -51,8 +53,8 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
-/// what the AI wrote.
+/// All that the page shows before a yes. All but the first two come from `Checked`. Don't log it: `Debug`
+/// shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
     pub wish: VersionId,
@@ -60,10 +62,13 @@ pub struct Trying {
     pub says: String,
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// Each is text and not markup.
+    pub cards: Vec<Card>,
+    pub owner_checks: OwnerChecks,
 }
 
-/// The text is what the person reads. `why` is for the owner. It can quote what the AI wrote, so a log gets
-/// only the kind of the problem.
+/// The text is what the person reads. `why` can quote what the AI wrote, so a log gets only the kind of the
+/// problem, and the owner reads only the `reason`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Problem {
     /// Also for somebody else's wish.
@@ -75,7 +80,7 @@ pub enum Problem {
     #[error("You are trying another wish. Say yes or no to it first.")]
     OtherTrial,
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
-    Owner { why: String },
+    Owner { reason: ForOwner, why: String },
     #[error("One moment, we are updating. Please try again.")]
     Updating,
     /// The trial goes on.
@@ -84,7 +89,11 @@ pub enum Problem {
     /// Our own side is in trouble. `Trials::tidy` goes on with a start that the ledger has, and with an
     /// answer that the row has. Everything else is forgotten, so the person has to send it again.
     #[error("We can't do this right now. Please try again in a minute.")]
-    Later { why: String },
+    Later {
+        /// This may go into a log.
+        kind: Kind,
+        why: String,
+    },
 }
 
 /// Lets people try their checked versions, and keep them or not. The program has only one of these: it
@@ -189,10 +198,7 @@ impl Trials {
     /// The first answer counts, and a yes after the time counts as none.
     pub async fn yes(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
         let (asked, epoch) = self.trial(person, wish).await?;
-        let accept = AccessChange::Accept {
-            epoch,
-            copy_records: None,
-        };
+        let accept = AccessChange::Accept { epoch };
         match self.ports.change(person, &accept).await {
             // If the trial is over, the row says how it ended.
             Ok(_)
@@ -222,7 +228,10 @@ impl Trials {
             ports.end_trial(person, epoch).await?;
             row = ports.row(person).await?;
         }
-        ports.write_down_yes(row.version()).await.map_err(later)?;
+        ports
+            .write_down_yes(person, row.version())
+            .await
+            .map_err(later)?;
         if row.version() == to {
             return Ok(());
         }
@@ -360,9 +369,15 @@ impl Trials {
         match self.builder.go_on(&record.id).await {
             Ok(End::Checked(checked)) => Ok(Asked::new(record, *checked)),
             Ok(End::No(_)) | Err(NotYet::NoSuchWish) => Err(Problem::NoSuchWish),
-            Err(NotYet::Later { why }) => Err(Problem::Later { why }),
+            Err(NotYet::Later { why }) => Err(Problem::Later {
+                kind: "the builder can't go on",
+                why,
+            }),
             Err(NotYet::Ledger(error)) => Err(later(error)),
-            Err(error @ NotYet::Running) => Err(later(error)),
+            Err(error @ NotYet::Running) => Err(Problem::Later {
+                kind: "somebody else works on it",
+                why: error.to_string(),
+            }),
         }
     }
 
@@ -381,6 +396,16 @@ impl Trials {
     }
 }
 
+/// Why a wish that passed its check has ended before anybody tried it, for whoever has only the ledger. The outer
+/// error: we can't know that now.
+pub async fn ended(ledger: &dyn Ledger, wish: &VersionId) -> Result<Result<(), Problem>, Problem> {
+    let operation = ledger.operation(&steps::id(wish)?).await.map_err(later)?;
+    Ok(match operation.as_ref().map(Said::read).transpose()? {
+        Some(Said::Ended(reason)) => Err(reason.into()),
+        Some(Said::Nothing | Said::Begun(..)) | None => Ok(()),
+    })
+}
+
 /// It reads the rows and writes only into the ledger.
 impl OpenYeses for Trials {
     fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
@@ -388,8 +413,8 @@ impl OpenYeses for Trials {
             let everyone = self.ports.store.everyone(&World::Live).await;
             let everyone = everyone.map_err(YesNotWritten::NotRead)?;
             let mut first = Ok(());
-            for (_, row) in &everyone {
-                first = first.and(self.ports.write_down_yes(row.version()).await);
+            for (person, row) in &everyone {
+                first = first.and(self.ports.write_down_yes(person, row.version()).await);
             }
             first.map_err(|error| YesNotWritten::NotStored {
                 why: error.to_string(),

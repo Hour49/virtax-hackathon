@@ -1,7 +1,7 @@
 //! What the run hears about a comparison. The place goes to the AI and into the log.
 
 use super::kept::differs;
-use super::{FIRST, PAGES_OF_THE_CHECK};
+use super::{FIRST, FROM_THE_CHECK, PAGES_OF_THE_CHECK};
 use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, StepKey, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{Compared, Itself};
@@ -36,6 +36,7 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
             | Gap::NothingToCompare
             | Gap::MissingStep
             | Gap::CutOffRun
+            | Gap::FullRun
             | Gap::MissingRun
             | Gap::ControlsDiffer
             | Gap::TooMuch
@@ -53,10 +54,26 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         differs: (verdict == Said::LooksDifferent).then(|| differs(input, comparison)),
         not_seen: NotSeen {
             pages: unreached.unwrap_or_default(),
+            check_step: is_known.then(|| first_undone(input)).flatten(),
             // Whoever planned the journeys knows which ones were left out.
             ..NotSeen::default()
         },
     })
+}
+
+/// The first step of the wish's own check that no world could do. What comes after it can't be done because of it.
+fn first_undone(input: &CompareInput) -> Option<String> {
+    let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
+    let nobody_could = |key: &&StepKey| {
+        let mut its = runs.iter().map(|run| run.steps.get(*key));
+        its.all(|step| step.is_some_and(|step| !step.possible))
+    };
+    let steps = input.steps.iter();
+    let of_the_check = steps.filter(|key| key.journey.as_str() == FROM_THE_CHECK);
+    let first = of_the_check
+        .filter(nobody_could)
+        .min_by_key(|key| key.step)?;
+    Some(place_of(input, first))
 }
 
 /// What the run hears about the plain new app next to itself. Only what a second time can settle is unknown.
@@ -69,10 +86,11 @@ pub fn itself(input: &CompareInput, comparison: &Comparison) -> Result<Itself, C
         Verdict::Unsure(reason) => {
             let (is_lasting, what) = match reason.kind {
                 Gap::ControlsDiffer => (true, "it does something else the second time"),
-                Gap::TooMuch => (true, "the page is too large"),
+                Gap::TooMuch => (true, "the page is too large for our tests"),
                 Gap::Unreadable => (true, "the page is not UTF-8"),
                 Gap::NotShown => (true, "nobody would see this answer"),
                 Gap::NoAnswer | Gap::SilentVersion => (false, "no answer in time"),
+                Gap::FullRun => (true, "all pages together are too large for our tests"),
                 Gap::MissingStep | Gap::CutOffRun | Gap::MissingRun => (false, "it was cut off"),
                 Gap::BadRenames => return Err(ours("the list of renames of the release")),
                 Gap::BadSelector => return Err(ours("the list of shared parts of the app")),
@@ -95,6 +113,7 @@ fn look(kind: Look) -> &'static str {
     match kind {
         Look::Noise => "it shows something else the second time",
         Look::LooksDifferent => "it looks different the second time",
+        Look::ReadInPieces => "it reads a list in smaller pieces the second time",
     }
 }
 
@@ -110,6 +129,7 @@ fn words(fault: Fault) -> &'static str {
         Fault::Headers => "other headers",
         Fault::Styles => "another style file",
         Fault::Content => "other content",
+        Fault::Names => "it names a person, maybe only in its source, whom nobody else names here",
         Fault::Reads => "it reads other data",
         Fault::Saves => "it saves something else",
         Fault::Status => "another status",

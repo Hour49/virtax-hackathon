@@ -1,14 +1,14 @@
 //! The `offline` profile: every port is a fake. An update from `offline-1` to `offline-2` goes all the way.
 
 use super::live::{FOR_A_COPY, FOR_A_SWITCH, Limit};
-use super::{Mounted, Parts, Ports, WiringError, mount, not_connected, random};
+use super::package::{AppPackage, Hosted, check_runner};
+use super::{Mounted, Parts, Ports, WiringError, mount_app, random};
 use crate::router;
 use crate::shell::settings::LiveSchool;
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::fmt::Display;
 use std::sync::Arc;
-use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
 use yours_core::formats::change::FilePath;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -49,10 +49,18 @@ pub(super) async fn connect(
     router: router::Settings,
     owners: Vec<PersonId>,
     school: LiveSchool,
+    package: Option<Arc<AppPackage>>,
 ) -> Result<Parts, WiringError> {
-    let fakes = Fakes::new(school).await?;
-    let releases = fakes.releases().await?;
-    let mut mounted = mount(fakes.ports(), router, owners, random()?).await?;
+    let fakes = Fakes::new(school, package).await?;
+    let releases = Arc::new(fakes.releases().await?);
+    let mut mounted = mount_app(
+        fakes.ports(releases.clone()),
+        router,
+        owners,
+        random()?,
+        fakes.hosted(),
+    )
+    .await?;
     let updates = Arc::new(fakes.updates(&mounted, releases).await?);
     let owners_update = mounted.connect_updates(updates.clone(), fakes.platform.clone());
     Ok(Parts {
@@ -63,10 +71,12 @@ pub(super) async fn connect(
         owners_update: Some(owners_update),
         ledger: fakes.ledger.clone(),
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
+        contracts: fakes.package.map(|package| package.contracts.clone()),
     })
 }
 
 struct Fakes {
+    package: Option<Arc<AppPackage>>,
     live: Arc<FakeLive>,
     ledger: Arc<FakeLedger>,
     clock: Arc<FakeClock>,
@@ -74,30 +84,47 @@ struct Fakes {
     platform: Arc<FakePlatform>,
     database: Arc<FakeDatabase>,
     fleet: Arc<FakeFleet>,
+    /// The one of the whole program, for wishes and for updates.
+    connections: Arc<FakeConnections>,
     /// The run of an update writes them, and the owner's page shows them.
     kept: Arc<FakeKeptPages>,
     runner: Arc<Runner>,
 }
 
 impl Fakes {
-    async fn new(school: LiveSchool) -> Result<Self, WiringError> {
+    async fn new(
+        school: LiveSchool,
+        package: Option<Arc<AppPackage>>,
+    ) -> Result<Self, WiringError> {
         let release = ReleaseId::new(FIRST).map_err(wrong)?;
         let time = Time::from_seconds(1_798_027_200).map_err(wrong)?;
         let school = match school {
             LiveSchool::Test => School::invented(),
             LiveSchool::Demo => School::for_the_demo(),
         };
-        let live = Arc::new(FakeLive::new(school, release));
+        let live = Arc::new(FakeLive::new(school, release.clone()));
+        if let Some(package) = &package {
+            live.add_app(
+                World::Live,
+                package.contracts.clone(),
+                &package.data,
+                release,
+            );
+        }
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(time));
         let platform = Arc::new(FakePlatform::default());
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.map_err(wrong)?);
+        let connections = FakeConnections::new(platform.clone(), live.clone());
+        connections.starts_with(World::Live, database.machine().await.map_err(wrong)?);
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
             .with_live(live.clone())
             .with_database(database.clone());
         Ok(Self {
+            package,
             fleet: Arc::new(fleet),
+            connections: Arc::new(connections),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ids: Arc::default(),
             kept: Arc::default(),
@@ -109,15 +136,24 @@ impl Fakes {
         })
     }
 
-    fn ports(&self) -> Ports {
+    fn hosted(&self) -> Option<Hosted> {
+        self.package.clone().map(|package| Hosted {
+            package,
+            store: self.live.clone(),
+        })
+    }
+
+    fn ports(&self, releases: Arc<FakeReleases>) -> Ports {
         Ports {
             live: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: self.kept.clone(),
+            releases,
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: self.runner.clone(),
@@ -135,8 +171,15 @@ impl Fakes {
 
         let (app, title) = (self::app('1')?, "The offline app, release 2");
         self.add_app(&app, title)?;
-        let person = School::invented().people.into_iter().next();
-        let person = person.ok_or(WiringError::OfflineSeed)?.id;
+        let person = match &self.package {
+            Some(package) => package.data.people().map(|(id, _)| id).next(),
+            None => School::invented()
+                .people
+                .into_iter()
+                .next()
+                .map(|one| one.id),
+        };
+        let person = person.ok_or(WiringError::OfflineSeed)?;
         let check = json!({
             "version": 1,
             "names": { "links": [], "headings": [], "labels": [], "records": [] },
@@ -156,6 +199,8 @@ impl Fakes {
             contract: 1.try_into().map_err(wrong)?,
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
+            endless_pages: [].into(),
         });
         Ok(releases)
     }
@@ -175,11 +220,8 @@ impl Fakes {
     async fn updates(
         &self,
         mounted: &Mounted,
-        releases: FakeReleases,
+        releases: Arc<FakeReleases>,
     ) -> Result<Updates, WiringError> {
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
-        let machine = self.database.machine().await.map_err(wrong)?;
-        connections.starts_with(World::Live, machine);
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
             runner: self.runner.clone(),
@@ -189,7 +231,7 @@ impl Fakes {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: self.connections.clone(),
             schools: Arc::new(self.schools()?),
             limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
@@ -207,8 +249,7 @@ impl Fakes {
             limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause,
         });
-        let checks = CheckRunner::new(mounted.observations.clone());
-        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+        let checks = check_runner(self.package.as_deref(), mounted.observations.clone())?;
         let build = Rebuilder::new(rebuild::Ports {
             fleet: self.fleet.clone(),
             workspace: self.platform.clone(),
@@ -219,7 +260,7 @@ impl Fakes {
             live: self.live.clone(),
             release: self.live.clone(),
             fleet: self.fleet.clone(),
-            releases: Arc::new(releases),
+            releases,
             build: Arc::new(build),
             checks: Arc::new(checks),
             four_way: Arc::new(FakeFourWay::all_same()),
@@ -243,19 +284,37 @@ impl Fakes {
             machines: self.platform.clone(),
             networks: self.platform.clone(),
             disks: self.platform.clone(),
-            filler: Arc::new(Filled),
+            filler: Arc::new(Filled(self.database.clone(), self.package.clone())),
             image,
             size: SIZE,
         }))
     }
 }
 
-/// `FakeLive` brings the invented school with it.
-struct Filled;
+/// Tells the fake database what is in the machine.
+struct Filled(Arc<FakeDatabase>, Option<Arc<AppPackage>>);
 
 impl SchoolFiller for Filled {
-    fn fill<'a>(&'a self, _: &'a MachineId, _: &'a ReleaseId) -> Answer<'a, (), StepError> {
-        Box::pin(async { Ok(()) })
+    fn fill<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        release: &'a ReleaseId,
+    ) -> Answer<'a, (), StepError> {
+        Box::pin(async move {
+            // The second release changes no data here, so both have the same school.
+            let school = FakeLive::new(School::invented(), release.clone());
+            if let Some(package) = &self.1 {
+                let (contracts, release) = (package.contracts.clone(), release.clone());
+                school.add_app(World::Live, contracts, &package.data, release);
+            }
+            let rows = school
+                .point(&World::Live)
+                .map_err(|error| StepError::Failed {
+                    why: error.to_string(),
+                })?;
+            self.0.add_school(machine.clone(), rows);
+            Ok(())
+        })
     }
 }
 

@@ -9,7 +9,7 @@ use yours_core::formats::check::{
     SceneNumber, Status, Step, StepKind, StepNumber,
 };
 use yours_core::formats::{FormatOne, Route};
-use yours_core::ids::FamilyId;
+use yours_core::ids::{FamilyId, PersonId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{self, DialError, Method, PageRequest};
 use yours_core::ports::versions::{
@@ -35,6 +35,20 @@ impl Runner {
     /// Reads the app's names and the test people from `contracts/`. Both files are built in.
     pub fn new(observations: Arc<dyn Observations>) -> Result<Self, serde_json::Error> {
         let known = Known::read()?;
+        Ok(Self {
+            known,
+            observations,
+        })
+    }
+
+    /// For the app of a package: the names that it keeps, as documents like `contracts/check/app-names.json`, one for each
+    /// of its contracts, and the people of its test data. Nothing of the class app is known then.
+    pub fn of<'a>(
+        names: impl IntoIterator<Item = &'a str>,
+        people: impl IntoIterator<Item = PersonId>,
+        observations: Arc<dyn Observations>,
+    ) -> Result<Self, serde_json::Error> {
+        let known = Known::of(names, people)?;
         Ok(Self {
             known,
             observations,
@@ -89,6 +103,11 @@ impl Screen {
             destination(&self.path, address)
         };
         to.ok_or(FailureReason::RequestFailed)
+    }
+
+    /// From 500 on, the router shows people our own page, so nobody ever sees this one.
+    fn is_seen(&self) -> bool {
+        self.status.is_none_or(|status| u64::from(status) < 500)
     }
 }
 
@@ -191,6 +210,10 @@ impl<'a> Play<'a> {
                 Request::Post(screen.destination(form.address)?, form.body)
             }
         };
+        // Nobody can click on a page that they never see.
+        if !matches!(action, Action::Open(_)) && !screen.is_seen() {
+            return Err(FailureReason::ExpectationFailed.into());
+        }
         self.go(request).await
     }
 
@@ -208,7 +231,7 @@ impl<'a> Play<'a> {
                 return Ok(Screen {
                     path,
                     status: Some(status),
-                    page: page.map_err(|TooMuch| FailureReason::RequestFailed)?,
+                    page: page.map_err(|TooMuch| FailureReason::PageTooLarge)?,
                 });
             };
             // These two ask to send the form again.
@@ -248,10 +271,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(
-                VisitError::NotShown { .. }
-                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
-            ) => Err(FailureReason::RequestFailed.into()),
+            Err(VisitError::Dial(DialError::TooLarge)) => Err(FailureReason::PageTooLarge.into()),
+            Err(VisitError::NotShown { .. } | VisitError::Dial(DialError::NoAnswer { .. })) => {
+                Err(FailureReason::RequestFailed.into())
+            }
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })
@@ -298,7 +321,12 @@ impl<'a> Play<'a> {
                 saved.ok_or(FailureReason::RecordNotFound)? == *equals.as_json()
             }
         };
-        if holds {
+        // Nothing counts on a page that nobody sees, also not that something is missing.
+        let asks_elsewhere = matches!(
+            expected,
+            Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }
+        );
+        if holds && (screen.is_seen() || asks_elsewhere) {
             Ok(())
         } else {
             Err(FailureReason::ExpectationFailed.into())

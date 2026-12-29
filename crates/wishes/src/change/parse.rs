@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::str::SplitTerminator;
+use yours_core::files::quote;
 use yours_core::formats::change::{Block, Change, FilePath, MAX_CHANGE};
 use yours_core::text::Text;
 
@@ -181,9 +182,4 @@ fn is_keyword(line: &str) -> bool {
         "CHANGE 1" | "SEARCH" | "REPLACE" | "CONTENT" | "END" | "DONE"
     ) || line.starts_with("FILE ")
         || line.starts_with("NEW ")
-}
-
-/// What an error repeats of a text. A long line would flood the prompt.
-pub(super) fn quote(text: &str) -> String {
-    text.chars().take(80).collect()
 }

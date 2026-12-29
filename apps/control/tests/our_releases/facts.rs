@@ -4,16 +4,20 @@
 use crate::tree::Tree;
 use control::wiring::facts::{Comparing, WithFacts};
 use control::wiring::releases::ReleaseFolder;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use yours_core::formats::check::Action;
+use yours_core::formats::check::{Action, Step};
 use yours_core::ports::updates::{FourWay, ReleaseError, Releases};
+use yours_core::ports::versions::CheckError;
 use yours_testkit::answers::FakeObservations;
 use yours_testkit::build::{person, release, school_time};
+use yours_testkit::live::FakeLive;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_updates::compare::compare;
 use yours_updates::record::AppFacts;
 
 const OURS: [&str; 2] = ["release-1", "release-2"];
@@ -148,6 +152,74 @@ async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
     }
 }
 
+/// The run gets it with the release that comes, and no version has a say in it.
+#[tokio::test]
+async fn what_the_owner_calls_endless_comes_with_the_release() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let id = release("release-2");
+    let endless = async || WithFacts(folder.clone()).release(&id).await;
+    // Nothing of the class app goes on without an end.
+    assert_eq!(endless().await.unwrap().endless_pages, BTreeSet::new());
+
+    let file = releases.join("release-2.facts.json");
+    let mut facts: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    facts["endless_pages"] = json!(["/messages"]);
+    fs::write(&file, facts.to_string()).unwrap();
+    let named = BTreeSet::from(["/messages".to_owned()]);
+    assert_eq!(endless().await.unwrap().endless_pages, named);
+
+    facts["endless_pages"] = json!(["/messages", "/nowhere"]);
+    fs::write(&file, facts.to_string()).unwrap();
+    let Err(ReleaseError::Damaged { why }) = endless().await else {
+        panic!("it was not refused")
+    };
+    assert!(why.contains("endless_pages, entry 2"), "{why}");
+}
+
+/// Otherwise the owner would hear it only after the copy, and the machines would have been started for nothing.
+#[tokio::test]
+async fn no_update_begins_to_a_release_with_more_steps_than_we_play() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let id = release("release-2");
+    let checks = folder.release(&id).await.unwrap().owner_checks;
+    let does = |step: &&Step| matches!(step, Step::Do(_));
+    let scenes = checks.iter().flat_map(|check| check.scenes.as_slice());
+    let of_the_checks = scenes.flat_map(|scene| scene.steps.as_slice().iter().filter(does));
+    let of_the_checks = of_the_checks.count();
+    assert!(of_the_checks > 0);
+
+    let file = releases.join("release-2.facts.json");
+    let mut facts: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let one = facts["journeys"][0].clone();
+    let who = one["scenes"][0]["as"].clone();
+    let page = facts["known_pages"][0].clone();
+    for (steps, is_over) in [(2_000, false), (2_001, true)] {
+        let opens = vec![json!({ "open": page }); steps - of_the_checks];
+        // A scene has at most 50.
+        let journeys = opens.chunks(50).enumerate().map(|(number, opens)| {
+            let mut journey = one.clone();
+            journey["id"] = json!(format!("journey-{number}"));
+            journey["scenes"] = json!([{ "as": who, "steps": opens }]);
+            journey
+        });
+        facts["journeys"] = journeys.collect();
+        fs::write(&file, facts.to_string()).unwrap();
+        let answer = WithFacts(folder.clone()).release(&id).await;
+        if !is_over {
+            assert!(answer.is_ok(), "{answer:?}");
+            continue;
+        }
+        let Err(ReleaseError::Damaged { why }) = answer else {
+            panic!("{answer:?}")
+        };
+        assert!(why.contains("2001 steps") && why.contains("2000"), "{why}");
+    }
+}
+
 /// A release can come while `control` runs, with somebody in its journeys who is in no other release.
 #[tokio::test]
 async fn who_is_in_the_journeys_is_read_for_the_release_that_comes() {
@@ -160,7 +232,9 @@ async fn who_is_in_the_journeys_is_read_for_the_release_that_comes() {
     let four_way = Comparing {
         releases: WithFacts(folder),
         observations: Arc::new(FakeObservations::default()),
+        names: Arc::new(FakeLive::default()),
         clock: Arc::new(FakeClock::new(school_time())),
+        compare,
     };
     let everybody = School::invented().people.into_iter().map(|one| one.id);
     let everybody: BTreeSet<_> = everybody.collect();
@@ -176,8 +250,10 @@ async fn who_is_in_the_journeys_is_read_for_the_release_that_comes() {
     assert_eq!(four_way.people(&first).await, Ok(everybody));
 
     fs::remove_file(&file).unwrap();
+    // The comparison asks in the same way, before anybody opens a page. So no version can have caused it.
     let not_read = four_way.people(&second).await;
-    assert!(not_read.is_err(), "{not_read:?}");
+    let is_ours = matches!(not_read, Err(CheckError::NotBegun(_)));
+    assert!(is_ours, "{not_read:?}");
 }
 
 #[test]

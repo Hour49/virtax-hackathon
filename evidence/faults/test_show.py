@@ -1,4 +1,6 @@
 """Tests the counting of show.py on made-up results: python3 evidence/faults/test_show.py"""
+import subprocess
+import sys
 import unittest
 
 import show
@@ -36,10 +38,21 @@ class Counting(unittest.TestCase):
         with self.assertRaises(SystemExit):
             seen(line("W01"), line("F01", check=(True, False)))
 
+    def test_a_version_is_stopped_by_any_test_and_by_no_question(self):
+        for fault, wanted in ((line("F01", check=(False, False)), True), (line("F01", overall="failed"), True), (line("F01", steps=ASKS, overall="asks"), False), (line("F01"), False)):
+            (row,) = show.rows({"lines": [line("W01"), fault]})
+            self.assertEqual(show.is_stopped(row), wanted, row)
+
     def test_harmless_changes_are_counted_by_what_is_said(self):
         said = show.table({"lines": [line("W01"), line("H01"), line("H02", steps=ASKS, overall="asks"), line("H03", overall="failed"), line("F01")]})
         self.assertIn("with journeys: sees 0 of 1 faults. Stops 1 of 3 harmless changes, asks about 1.", said)
         self.assertIn("No detector sees: F01.", said)
+
+    def test_without_a_file_it_says_what_it_needs(self):
+        ran = subprocess.run([sys.executable, show.__file__], capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("evidence/faults/show.py FILE", ran.stderr)
+        self.assertNotIn("Traceback", ran.stderr)
 
 
 if __name__ == "__main__":

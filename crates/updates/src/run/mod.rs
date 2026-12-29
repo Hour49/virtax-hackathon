@@ -12,6 +12,7 @@
 //! - A failure of our own costs nobody their version: its round or go is given back before `go_on` answers.
 //!   If the version can have caused it, a look at the plain new app says whose it was.
 //! - The owner is asked first. An old version that nobody needs after a yes is tested last, and a yes ends that.
+//! - Whoever saves during the tests is tested again in a new copy, before the tests are over and never later.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 pub(crate) mod asking;
@@ -20,9 +21,11 @@ mod itself;
 mod look;
 pub(crate) mod new_app;
 mod old_version;
+mod proof;
 mod record;
 mod results;
 mod rounds;
+mod since;
 mod speed;
 mod switching;
 mod tries;
@@ -54,7 +57,7 @@ use yours_core::ports::updates::{
 };
 use yours_core::ports::versions::{Checks, LastFailure, Observations};
 use yours_core::serves::World;
-use yours_core::version::{Try, UpdateRecord, UpdateState};
+use yours_core::version::{OwnerAnswer, Try, UpdateRecord, UpdateState};
 
 /// What the run works with. The copier and the switcher share one `OnePause`.
 #[derive(Clone)]
@@ -124,6 +127,8 @@ pub struct OwnerSays {
     pub build: BuildHash,
     pub by: PersonId,
     pub is_fine: bool,
+    /// Something could not be shown, and the yes is to that too. A no never has it.
+    pub also_unseen: bool,
 }
 
 /// No update has begun.
@@ -265,6 +270,20 @@ impl Updates {
         }
     }
 
+    /// The piece of work that is running keeps people waiting now: it takes a copy or switches. Let it go on at least
+    /// until that is over. It changes only while `go_on` is polled.
+    pub fn is_pausing(&self) -> bool {
+        self.parts.copier.is_pausing()
+    }
+
+    /// A copy or a switch has begun and is not over, so people may wait for their page, or to save. Only `go_on` and
+    /// `recover` let them in. Ask it after `NotNow`.
+    pub async fn keeps_people_waiting(&self) -> Result<bool, LedgerError> {
+        let open = self.parts.ledger.open_operations().await?;
+        let kinds = [crate::copy::KIND, crate::switch::KIND];
+        Ok(open.iter().any(|one| kinds.contains(&one.kind.as_str())))
+    }
+
     /// The owner's answer to a question, also while a piece of work is running. A "no" makes this try fail, and
     /// the next one gets the reason, unless its check proves nothing: then there is no next one. It may be changed
     /// until the tests are over.
@@ -273,8 +292,11 @@ impl Updates {
         let id = &answer.version;
         let says = VersionEvent::OwnerSays {
             build: answer.build.clone(),
-            by: answer.by.clone(),
-            is_fine: answer.is_fine,
+            answer: OwnerAnswer {
+                by: answer.by.clone(),
+                is_fine: answer.is_fine,
+                also_unseen: answer.also_unseen,
+            },
         };
         let mut events = vec![Event::Version(id.clone(), says)];
         let row = going.record.versions.get(id);
@@ -287,11 +309,13 @@ impl Updates {
                     "its check does not show whether it works, and the owner left it behind"
                 }
                 Some(Doubt::CheckAndPage) => {
-                    "its check does not show whether it works, a page looks different from before, and the owner \
-                     left it behind"
+                    "its check does not show whether it works, a page looks different from before or a list is read \
+                     in smaller pieces, and the owner left it behind"
                 }
-                Some(Doubt::Page) | None => {
-                    "a page looks different from before, and the owner did not want that"
+                // To what they only read, there is no "no": `apply` refuses it.
+                Some(Doubt::Page | Doubt::NobodySaw) | None => {
+                    "a page looks different from before, or a list is read in smaller pieces, and the owner did not \
+                     want that"
                 }
             };
             let why = LastFailure::OtherTest {
@@ -312,7 +336,8 @@ impl Updates {
     }
 
     /// The owner does not want to answer now. The people of these versions stay on the old one if it is
-    /// safe, and otherwise get the main app. It is refused while tests are still going on.
+    /// safe, and otherwise get the main app. It is refused while tests are still going on. If somebody has saved
+    /// something since the copy, `go_on` tests that first, and asks the owner nothing more.
     pub async fn go_without_the_owner(&self) -> Result<(), NotDone> {
         let _busy = self.busy.take().ok_or(NotDone::Busy)?;
         let (alone, mut going) = self.for_the_owner().await?;
@@ -327,8 +352,15 @@ impl Updates {
         if !open.is_empty() {
             return Err(Refused::StillTesting(open).into());
         }
-        let without_the_owner = true;
-        let next = after(&going, &[Event::Tested { without_the_owner }])?;
+        let events = match self.saved_since(&going).await {
+            Ok(Some(saved)) => vec![Event::WithoutTheOwner, saved],
+            Ok(None) => vec![Event::Tested {
+                without_the_owner: true,
+            }],
+            // The next piece looks again.
+            Err(_) => vec![Event::WithoutTheOwner],
+        };
+        let next = after(&going, &events)?;
         Ok(self.store(&alone, &mut going, next).await?)
     }
 
@@ -414,8 +446,10 @@ impl Updates {
     }
 
     /// The first thing that `plan::work` names, and last of all the tests of old versions that nobody needs after
-    /// a yes. `go_on` says that it waits for the owner when nothing else is left.
+    /// a yes. `go_on` says that it waits for the owner when nothing else is left. Without a question, whoever has
+    /// saved something since the copy is tested again before the tests are over.
     async fn next_version(&self, going: &mut Going) -> Result<Now, Halt> {
+        self.newest_copy(going).await?;
         let mut questions = Vec::new();
         let mut all = work(&going.record, &going.versions);
         all.sort_by_key(|one| match one {
@@ -461,8 +495,12 @@ impl Updates {
         if !questions.is_empty() {
             return Ok(Now::WaitsForOwner(questions));
         }
-        let without_the_owner = false;
-        let event = Event::Tested { without_the_owner };
+        let event = match self.saved_since(going).await? {
+            Some(saved) => saved,
+            None => Event::Tested {
+                without_the_owner: going.record.without_the_owner,
+            },
+        };
         let told = self.tell(going, &[event]).await;
         told.map(|()| Now::GoOn).map_err(not_now)
     }

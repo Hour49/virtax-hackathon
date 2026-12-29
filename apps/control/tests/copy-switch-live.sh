@@ -37,7 +37,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,live.ledger*} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -48,7 +48,7 @@ trap clean EXIT
 start_desk() {
     rm -f "$work/desk.in" "$work/desk.out"
     mkfifo "$work/desk.in" "$work/desk.out"
-    "$program" "$work/live.json" serves <"$work/desk.in" >"$work/desk.out" 2>>"$work/desk.said" &
+    "$program" "$work/live.json" serves "$work/saves" <"$work/desk.in" >"$work/desk.out" 2>>"$work/desk.said" &
     desk=$!
     exec {to_desk}>"$work/desk.in" {from_desk}<"$work/desk.out"
     hears ready
@@ -65,8 +65,9 @@ end_desk() { exec {to_desk}>&-; wait "$desk"; desk=''; exec {from_desk}<&-; }
 kill_desk() { kill -9 "$desk"; wait "$desk" 2>/dev/null || true; desk=''; close_desk; }
 kill_control() { kill -9 "$control"; wait "$control" 2>/dev/null || true; control=''; }
 
-start_savers() {
-    "$program" saves "$PUBLIC" "$work/saves" 2>"$work/savers.said" &
+start_savers() { # [PAUSE], after start_desk
+    # The program in the place of `control` ends when nobody has its input open any more, so they may not have it.
+    "$program" saves "$PUBLIC" "$work/saves" "$@" {to_desk}>&- {from_desk}<&- 2>"$work/savers.said" &
     savers=$!
 }
 
@@ -74,7 +75,7 @@ use_our_vm
 nobody_uses_the_vm
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example copy-switch-live
+build_control copy-switch-live
 bin=$(target_folder)/debug
 program=$bin/examples/copy-switch-live
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null

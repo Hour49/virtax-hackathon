@@ -4,6 +4,7 @@ description = "Finds what a step means on a page, and fills in forms"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

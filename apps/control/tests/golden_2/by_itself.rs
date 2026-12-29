@@ -9,6 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{Gate, ReleaseState};
+use yours_core::serves::World;
 use yours_core::version::UpdateState;
 use yours_testkit::build::release;
 use yours_updates::run::How;
@@ -19,7 +21,7 @@ const RESTARTS: Restarts = Restarts {
 };
 
 /// One run of the program. Everything that it knows about the update is in the ledger.
-fn starts(town: &Town) -> (Arc<OwnersUpdate>, Background) {
+pub fn starts(town: &Town) -> (Arc<OwnersUpdate>, Background) {
     let run = Connected {
         updates: town.updates.clone(),
         ledger: town.ledger.clone(),
@@ -43,7 +45,7 @@ async fn state(town: &Town) -> UpdateState {
     town.ledger.updates().await.unwrap()[0].state
 }
 
-async fn is_in(town: &Town, wanted: UpdateState) {
+pub async fn is_in(town: &Town, wanted: UpdateState) {
     for _ in 0..100_000 {
         if state(town).await == wanted {
             return;
@@ -129,4 +131,32 @@ async fn the_owner_stops_it_in_the_middle_of_a_test_and_nobody_is_moved() {
         }
         assert_eq!(ends(&work).await, How::Switched);
     }
+}
+
+async fn gate(town: &Town) -> Gate {
+    ReleaseState::gate(&*town.live, &World::Live).await.unwrap()
+}
+
+/// Ana has saved something since the copy, so the tests take a second one. Whoever saves waits until it is over, also if
+/// the owner stops the update meanwhile (spec 05, "Stop does not wait for a test").
+#[tokio::test(start_paused = true)]
+async fn a_stop_during_the_second_copy_is_done_when_people_can_save_again() {
+    let town = Town::new().await;
+    let (work, _background) = starts(&town);
+    work.begin(&release("release-2")).await.unwrap();
+    is_in(&town, UpdateState::Migrated).await;
+    town.saves(ANA, "during the tests").await;
+    for _ in 0..100_000 {
+        if gate(&town).await == Gate::Closed {
+            break;
+        }
+        sleep(Duration::from_millis(1)).await;
+    }
+    assert_eq!(gate(&town).await, Gate::Closed, "there was no second copy");
+    assert_eq!(state(&town).await, UpdateState::Migrated);
+    work.stop("I changed my mind").await.unwrap();
+    // The next piece of work would open it too, but only later, and not before the stop is stored.
+    assert_eq!(gate(&town).await, Gate::Open);
+    town.saves(ANA, "after the stop").await;
+    assert!(matches!(ends(&work).await, How::Stopped { .. }));
 }

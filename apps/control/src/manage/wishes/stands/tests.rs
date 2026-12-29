@@ -1,7 +1,7 @@
 //! What `tests/wishes/stands.rs` leaves open: answers that don't fit together, because one of the stores was
 //! read a moment earlier than the other.
 
-use super::{Answers, At, Became, Built, Choice, Facts, Now, Unclear};
+use super::{Answers, At, Became, Built, Choice, Facts, NotHere, Now, Unclear};
 use yours_core::access::PersonAccess;
 use yours_core::serves::AppVersion;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
@@ -28,6 +28,7 @@ fn answers(built: Built, tried: Result<Option<Stands>, Problem>) -> Answers {
         tried,
         waits: false,
         before: 0,
+        asks_if_okay: true,
     }
 }
 
@@ -38,6 +39,8 @@ fn trying(id: &str) -> Stands {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }))
 }
 
@@ -131,13 +134,31 @@ fn a_new_wish_is_not_hidden_by_a_trial_that_is_over() {
     assert_eq!(about, Some(version("clock")));
 }
 
+/// Nobody can build on the wish of somebody else yet, nor on a version that the ledger doesn't know.
+#[test]
+fn only_the_normal_app_and_their_own_can_get_a_wish() {
+    let theirs = built("steps");
+    let other = VersionRecord {
+        author: person("pupil-2"),
+        ..built("clock")
+    };
+    let versions = vec![theirs, other];
+    let refused = |uses| facts(uses, versions.clone()).not_here();
+    let taken = [AppVersion::Main, wish("steps")].map(refused);
+    assert_eq!(taken, [None, None]);
+    let refused = [wish("clock"), wish("nowhere")].map(refused);
+    assert_eq!(refused, [Some(NotHere::AnothersWish); 2]);
+}
+
 /// The time of the older one is up, and nobody has tidied up yet. "What you saved while you tried it" would be about
 /// the wrong wish.
 #[test]
 fn a_new_wish_does_not_have_the_trial_of_an_older_one() {
     let (old, new) = (at("steps", WishState::Trying), asked("clock"));
     let mut facts = facts(AppVersion::Main, vec![old.clone(), new.clone()]);
-    let row = facts.access.start_trial(old.id.clone(), school_time());
+    let row = facts
+        .access
+        .start_trial(old.id.clone(), None, school_time(), school_time());
     facts.access = row.unwrap();
     assert!(facts.is_tried(&old) && !facts.is_tried(&new));
 }
@@ -171,6 +192,8 @@ fn an_app_for_an_older_release_is_no_choice() {
         versions: [].into(),
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: true,
     };

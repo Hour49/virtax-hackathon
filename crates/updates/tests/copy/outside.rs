@@ -24,7 +24,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{DatabasePoint, FakeLive};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
@@ -204,6 +204,12 @@ impl LiveDatabase for Seam<FakeDatabase> {
     fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
         through!(self, "which machine", self.inner.machine())
     }
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        panic!("a copy lets people read, so the live database goes on")
+    }
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        panic!("a copy lets people read, so the live database goes on")
+    }
     fn go_back<'a>(&'a self, _: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
         panic!("a copy never goes back")
     }
@@ -270,6 +276,12 @@ impl Machines for Seam<FakePlatform> {
     }
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         self.inner.wake(machine)
+    }
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        through!(self, "pause", self.inner.pause(machine))
+    }
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        through!(self, "resume", self.inner.resume(machine))
     }
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         let call = Machines::remove(&*self.inner, machine);
@@ -346,8 +358,9 @@ impl Fleet for Seam<OddFleet> {
             }
             let world = self.inner.fleet.copy_world(copy).await?;
             if strange == Some(Strange::IsOpen) {
-                let id = World::Test(world.id.clone());
-                self.inner.live.open_gate(&id).await.unwrap();
+                let live = &self.inner.live;
+                let rows = live.take_from(&world.database).unwrap();
+                live.leave_in(world.database.clone(), rows.with_gate(Gate::Open));
             }
             Ok(world)
         })
@@ -360,10 +373,15 @@ impl Fleet for Seam<OddFleet> {
     }
 }
 
-pub struct FakeSchools(pub Arc<FakePlatform>);
+/// The machines, and the database that has to know what is in them.
+pub struct FakeSchools(pub Arc<FakePlatform>, pub Arc<FakeDatabase>);
 
 impl SchoolMaker for Seam<FakeSchools> {
-    fn make<'a>(&'a self, _: &'a ReleaseId, tag: &'a Tag) -> Answer<'a, MachineId, StepError> {
+    fn make<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        tag: &'a Tag,
+    ) -> Answer<'a, MachineId, StepError> {
         through!(self, "make a school", async {
             let platform = &*self.inner.0;
             let image = ImageRef::new(format!("school@sha256:{}", "f".repeat(64))).unwrap();
@@ -371,6 +389,8 @@ impl SchoolMaker for Seam<FakeSchools> {
             let network = Networks::create(platform, tag).await?;
             let machine = Machines::create(platform, &image, SIZE, &network, tag).await?;
             platform.arrived(&machine).await?;
+            let rows = DatabasePoint::of_the_school(release).unwrap();
+            self.inner.1.add_school(machine.clone(), rows);
             Ok(machine)
         })
     }

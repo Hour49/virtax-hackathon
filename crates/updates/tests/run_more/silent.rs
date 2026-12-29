@@ -3,11 +3,12 @@
 use crate::outside::until_it_ends;
 use crate::stage::{GOOD, Now, Program, Stage, Wish, a_wish};
 use yours_core::formats::check::FailureReason::{self, ExpectationFailed, RequestFailed};
+use yours_core::ids::VersionId;
 use yours_core::machine::MachineState;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::LiveStore;
 use yours_core::ports::updates::Releases;
-use yours_core::ports::versions::{CheckRun, LastFailure, VisitError};
+use yours_core::ports::versions::{CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::OldVersionSafety::Safe;
 use yours_core::version::{Part, Verdict};
@@ -39,7 +40,7 @@ fn before_the_tests_of_the_last(wishes: &[Wish]) -> (Stage, Program) {
 pub fn shows(stage: &Stage, fails: &[(u64, FailureReason)]) -> CheckRun {
     let check = stage.version("steps").build.unwrap().check;
     let fails: Vec<_> = fails.iter().map(|(step, why)| (1, *step, *why)).collect();
-    check_run(&check, &fails).unwrap()
+    check_run(check.to_run(), &fails).unwrap()
 }
 
 /// One round. The runs are, in this order, that of its own check, the same without the wish if it passed, and
@@ -208,36 +209,64 @@ fn the_first_silent_step_of_a_check_counts() {
     assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed);
 }
 
-/// The test people of the checks get the new version with the switch of the world. The copy says about
-/// everybody else what the live system says.
-#[test]
-fn only_the_test_people_get_the_new_version_in_a_test_world() {
-    let steps = a_wish("steps", &["pupil-1"], &[GOOD], None);
-    let stage = Stage::new(&[steps]);
+/// Goes on until the program ends at this call. The worlds that are there then, and the new version.
+fn worlds_at(stage: &Stage, call: &'static str) -> (Vec<World>, VersionId) {
     let program = stage.program();
     stage.begins(&program);
     while stage.record().versions.is_empty() || stage.candidate("steps").is_none() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
-    let program = stage.start(Places::hanging_at("run", Hangs::Before));
+    let program = stage.start(Places::hanging_at(call, Hangs::Before));
     run(program.updates.recover()).unwrap();
     assert_eq!(until_it_ends(program.updates.go_on()), None);
-    let new = stage.candidate("steps").unwrap().version;
     let machines = run(stage.ledger.machines()).unwrap().into_iter();
-    let mut worlds = machines.filter(|row| row.state != MachineState::Gone);
-    let world = worlds.find(|row| row.world != World::Live).unwrap().world;
-    let live = run(stage.live.everyone(&World::Live)).unwrap();
-    let there = run(stage.live.everyone(&world)).unwrap();
-    assert_eq!(live.len(), there.len());
+    let there = machines.filter(|row| row.state != MachineState::Gone && row.world != World::Live);
+    let mut worlds: Vec<_> = there.map(|row| row.world).collect();
+    worlds.sort();
+    worlds.dedup();
+    (worlds, stage.candidate("steps").unwrap().version)
+}
+
+/// In the invented school everybody uses the main app, and only the test people of the check are moved to the
+/// version. The first world is for its own check. Nobody of the live school has a wish there.
+#[test]
+fn only_the_test_people_get_the_new_version_in_a_test_world() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    let (worlds, new) = worlds_at(&stage, "run");
+    let [world] = &worlds[..] else {
+        panic!("{worlds:?}");
+    };
     let mut moved = Vec::new();
-    for ((who, before), (_, after)) in live.iter().zip(&there) {
-        if after.version() != before.version() {
-            assert_eq!(*after.version(), AppVersion::Wish(new.clone()));
-            moved.push(who.as_str());
+    for (who, access) in run(stage.live.everyone(world)).unwrap() {
+        if *access.version() != AppVersion::Main {
+            assert_eq!(*access.version(), AppVersion::Wish(new.clone()));
+            moved.push(who.to_string());
         }
     }
-    // The first world is for its own check. The teacher of the owner's check comes in a later one.
     assert_eq!(moved, ["pupil-6"]);
+}
+
+/// A copy of the live data says about everybody else what the live system says. The author of the wish uses the
+/// version there, too.
+#[test]
+fn nobody_else_is_moved_in_a_copy_of_the_live_data() {
+    let wishes = [
+        a_wish("steps", &["pupil-1"], &[GOOD], None),
+        a_wish("good", &["pupil-2"], &[GOOD], None),
+    ];
+    let stage = Stage::new(&wishes);
+    let (worlds, _) = worlds_at(&stage, "compare");
+    assert_eq!(worlds.len(), 5);
+    let live = run(stage.live.everyone(&World::Live)).unwrap();
+    for world in &worlds {
+        let there = run(stage.live.everyone(world)).unwrap();
+        assert_eq!(live.len(), there.len());
+        for ((who, before), (_, after)) in live.iter().zip(&there) {
+            if !["pupil-1", "pupil-6"].contains(&who.as_str()) {
+                assert_eq!(after.version(), before.version(), "{who}");
+            }
+        }
+    }
 }
 
 /// The comparison did not say whose page it was, so it can be a page of the old app.
@@ -252,4 +281,80 @@ fn a_page_that_nobody_would_see_costs_a_round_if_nobody_knows_whose_it_is() {
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert_eq!(stage.uses("pupil-1"), "steps, new");
     assert_eq!(stage.builds.orders().len(), 1);
+}
+
+/// A step that found the wrong thing on a page with this status.
+fn on_an_error_page(stage: &Stage, step: u64, status: u16) -> CheckRun {
+    let mut run = shows(stage, &[(step, ExpectationFailed)]);
+    for step in &mut run.steps {
+        if let StepRun::Failed(failure) = step {
+            failure.observed.status = Some(u64::from(status).try_into().unwrap());
+        }
+    }
+    run
+}
+
+/// The app says 502 when our doorman gave up, and also when its code breaks. Nobody can tell the two apart.
+#[test]
+fn an_error_page_is_a_silence_until_it_comes_again() {
+    for status in [502, 503, 504] {
+        let (stage, program) = before_its_tests();
+        let next = |step| {
+            let run = on_an_error_page(&stage, step, status);
+            stage.checks.shows.next((), run);
+            assert_eq!(run_once(&program), Now::GoOn);
+        };
+        next(1);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Unsure, "{status}");
+        // In another place, it is another one.
+        next(2);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Unsure, "{status}");
+        next(2);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed, "{status}");
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        // The next try has to hear what the page was.
+        let Some(LastFailure::CheckFailed(failure)) = &stage.builds.orders()[1].last_failure else {
+            panic!("the next try hears of the check");
+        };
+        assert_eq!(failure.reason, ExpectationFailed);
+        assert_eq!(
+            failure.observed.status,
+            Some(u64::from(status).try_into().unwrap())
+        );
+    }
+}
+
+/// The app says these itself, so once is enough.
+#[test]
+fn another_error_fails_at_once() {
+    for status in [200, 403, 404, 500, 501, 505] {
+        let (stage, program) = before_its_tests();
+        let run = on_an_error_page(&stage, 2, status);
+        stage.checks.shows.next((), run);
+        assert_eq!(run_once(&program), Now::GoOn);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed, "{status}");
+    }
+}
+
+/// Its own check has to fail without the wish. An error page there says nothing about that.
+#[test]
+fn an_error_page_without_the_wish_proves_nothing() {
+    for (status, says) in [
+        (404, Verdict::Passed),
+        (500, Verdict::Passed),
+        (502, Verdict::Unsure),
+        (503, Verdict::Unsure),
+        (504, Verdict::Unsure),
+    ] {
+        let (stage, program) = before_its_tests();
+        stage.checks.shows.next((), shows(&stage, PASSES));
+        let without = on_an_error_page(&stage, 2, status);
+        stage.checks.shows.next((), without);
+        assert_eq!(run_once(&program), Now::GoOn);
+        assert_eq!(found(&stage, Part::OwnCheck), says, "{status}");
+        // The second round asks again, and now there is an answer. No try was lost.
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "{status}");
+        assert_eq!(stage.builds.orders().len(), 1, "{status}");
+    }
 }

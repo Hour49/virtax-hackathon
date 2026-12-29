@@ -1,0 +1,83 @@
+<!-- Written by tools/film.py place: every spoken sentence as a subtitle, so that the film works without sound. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #root .wt-sub {
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="subs" data-width="1920" data-height="1080">
+    <div class="wt-sub" id="sb-a1-1">This is a school’s app, and Mira is a teacher.</div>
+    <div class="wt-sub" id="sb-a2-1">She writes one wish, in one sentence.</div>
+    <div class="wt-sub" id="sb-a3-1">Then her app has that page.</div>
+    <div class="wt-sub" id="sb-a4-1">Only hers. This is Wishtree.</div>
+    <div class="wt-sub" id="sb-t1-1">This tree is the normal app, which everybody uses.</div>
+    <div class="wt-sub" id="sb-t2-1">Her wish grows out of it as a thin twig.</div>
+    <div class="wt-sub" id="sb-t3-1">An AI writes the change, and nobody reads its code.</div>
+    <div class="wt-sub" id="sb-t4-1">So every version runs locked in,</div>
+    <div class="wt-sub" id="sb-t4-2">in a virtual machine of its own, with virtax.</div>
+    <div class="wt-sub" id="sb-t5-1">virtax runs whole virtual machines,</div>
+    <div class="wt-sub" id="sb-t5-2">and can copy one while it runs.</div>
+    <div class="wt-sub" id="sb-w1-1">She asks, and her sentence goes to our server.</div>
+    <div class="wt-sub" id="sb-o1-1">First an AI looks at the wish, and stops what looks meant to harm.</div>
+    <div class="wt-sub" id="sb-o1-2">It can be fooled, so it is only the first wall.</div>
+    <div class="wt-sub" id="sb-w2-1">The test comes first: an AI turns her words into a test.</div>
+    <div class="wt-sub" id="sb-w3-1">It has to fail on the normal app, or it proves nothing.</div>
+    <div class="wt-sub" id="sb-w4-1">Then the AI builds the change.</div>
+    <div class="wt-sub" id="sb-w5-1">It isn’t told what the test expects.</div>
+    <div class="wt-sub" id="sb-w6-1">Its virtual machine has no internet,</div>
+    <div class="wt-sub" id="sb-w6-2">and no way to the database.</div>
+    <div class="wt-sub" id="sb-w7-1">Data comes through one door: only what Mira may see.</div>
+    <div class="wt-sub" id="sb-w8-1">She tries her own copy, with her real data.</div>
+    <div class="wt-sub" id="sb-w9-1">A no leaves nothing behind.</div>
+    <div class="wt-sub" id="sb-w10-1">She keeps it: her yes changes her app only.</div>
+    <div class="wt-sub" id="sb-b1-1">The twig is now a branch of her own.</div>
+    <div class="wt-sub" id="sb-b2r-1">Others can use her branch too,</div>
+    <div class="wt-sub" id="sb-b2r-2">each in a machine of their own.</div>
+    <div class="wt-sub" id="sb-b3-1">Then the app gets an update.</div>
+    <div class="wt-sub" id="sb-u1-1">virtax takes a copy of the running database, with its memory.</div>
+    <div class="wt-sub" id="sb-u2-1">Her wish moves to the new app.</div>
+    <div class="wt-sub" id="sb-u3-1">Put together with the new app, it broke a page,</div>
+    <div class="wt-sub" id="sb-u3-2">and its own test caught that.</div>
+    <div class="wt-sub" id="sb-u4-1">So the AI wrote it again.</div>
+    <div class="wt-sub" id="sb-u5-1">We compare the old app and the new,</div>
+    <div class="wt-sub" id="sb-u5-2">with her wish and without it.</div>
+    <div class="wt-sub" id="sb-u6-1">Her page looks different now.</div>
+    <div class="wt-sub" id="sb-u7-1">The owner sees both pages and decides: yes.</div>
+    <div class="wt-sub" id="sb-x1-1">Then the switch: everybody moves at one moment, or nobody.</div>
+    <div class="wt-sub" id="sb-x2-1">Mira has the new app, with her wish.</div>
+    <div class="wt-sub" id="sb-x3-1">One parent keeps the old version:</div>
+    <div class="wt-sub" id="sb-x3-2">the test for that wish failed.</div>
+    <div class="wt-sub" id="sb-c1-1">This is our own server, in the middle of an update.</div>
+    <div class="wt-sub" id="sb-c2-1">We kill it.</div>
+    <div class="wt-sub" id="sb-c3-1">Our script chose the moment and started the server again.</div>
+    <div class="wt-sub" id="sb-c4-1">Each save that was answered is there once.</div>
+    <div class="wt-sub" id="sb-m1-1">Killed before that moment, it went back.</div>
+    <div class="wt-sub" id="sb-m2-1">After it, forward.</div>
+    <div class="wt-sub" id="sb-l1-1">The app grew, and her branch grew along.</div>
+    <div class="wt-sub" id="sb-p1-1">Another app comes as a package, through the same phases.</div>
+    <div class="wt-sub" id="sb-g1-1">Against us: six of ten wishes survived our first update test,</div>
+    <div class="wt-sub" id="sb-g1-2">and we wanted nine.</div>
+    <div class="wt-sub" id="sb-g2-1">The comparison stopped seven of twenty harmless changes by mistake.</div>
+    <div class="wt-sub" id="sb-g3-1">Two attacks still work.</div>
+    <div class="wt-sub" id="sb-z1-1">The raw results are in the repository.</div>
+    <div class="wt-sub" id="sb-z2-1">Failed runs, too.</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const SUBS = [["sb-a1-1", 0.4, 3.352], ["sb-a2-1", 3.352, 5.95], ["sb-a3-1", 5.95, 8.5], ["sb-a4-1", 8.5, 11.0], ["sb-t1-1", 11.4, 14.999], ["sb-t2-1", 14.999, 17.568], ["sb-t3-1", 17.568, 21.308], ["sb-t4-1", 21.308, 23.534], ["sb-t4-2", 23.534, 26.664], ["sb-t5-1", 26.664, 29.282], ["sb-t5-2", 29.282, 31.6], ["sb-w1-1", 32.0, 35.217], ["sb-o1-1", 35.217, 40.065], ["sb-o1-2", 40.065, 43.518], ["sb-w2-1", 43.518, 48.019], ["sb-w3-1", 48.019, 52.077], ["sb-w4-1", 52.077, 54.589], ["sb-w5-1", 54.589, 56.982], ["sb-w6-1", 56.982, 59.453], ["sb-w6-2", 59.453, 61.307], ["sb-w7-1", 61.307, 65.709], ["sb-w8-1", 66.709, 70.163], ["sb-w9-1", 70.163, 72.76], ["sb-w10-1", 72.76, 76.0], ["sb-b1-1", 76.4, 78.829], ["sb-b2r-1", 78.829, 80.93], ["sb-b2r-2", 80.93, 83.102], ["sb-b3-1", 83.102, 85.4], ["sb-u1-1", 85.8, 90.371], ["sb-u2-1", 90.371, 92.641], ["sb-u3-1", 92.641, 95.592], ["sb-u3-2", 95.592, 97.413], ["sb-u4-1", 97.413, 99.973], ["sb-u5-1", 99.973, 102.35], ["sb-u5-2", 102.35, 104.319], ["sb-u6-1", 104.319, 106.559], ["sb-u7-1", 106.559, 110.3], ["sb-x1-1", 110.7, 115.622], ["sb-x2-1", 120.8, 123.132], ["sb-x3-1", 123.132, 125.67], ["sb-x3-2", 125.67, 127.978], ["sb-c1-1", 128.3, 131.4], ["sb-c2-1", 131.4, 133.271], ["sb-c3-1", 135.9, 139.3], ["sb-c4-1", 139.3, 142.728], ["sb-m1-1", 143.5, 146.123], ["sb-m2-1", 146.123, 148.375], ["sb-l1-1", 148.8, 151.7], ["sb-p1-1", 152.1, 156.538], ["sb-g1-1", 157.2, 161.715], ["sb-g1-2", 161.715, 163.121], ["sb-g2-1", 163.121, 167.552], ["sb-g3-1", 167.552, 169.7], ["sb-z1-1", 170.1, 172.859], ["sb-z2-1", 172.859, 174.9]];
+      SUBS.forEach(([name, at, off]) => {
+        const sub = "#" + name;
+        tl.fromTo(sub, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "power2.out" }, Math.max(at, 0.001));
+        tl.to(sub, { opacity: 0, duration: 0.12, ease: "power2.in" }, off - 0.12);
+        tl.set(sub, { opacity: 0, visibility: "hidden" }, off);
+      });
+      tl.set({}, {}, 174.9);
+      window.__timelines["subs"] = tl;
+    })();
+  </script>
+</template>

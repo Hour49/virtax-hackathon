@@ -4,11 +4,14 @@
 use super::databases::{self, Databases, Streams};
 use super::facts::{Comparing, WithFacts};
 use super::kept_pages::KeptPagesFolder;
+use super::package::{AppPackage, Hosted, check_runner};
 use super::recovering::Recovering;
 use super::releases::ReleaseFolder;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Ai, Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
+use super::{
+    Ai, Mounted, Parts, Ports, WiringError, installation, mount_app, not_connected, random,
+};
 use crate::frame::{StartStep, StartSteps};
 use crate::router;
 use crate::shell::settings::{self, AiSettings, LiveSchool, Real};
@@ -20,7 +23,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 use yours_adapter_llm as llm;
 use yours_adapter_postgres::v1::Postgres;
-use yours_adapter_sqlite::SqliteLedger;
+use yours_adapter_sqlite::{OpenError, SqliteLedger};
 use yours_adapter_virtax::{App, Virtax};
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -33,11 +36,15 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
+use yours_core::ports::updates::Releases;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
-use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::compare::compare;
+use yours_updates::copy::{
+    self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit, SchoolMachine,
+};
 use yours_updates::old_version::{self, Mixed};
 use yours_updates::pause::OnePause;
 use yours_updates::rebuild::{self, Rebuilder};
@@ -101,7 +108,7 @@ pub async fn start<P: Platform>(
         streams,
         password: real.database_password.clone(),
     };
-    let store = Arc::new(Postgres::on_machines(Arc::new(databases.clone())));
+    let (store, hosted) = store(real, &databases)?;
     let settings = machines::Settings::default();
     let live = Live::new(store, &real.ledger_file, platform.clone(), settings).await?;
     let database = live_machine(&live, &platform);
@@ -110,16 +117,33 @@ pub async fn start<P: Platform>(
     // there is no live one, and the way back connects the new one itself.
     steps.begins(StartStep::Database);
     let connected = connect_live(&database, &live.store).await;
-    let ports = Ports { ai, ..live.ports() };
-    let mut mounted = mount(ports, router, owners, random()?).await?;
-    let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
-    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
+    let package = hosted.as_ref().map(|hosted| hosted.package.clone());
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()).of(package.clone()));
+    let ports = Ports {
+        ai,
+        ..live.ports(releases.clone())
+    };
+    let mut mounted = mount_app(ports, router, owners, random()?, hosted.clone()).await?;
+    let (image, size) = (&real.database_image, live.fleet.settings().database);
+    let app = package
+        .clone()
+        .map(|package| (package, releases.clone() as Arc<dyn Releases>));
+    let schools = databases::test_worlds(app, &platform, &databases, image, size);
+    let contracts = package.as_ref().map(|package| package.contracts.clone());
+    let parts = UpdateParts::new(&live, &platform, schools, database, &mounted, package);
+    let known_releases = releases.clone();
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
-    let is_over = recovering.pass().await;
-    if connected.is_err() {
-        connect_live(&parts.database, &live.store).await?;
+    let is_over = end_unfinished(&recovering, &live, &parts.database, connected.is_ok()).await?;
+    if let Some(hosted) = &hosted {
+        hosted.fits_its_database().await?;
+        if is_over {
+            let written_down = known_releases.as_ref();
+            hosted
+                .knows_the_live_release(&*live.store, written_down)
+                .await?;
+        }
     }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
     let fleet = live.fleet.as_ref();
@@ -138,7 +162,52 @@ pub async fn start<P: Platform>(
         owners_update: Some(owners_update),
         ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
+        contracts,
     })
+}
+
+/// The databases, and the app of the package if there is one.
+fn store(
+    real: &Real,
+    databases: &Databases,
+) -> Result<(Arc<Postgres>, Option<Hosted>), WiringError> {
+    let store = Postgres::on_machines(Arc::new(databases.clone()));
+    let Some(package) = package(real)? else {
+        return Ok((Arc::new(store), None));
+    };
+    let store = Arc::new(store.with_app(package.contracts.clone()));
+    let hosted = Hosted {
+        package,
+        store: store.clone(),
+    };
+    Ok((store, Some(hosted)))
+}
+
+fn package(real: &Real) -> Result<Option<Arc<AppPackage>>, WiringError> {
+    let package = AppPackage::read_all(&real.package)?;
+    Ok(package.map(Arc::new))
+}
+
+/// Ends what the last program left in the middle, and makes sure that the live database is connected. `true`: nothing
+/// is cut off any more.
+async fn end_unfinished(
+    recovering: &Recovering,
+    live: &Live,
+    database: &LiveMachine,
+    is_connected: bool,
+) -> Result<bool, WiringError> {
+    let is_over = recovering.pass().await;
+    if is_connected || connect_live(database, &live.store).await.is_ok() {
+        return Ok(is_over);
+    }
+    // The start would end here. But a way back may only have no room, because of machines that were half made when the
+    // last program ended. No row names them, and nobody but the fleet's own tidying finds them.
+    if live.fleet.tidy().await.is_err() {
+        tracing::warn!("not all machines are tidied, and the regular work tries it again");
+    }
+    let is_over = recovering.pass().await;
+    connect_live(database, &live.store).await?;
+    Ok(is_over)
 }
 
 /// It asks nothing yet. A `claude` that is missing or signed out shows at the first wish.
@@ -200,20 +269,20 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
+    package: Option<Arc<AppPackage>>,
 }
 
 impl UpdateParts {
     fn new<P: Platform>(
-        real: &Real,
         live: &Live,
         platform: &Arc<P>,
-        databases: &Databases,
+        schools: Arc<SchoolMachine>,
         database: Arc<LiveMachine>,
         mounted: &Mounted,
+        package: Option<Arc<AppPackage>>,
     ) -> Self {
         let runner = live.runner.clone();
         let one_pause = OnePause::default();
-        let size = live.fleet.settings().database;
         let copier = Arc::new(Copier::new(copy::Parts {
             runner: runner.clone(),
             ledger: live.ledger.clone(),
@@ -223,7 +292,7 @@ impl UpdateParts {
             database: database.clone(),
             fleet: live.fleet.clone(),
             connections: live.store.clone(),
-            schools: databases::schools(platform, databases, &real.database_image, size),
+            schools,
             limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
         }));
@@ -232,6 +301,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
+            package,
         }
     }
 
@@ -259,8 +329,7 @@ impl UpdateParts {
             limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause: self.one_pause.clone(),
         });
-        let checks = CheckRunner::new(mounted.observations.clone());
-        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+        let checks = check_runner(self.package.as_deref(), mounted.observations.clone())?;
         let checks = Arc::new(checks);
         let clock = Arc::new(SystemClock);
         let build = Rebuilder::new(rebuild::Ports {
@@ -271,7 +340,9 @@ impl UpdateParts {
         let four_way = Comparing {
             releases: WithFacts(releases.clone()),
             observations: mounted.observations.clone(),
+            names: live.store.clone(),
             clock: clock.clone(),
+            compare,
         };
         let records = Records {
             live: live.store.clone(),
@@ -323,9 +394,16 @@ impl UpdateParts {
     }
 }
 
+/// The last program may have ended while the machine stood still for the point of a switch. Then nobody else
+/// lets it go on, and it would not answer.
 async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<(), WiringError> {
-    let failed = not_connected("the live database (`first-database` makes it)");
+    let failed = not_connected(
+        "the live database (`first-database` makes it if this ledger never had one. After an update that went back, \
+         the log says what is missing: start again)",
+    );
     let machine = database.machine().await.map_err(|error| failed(&error))?;
+    let goes_on = database.go_on().await;
+    goes_on.map_err(|error| failed(&error))?;
     let connected = Connections::connect(connections, &World::Live, &machine).await;
     connected.map_err(|error| failed(&error))
 }
@@ -342,7 +420,8 @@ impl PauseLimit for Limit {
     }
 }
 
-/// Makes the live database, once, for the command `first-database`. It begins with `school`.
+/// Makes the live database, once, for the command `first-database`. It begins with the package of the
+/// profile, or with `school`.
 pub async fn first_database<P: Platform>(
     real: &Real,
     school: LiveSchool,
@@ -355,10 +434,19 @@ pub async fn first_database<P: Platform>(
         password: real.database_password.clone(),
     };
     let size = machines::Settings::default().database;
+    let package = package(real)?;
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()).of(package.clone()));
     let parts = FirstParts {
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
-        schools: databases::live_school(school, &platform, &databases, &real.database_image, size),
+        schools: databases::live_school(
+            school,
+            package.map(|package| (package, releases as Arc<dyn Releases>)),
+            &platform,
+            &databases,
+            &real.database_image,
+            size,
+        ),
         disks: platform.clone(),
         networks: platform,
         clock: Arc::new(SystemClock),
@@ -408,9 +496,18 @@ pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
     })
 }
 
+/// A ledger of an older format has a live database and a stored school of that time, and this program can't read the
+/// people in either. The ledger alone could be upgraded, and then every page would fail.
 async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
-    let ledger = SqliteLedger::open(file).await;
-    let ledger = ledger.map_err(|error| not_connected("the ledger")(&error))?;
+    let ledger = SqliteLedger::open_without_upgrade(file).await;
+    let ledger = ledger.map_err(|error| {
+        // Format 0 is a file of another program.
+        if matches!(error, OpenError::OldFormat { found: 1.., .. }) {
+            let file = file.to_owned();
+            return WiringError::OldLedger { file };
+        }
+        not_connected("the ledger")(&error)
+    })?;
     Ok(Arc::new(ledger))
 }
 
@@ -446,15 +543,17 @@ impl Live {
         })
     }
 
-    pub fn ports(&self) -> Ports {
+    pub fn ports(&self, releases: Arc<dyn Releases>) -> Ports {
         Ports {
             live: self.store.clone(),
             release: self.store.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.store.clone(),
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),
+            releases,
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),

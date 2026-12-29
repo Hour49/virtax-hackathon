@@ -51,8 +51,9 @@ async function visit(name) {
   const tab = await context.newPage();
   const wrong = [];
   // A policy of ours that stops a part of our own page says so here. No page asks for the icon, only
-  // the browser does.
-  tab.on("console", (line) => line.type() === "error" && !line.text().includes("/favicon.ico") && wrong.push(line.text()));
+  // the browser does. And the app's page here has no script: what Chromium blocks in its frame is Playwright's own.
+  const fine = (text) => text.includes("/favicon.ico") || /^Blocked script execution in 'http:\/\/\w{32}\.localhost:/.test(text);
+  tab.on("console", (line) => line.type() === "error" && !fine(line.text()) && wrong.push(line.text()));
   const app = `http://app.${stage.host}/`;
   const opened = await tab.goto(app);
   assert.notEqual(opened.status(), 501, "the page is not built yet");

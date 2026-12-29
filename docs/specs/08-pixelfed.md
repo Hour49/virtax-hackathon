@@ -54,5 +54,6 @@ At most one person works on this before the cutoff. It never delays the class ap
 
 ## Publishing
 
-- Our changes to Pixelfed are published under AGPL, with a link to the source in the running app.
-- We say "Instagram-style" and use no real logos.
+- Our changes to Pixelfed are published under its licence, AGPL-3.0-only, and so is all of `experiments/pixelfed`.
+- **The running app has no link to our source yet.** The licence asks for one as soon as other people use a changed Pixelfed over a network. So nobody else gets access to ours before it has the link.
+- We say "Instagram-style" and use no logo of Instagram or Pixelfed as ours. Pixelfed's own logo is in our screenshots of it.

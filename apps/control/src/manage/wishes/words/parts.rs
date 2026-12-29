@@ -6,12 +6,14 @@
 use super::super::WISH;
 use super::super::forms::Deed;
 use super::super::places::Unsure;
-use super::{Around, NUMBER, VERSION, WORDS};
-use crate::frame::escape;
+use super::{Around, CARD, NUMBER, VERSION, WORDS};
+use crate::frame::{TRIAL_NO, escape};
 use std::fmt::Display;
+use yours_core::access::Role;
 use yours_core::ids::VersionId;
 use yours_core::version::WishWords;
 use yours_wishes::accept::Problem;
+use yours_wishes::build::{Card, Misses, OwnerChecks};
 
 /// The form for a wish.
 #[derive(Clone, Copy, Default)]
@@ -51,14 +53,14 @@ pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
 
 /// What happens to the words in the field, which is described by all of it. A `note` takes the place of our own
 /// sentence, with a paragraph for each line that says something.
-fn where_they_go(note: Option<&str>) -> String {
+pub fn where_they_go(note: Option<&str>) -> String {
     let lines = note.unwrap_or_default().lines().map(str::trim);
     let lines = lines.filter(|line| !line.is_empty());
     let lines: String = lines
         .map(|line| format!("<p>{}</p>", escape(line)))
         .collect();
     if lines.is_empty() {
-        "<p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
+        "<p id=\"ai\">An AI service on the internet gets your words, exactly as you type them, and builds the change. \
          <strong>So no names, and nothing private.</strong></p>"
             .to_owned()
     } else {
@@ -75,17 +77,17 @@ pub fn to_copy(typed: &str) -> String {
 }
 
 /// A browser drops the first line break in a field, so it gets one of ours.
-fn in_a_field(typed: &str) -> String {
+pub fn in_a_field(typed: &str) -> String {
     format!("\n{}", escape(typed))
 }
 
-fn deed_field(deed: &Deed<'_>, around: &Around<'_>) -> String {
+pub fn deed_field(deed: &Deed<'_>, around: &Around<'_>) -> String {
     (around.field)(&deed.to_string())
 }
 
 /// The frame looks for exactly these letters. Any other `input` counts as one to fill in, and then the page
 /// never loads itself again.
-fn hidden(name: &'static str, value: &str) -> String {
+pub fn hidden(name: &'static str, value: &str) -> String {
     let value = escape(value);
     format!("<input type=\"hidden\" name=\"{name}\" value=\"{value}\">")
 }
@@ -118,6 +120,100 @@ pub fn tried(says: &str) -> String {
         "<h2>What the test tried</h2><p class=\"quiet\">The AI that wrote the test says:</p>\
          <blockquote class=\"said\" dir=\"auto\" aria-label=\"What the test tried\">{says}</blockquote>"
     )
+}
+
+/// `to`: where "Not like this" leads, without the number. Markup.
+pub fn card_lines(cards: &[Card], to: &str) -> String {
+    let lines = (1_u8..).zip(cards).map(|(number, card)| {
+        let says = escape(card.as_str());
+        // `bdi` and no `dir`: a line of these lists with a `dir` is cut after three lines, and nobody would see that.
+        format!(
+            "<li><p><bdi>{says}</bdi></p><a class=\"inline\" href=\"{to}={number}\" \
+             aria-label=\"Not like this: {says}\">Not like this</a></li>"
+        )
+    });
+    let lines: String = lines.collect();
+    format!(
+        "<p>Your words left this open. The AI that built it says:</p>\
+         <ul class=\"apps\" role=\"list\">{lines}</ul>"
+    )
+}
+
+/// What the AI decided and their words left open. Without a card the page has no word about it: nobody checked that
+/// nothing was decided.
+pub fn decided(cards: &[Card]) -> String {
+    if cards.is_empty() {
+        return String::new();
+    }
+    let lines = card_lines(cards, &format!("{TRIAL_NO}?{CARD}"));
+    format!(
+        "<h2>What the AI decided for you</h2>{lines}<details><summary>How we know that</summary><p>For each \
+         sentence, the AI also wrote steps. We played them on your version in an invented school, and they passed. \
+         Nobody has checked if they fit the sentence.</p></details>"
+    )
+}
+
+/// The card that they said "Not like this" to.
+pub fn not_like(card: &Card) -> String {
+    let says = escape(card.as_str());
+    format!(
+        "<p>You want this to be different:</p><blockquote class=\"said\" dir=\"auto\" \
+         aria-label=\"What the AI decided\">{says}</blockquote>"
+    )
+}
+
+/// For the form of that question. It has the number and never the text.
+pub fn card_field(number: u8) -> String {
+    hidden(CARD, &number.to_string())
+}
+
+/// If the version will come along at the next update. It stands above what the AI decided and what the test can't tell. If
+/// all checks passed, the page has no word about it: that is no promise.
+pub fn next_update(checks: &OwnerChecks) -> String {
+    let says = match checks {
+        OwnerChecks::Passed => return String::new(),
+        OwnerChecks::NotTried => {
+            "<p>We couldn't find out if this version will come along.</p>".to_owned()
+        }
+        OwnerChecks::Fails { role, misses } => format!(
+            "<p>The owner of the app tests every update. One of these tests doesn't fit this version. {}, {}</p>\
+             <p>So this version will probably not come along. We then try to build your wish again. If that doesn't \
+             work, you keep this version for as long as that is safe. Otherwise you get the normal app.</p>",
+            as_a(*role),
+            what_it_misses(misses),
+        ),
+    };
+    format!("<h2>At the next update</h2>{says}")
+}
+
+fn as_a(role: Role) -> String {
+    let role = match role {
+        Role::Pupil => "As a pupil",
+        Role::Teacher => "As a teacher",
+        Role::Parent => "As a parent",
+        Role::Of(words) => return format!("As {}", words.as_str()),
+    };
+    role.to_owned()
+}
+
+fn what_it_misses(misses: &Misses) -> String {
+    let quoted = |text: &str| format!("\"{}\"", shortened(text));
+    match misses {
+        Misses::Text(text) => {
+            let text = quoted(text.as_str());
+            format!("it looks for {text} on a page and doesn't find it.")
+        }
+        Misses::NotAbsent(text) => {
+            let text = quoted(text.as_str());
+            format!("it finds {text} on a page where it shouldn't be.")
+        }
+        Misses::Link(link) => {
+            let link = quoted(link.as_str());
+            format!("it looks for the link {link} and can't follow it.")
+        }
+        Misses::Form(form) => format!("it can't send the form {}.", quoted(form.as_str())),
+        Misses::Else => "it finds a page that isn't as it should be.".to_owned(),
+    }
 }
 
 /// What the test can't tell.
@@ -175,21 +271,24 @@ pub fn line(words: &WishWords, then: &str) -> String {
 
 /// `None`: the normal app.
 pub fn use_this(words: Option<&WishWords>) -> String {
-    let which = words.map_or_else(|| "the normal app".to_owned(), beginning);
+    let which = words.map_or_else(
+        || "the normal app".to_owned(),
+        |words| shortened(words.as_str()),
+    );
     format!("<button aria-label=\"Use this: {which}\">Use this</button>")
 }
 
-pub fn ask_again(wish: &VersionId, words: &WishWords) -> String {
-    let which = beginning(words);
+/// `at`: the page with the form for a wish, up to its first question. Markup.
+pub fn ask_again(at: &str, wish: &VersionId, words: &WishWords) -> String {
+    let which = shortened(words.as_str());
     format!(
-        "<a class=\"inline\" href=\"/?again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
+        "<a class=\"inline\" href=\"{at}again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
     )
 }
 
-/// Whoever can't see the page has to hear which line a button is in, but not 4,096 characters of it.
-fn beginning(words: &WishWords) -> String {
-    let words = words.as_str();
-    let short: String = words.chars().take(80).collect();
-    let more = if short.len() < words.len() { "…" } else { "" };
+/// Nobody has to hear or read 4,096 characters to know which line a button is in, or what a check looks for.
+fn shortened(text: &str) -> String {
+    let short: String = text.chars().take(80).collect();
+    let more = if short.len() < text.len() { "…" } else { "" };
     format!("{}{more}", escape(&short))
 }

@@ -110,7 +110,7 @@ async fn a_data_request_that_panics_gets_the_same_refusal() {
         room.live.clone(),
         vec![],
     );
-    let endpoint = DataEndpoint::new(Secret::new(DOORMAN.into()), Arc::new(access));
+    let endpoint = DataEndpoint::new(Secret::new(DOORMAN.into()), Arc::new(access), None);
     let (_public, public_door) = door();
     let (data, data_door) = door();
     let public = Entrance {

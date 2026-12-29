@@ -13,18 +13,21 @@ use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
 use yours_core::access::Role;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
+use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
-use yours_core::ports::versions::Observations;
+use yours_core::ports::versions::{CheckError, CheckRun, Checks, Observations};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::WishWords;
-use yours_testkit::build::{family, operation, person, release, school_time, version};
+use yours_testkit::build::{asked, family, operation, person, release, school_time, version};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -42,7 +45,7 @@ const FAMILY: &str = "k4m9";
 /// The folders of the app that a change can reach.
 const FOLDERS: [&str; 3] = ["lib", "pages", "public"];
 
-type Files = BTreeMap<FilePath, Vec<u8>>;
+pub type Files = BTreeMap<FilePath, Vec<u8>>;
 
 /// The class app in one container, which is every fake machine in turn: before a machine answers, the container
 /// gets exactly its files. That holds for one wish at a time.
@@ -156,7 +159,7 @@ impl Wish {
 }
 
 /// The main app as it is in the repo.
-fn app() -> Files {
+pub fn app() -> Files {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app");
     let mut files = Files::new();
     for folder in FOLDERS {
@@ -182,6 +185,7 @@ pub struct Stage {
     ledger: Arc<FakeLedger>,
     live: Arc<FakeLive>,
     fleet: Arc<FakeFleet>,
+    connections: Arc<FakeConnections>,
     clock: Arc<FakeClock>,
     visits: Arc<Visits>,
 }
@@ -201,7 +205,7 @@ impl Stage {
             live.clone(),
             vec![],
         ));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let host = std::env::var("CLASS_APP_HOST").unwrap();
         let container = Container {
             name: std::env::var("CLASS_APP_NAME").unwrap(),
@@ -233,7 +237,9 @@ impl Stage {
             ids: Arc::new(FakeIds::default()),
         };
         let visits = Visits::new(visits, visits::Settings::new(school_time()));
+        let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
         Self {
+            connections,
             platform,
             ledger,
             live,
@@ -256,11 +262,13 @@ impl Stage {
             model,
             checks: Arc::new(CheckRunner::new(self.visits.clone()).unwrap()),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             store: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock: self.clock.clone(),
             runner: Arc::new(Runner::new(log, Arc::new(NoHook))),
         };
@@ -307,8 +315,39 @@ impl Stage {
         let world = self.fleet.copy_world(&copy).await.unwrap();
         self.platform.write(&world.app, changed).await.unwrap();
         let its = World::Test(world.id.clone());
+        let connected = self.connections.connect(&its, &world.database).await;
+        connected.unwrap();
         self.live.open_gate(&its).await.unwrap();
         world
+    }
+
+    /// Plays a check once in a fresh test world with these files, as the builder does. Without files it is the app
+    /// without the wish.
+    pub async fn play(
+        &self,
+        wish: &Wish,
+        files: &[SourceFile],
+        check: &Check,
+    ) -> Result<CheckRun, CheckError> {
+        let mut row = asked(WISH);
+        row.family = family(FAMILY);
+        row.author = person(wish.author);
+        self.ledger.save_version(&row).await.unwrap();
+        let world = self.world(files).await;
+        let its = World::Test(world.id.clone());
+        for scene in check.scenes.as_slice() {
+            let change = AccessChange::MoveTo(AppVersion::Wish(version(WISH)));
+            // The runner refuses a stranger, in its own words.
+            let moved = self
+                .live
+                .change_access(&its, &scene.person, &change, school_time());
+            let _ = moved.await;
+        }
+        let checks = CheckRunner::new(self.visits.clone()).unwrap();
+        let run = checks.run(check, Some(&family(FAMILY)), &world).await;
+        let worlds = Retire::Worlds(MadeFor::Check(version(WISH)));
+        self.fleet.retire(&worlds).await.unwrap();
+        run
     }
 
     /// What people see in the version with this change: the start page, the tasks and each new page.

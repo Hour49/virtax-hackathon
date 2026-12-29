@@ -5,6 +5,9 @@
 //! the lock of the switch, so its answer is final: it happened, or it can't happen any more. Reads
 //! without that lock, such as `everyone`, prove nothing, and neither does the ledger.
 //!
+//! `steps.rs` has the twelve steps in their order (`ALL`). The one moment is `Does::Switch` there: one transaction in the
+//! live database.
+//!
 //! Until the switch, everything can be taken back. After it, nothing goes back to the point any
 //! more, also when everything else fails, because newer saves would be lost.
 //!
@@ -135,13 +138,14 @@ impl Switcher {
         }
     }
 
-    /// Carries out the switch. The update has to be `Ready`, and is `Done` or `Stopped` afterwards.
-    /// Only if the program ends right at the beginning, it can still be `Ready`: then it can be tried
-    /// again, under a new operation.
+    /// Carries out the switch. The update has to be `Ready`, and is `Done` or `Stopped` afterwards. It is
+    /// `Ready` again if nothing was wrong with it (below), and still `Ready` if the switch did not begin or the
+    /// program ended right at the beginning. Then it can be tried again, under a new operation.
     ///
     /// When a step fails, or gives no answer, it asks the live database itself and goes the right
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the
-    /// way back or after the switch. Dropping the future is the same as a crash.
+    /// way back or after the switch. The update is then none of the three, until `recover` has gone on with it.
+    /// Dropping the future is the same as a crash.
     ///
     /// If the point takes too long, everything is taken back and the update is `Ready` again. The same if the
     /// live database can't be reached at any step up to the switch itself, but not more often than
@@ -199,13 +203,7 @@ impl Switcher {
         );
         let outcome = self.parts.runner.start(new, &steps).await?;
         let ended = self.end(&order.operation, &steps, outcome).await?;
-        let ended = self.or_put_off(&order.operation, record, ended).await?;
-        if patience.is_over()
-            && let Ended::OldRelease { why } = ended
-        {
-            return Ok(Ended::PutOff { why });
-        }
-        Ok(ended)
+        self.or_put_off(&order.operation, record, ended).await
     }
 
     /// Ends a switch that was cut off. It is called at every start, while the router's gate is still
@@ -233,8 +231,8 @@ impl Switcher {
         Ok(Some(ended))
     }
 
-    /// If this program knows that the switch could not reach the live database, the update says whether it can
-    /// come again.
+    /// If this program knows that the switch could not reach the live database, or that its point took too long,
+    /// the update says whether it can come again.
     async fn or_put_off(
         &self,
         id: &OperationId,

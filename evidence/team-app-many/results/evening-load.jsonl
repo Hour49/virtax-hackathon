@@ -1,0 +1,213 @@
+{"at": 1798463468770, "load": 3.87, "ours": null, "others": null, "most": {}}
+{"at": 1798463469780, "load": 3.56, "ours": 0.0, "others": 1.45, "most": {"python": 1.2}}
+{"at": 1798463470790, "load": 3.56, "ours": 0.0, "others": 0.97, "most": {"python": 0.3}}
+{"at": 1798463471800, "load": 3.56, "ours": 0.0, "others": 1.61, "most": {"python": 1.18}}
+{"at": 1798463472812, "load": 3.56, "ours": 0.0, "others": 1.46, "most": {"python": 1.05}}
+{"at": 1798463473821, "load": 3.56, "ours": 0.0, "others": 1.14, "most": {"python": 0.74}}
+{"at": 1798463474834, "load": 3.51, "ours": 0.0, "others": 1.03, "most": {"python": 0.45}}
+{"at": 1798463475844, "load": 3.51, "ours": 0.0, "others": 2.45, "most": {"python": 2.09}}
+{"at": 1798463476853, "load": 3.51, "ours": 0.0, "others": 1.38, "most": {"python": 1.07}}
+{"at": 1798463477863, "load": 3.51, "ours": 0.0, "others": 1.63, "most": {"python": 1.16}}
+{"at": 1798463478872, "load": 3.51, "ours": 0.0, "others": 1.3, "most": {"python": 0.92}}
+{"at": 1798463479882, "load": 3.23, "ours": 0.0, "others": 0.81, "most": {"python": 0.54}}
+{"at": 1798463480892, "load": 3.23, "ours": 0.0, "others": 1.33, "most": {"python": 1.17}}
+{"at": 1798463481901, "load": 3.23, "ours": 0.0, "others": 1.38, "most": {"python": 1.15}}
+{"at": 1798463482911, "load": 3.23, "ours": 0.0, "others": 0.85, "most": {"python": 0.52}}
+{"at": 1798463483921, "load": 3.23, "ours": 0.0, "others": 1.17, "most": {"python": 0.85}}
+{"at": 1798463484930, "load": 3.05, "ours": 0.0, "others": 1.01, "most": {"python": 0.7}}
+{"at": 1798463485940, "load": 3.05, "ours": 0.0, "others": 1.49, "most": {}}
+{"at": 1798463486949, "load": 3.05, "ours": 0.0, "others": 0.19, "most": {}}
+{"at": 1798463487958, "load": 3.05, "ours": 0.0, "others": 0.24, "most": {}}
+{"at": 1798463488968, "load": 3.05, "ours": 0.0, "others": 0.4, "most": {}}
+{"at": 1798463489977, "load": 2.81, "ours": 0.03, "others": 0.66, "most": {}}
+{"at": 1798463490986, "load": 2.81, "ours": 0.0, "others": 0.97, "most": {"python": 0.69}}
+{"at": 1798463491995, "load": 2.81, "ours": 0.0, "others": 3.05, "most": {"python": 2.68}}
+{"at": 1798463493005, "load": 2.81, "ours": 0.0, "others": 3.07, "most": {"python": 2.84}}
+{"at": 1798463494015, "load": 2.74, "ours": 0.0, "others": 2.14, "most": {"python": 2.0}}
+{"at": 1798463495024, "load": 2.74, "ours": 0.0, "others": 2.15, "most": {"python": 1.92}}
+{"at": 1798463496034, "load": 2.74, "ours": 0.0, "others": 2.18, "most": {"python": 1.75}}
+{"at": 1798463497043, "load": 2.74, "ours": 0.0, "others": 2.17, "most": {"python": 1.77}}
+{"at": 1798463498054, "load": 2.74, "ours": 0.0, "others": 2.13, "most": {"python": 1.72}}
+{"at": 1798463499063, "load": 3.0, "ours": 0.0, "others": 2.18, "most": {"python": 1.59}}
+{"at": 1798463500073, "load": 3.0, "ours": 0.0, "others": 2.16, "most": {"python": 1.88}}
+{"at": 1798463501082, "load": 3.0, "ours": 0.0, "others": 2.06, "most": {"python": 1.86}}
+{"at": 1798463502092, "load": 3.0, "ours": 0.0, "others": 1.6, "most": {"python": 1.28}}
+{"at": 1798463503101, "load": 3.0, "ours": 0.0, "others": 1.34, "most": {"python": 0.93}}
+{"at": 1798463504111, "load": 2.92, "ours": 0.0, "others": 1.2, "most": {"python": 0.91}}
+{"at": 1798463505120, "load": 2.92, "ours": 0.0, "others": 1.23, "most": {"python": 0.85}}
+{"at": 1798463506130, "load": 2.92, "ours": 0.0, "others": 1.29, "most": {"python": 0.93}}
+{"at": 1798463507140, "load": 2.92, "ours": 0.0, "others": 1.28, "most": {"python": 0.91}}
+{"at": 1798463508149, "load": 2.92, "ours": 0.0, "others": 1.15, "most": {"python": 0.93}}
+{"at": 1798463509159, "load": 2.93, "ours": 0.0, "others": 1.27, "most": {"python": 0.91}}
+{"at": 1798463510168, "load": 2.93, "ours": 0.0, "others": 1.32, "most": {"python": 0.9}}
+{"at": 1798463511177, "load": 2.93, "ours": 0.0, "others": 1.24, "most": {"python": 0.83, "postgres": 0.19}}
+{"at": 1798463512187, "load": 2.93, "ours": 0.0, "others": 1.27, "most": {"python": 0.72, "postgres": 0.28}}
+{"at": 1798463513197, "load": 2.93, "ours": 0.0, "others": 1.28, "most": {"python": 0.64, "postgres": 0.36}}
+{"at": 1798463514206, "load": 2.77, "ours": 0.0, "others": 1.24, "most": {"python": 0.58, "postgres": 0.43}}
+{"at": 1798463515215, "load": 2.77, "ours": 0.0, "others": 1.22, "most": {"python": 0.58, "postgres": 0.41}}
+{"at": 1798463516225, "load": 2.77, "ours": 0.0, "others": 1.27, "most": {"postgres": 0.52, "python": 0.51}}
+{"at": 1798463517235, "load": 2.77, "ours": 0.0, "others": 1.28, "most": {"postgres": 0.53, "python": 0.46}}
+{"at": 1798463518244, "load": 2.77, "ours": 0.0, "others": 1.18, "most": {"postgres": 0.57, "python": 0.44}}
+{"at": 1798463519253, "load": 2.63, "ours": 0.0, "others": 1.23, "most": {"postgres": 0.61, "python": 0.4}}
+{"at": 1798463520263, "load": 2.63, "ours": 0.0, "others": 1.3, "most": {"postgres": 0.61, "python": 0.4}}
+{"at": 1798463521272, "load": 2.63, "ours": 0.0, "others": 1.26, "most": {"postgres": 0.63, "python": 0.37}}
+{"at": 1798463522282, "load": 2.63, "ours": 0.0, "others": 1.22, "most": {"postgres": 0.66, "python": 0.34}}
+{"at": 1798463523291, "load": 2.63, "ours": 0.0, "others": 1.34, "most": {"postgres": 0.67, "python": 0.34}}
+{"at": 1798463524301, "load": 2.82, "ours": 0.0, "others": 1.27, "most": {"postgres": 0.69, "python": 0.31}}
+{"at": 1798463525311, "load": 2.82, "ours": 0.0, "others": 1.21, "most": {"postgres": 0.68, "python": 0.32}}
+{"at": 1798463526320, "load": 2.82, "ours": 0.0, "others": 1.33, "most": {"postgres": 0.71, "python": 0.28}}
+{"at": 1798463527330, "load": 2.82, "ours": 0.0, "others": 1.3, "most": {"postgres": 0.74, "python": 0.27}}
+{"at": 1798463528339, "load": 2.82, "ours": 0.0, "others": 1.18, "most": {"postgres": 0.73, "python": 0.28}}
+{"at": 1798463529350, "load": 2.76, "ours": 0.01, "others": 1.46, "most": {"postgres": 0.73, "python": 0.27}}
+{"at": 1798463530359, "load": 2.76, "ours": 0.28, "others": 1.57, "most": {"postgres": 0.73, "python": 0.27}}
+{"at": 1798463531369, "load": 2.76, "ours": 0.15, "others": 1.55, "most": {"postgres": 0.76, "python": 0.24}}
+{"at": 1798463532378, "load": 2.76, "ours": 0.43, "others": 1.52, "most": {"python": 0.8}}
+{"at": 1798463533388, "load": 2.76, "ours": 0.58, "others": 1.47, "most": {"python": 0.87, "postgres": 0.13}}
+{"at": 1798463534398, "load": 2.94, "ours": 1.11, "others": 1.26, "most": {"python": 0.79, "postgres": 0.22}}
+{"at": 1798463535408, "load": 2.94, "ours": 1.1, "others": 1.87, "most": {"python": 0.7, "postgres": 0.3}}
+{"at": 1798463536418, "load": 2.94, "ours": 1.19, "others": 1.69, "most": {"python": 0.64, "postgres": 0.36}}
+{"at": 1798463537429, "load": 2.94, "ours": 0.75, "others": 1.48, "most": {"python": 0.59, "postgres": 0.42}}
+{"at": 1798463538440, "load": 2.94, "ours": 1.42, "others": 1.79, "most": {"python": 0.56, "postgres": 0.45}}
+{"at": 1798463539451, "load": 3.1, "ours": 1.56, "others": 1.74, "most": {"python": 0.5, "postgres": 0.49}}
+{"at": 1798463540462, "load": 3.1, "ours": 1.51, "others": 1.75, "most": {"python": 0.57, "postgres": 0.43}}
+{"at": 1798463541473, "load": 3.1, "ours": 1.45, "others": 1.8, "most": {"postgres": 0.52, "python": 0.47}}
+{"at": 1798463542485, "load": 3.1, "ours": 0.88, "others": 1.5, "most": {"postgres": 0.58, "python": 0.42}}
+{"at": 1798463543496, "load": 3.1, "ours": 1.44, "others": 1.84, "most": {"postgres": 0.58, "python": 0.42}}
+{"at": 1798463544509, "load": 3.33, "ours": 1.61, "others": 1.75, "most": {"postgres": 0.6, "python": 0.4}}
+{"at": 1798463545519, "load": 3.33, "ours": 1.0, "others": 1.44, "most": {"postgres": 0.62, "python": 0.38}}
+{"at": 1798463546531, "load": 3.33, "ours": 0.67, "others": 1.45, "most": {"postgres": 0.66, "python": 0.36}}
+{"at": 1798463547543, "load": 3.33, "ours": 1.11, "others": 1.64, "most": {"postgres": 0.66, "python": 0.34}}
+{"at": 1798463548554, "load": 3.33, "ours": 1.23, "others": 1.64, "most": {"postgres": 0.66, "python": 0.34}}
+{"at": 1798463549566, "load": 3.63, "ours": 1.33, "others": 1.86, "most": {"postgres": 0.68, "python": 0.32}}
+{"at": 1798463550578, "load": 3.63, "ours": 1.38, "others": 1.76, "most": {"postgres": 0.68, "python": 0.32}}
+{"at": 1798463551590, "load": 3.63, "ours": 1.12, "others": 1.75, "most": {"python": 0.58}}
+{"at": 1798463552602, "load": 3.63, "ours": 1.38, "others": 1.71, "most": {"python": 0.91}}
+{"at": 1798463553613, "load": 3.63, "ours": 1.52, "others": 1.71, "most": {"python": 0.88, "postgres": 0.12}}
+{"at": 1798463554625, "load": 3.58, "ours": 1.08, "others": 1.79, "most": {"python": 0.88}}
+{"at": 1798463555638, "load": 3.58, "ours": 1.25, "others": 1.8, "most": {"python": 0.9, "postgres": 0.11}}
+{"at": 1798463556650, "load": 3.58, "ours": 0.62, "others": 1.41, "most": {"python": 0.86}}
+{"at": 1798463557662, "load": 3.58, "ours": 1.52, "others": 1.68, "most": {"python": 0.91}}
+{"at": 1798463558674, "load": 3.58, "ours": 1.24, "others": 1.54, "most": {"python": 0.9}}
+{"at": 1798463559687, "load": 3.77, "ours": 1.03, "others": 1.55, "most": {"python": 0.9}}
+{"at": 1798463560700, "load": 3.77, "ours": 1.37, "others": 1.61, "most": {"python": 0.88, "postgres": 0.13}}
+{"at": 1798463561712, "load": 3.77, "ours": 1.69, "others": 1.87, "most": {"python": 0.89}}
+{"at": 1798463562727, "load": 3.77, "ours": 1.38, "others": 1.69, "most": {"python": 0.85}}
+{"at": 1798463563739, "load": 3.77, "ours": 0.89, "others": 1.54, "most": {"python": 0.88, "postgres": 0.13}}
+{"at": 1798463564753, "load": 4.19, "ours": 0.74, "others": 1.74, "most": {"python": 1.13}}
+{"at": 1798463565767, "load": 4.19, "ours": 0.93, "others": 2.1, "most": {"python": 0.91}}
+{"at": 1798463566779, "load": 4.19, "ours": 0.65, "others": 1.41, "most": {"python": 0.9}}
+{"at": 1798463567792, "load": 4.19, "ours": 0.7, "others": 1.38, "most": {"python": 0.87}}
+{"at": 1798463568804, "load": 4.19, "ours": 0.67, "others": 1.47, "most": {"python": 0.89}}
+{"at": 1798463569818, "load": 4.1, "ours": 0.68, "others": 1.14, "most": {"python": 0.84}}
+{"at": 1798463570831, "load": 4.1, "ours": 0.66, "others": 2.96, "most": {"python": 0.43}}
+{"at": 1798463571843, "load": 4.1, "ours": 0.86, "others": 1.45, "most": {"python": 0.89}}
+{"at": 1798463572856, "load": 4.1, "ours": 0.64, "others": 1.41, "most": {"python": 0.85}}
+{"at": 1798463573868, "load": 4.1, "ours": 0.85, "others": 1.32, "most": {"python": 0.91}}
+{"at": 1798463574881, "load": 4.25, "ours": 0.85, "others": 1.42, "most": {"python": 0.91}}
+{"at": 1798463575894, "load": 4.25, "ours": 0.76, "others": 1.57, "most": {"python": 1.0}}
+{"at": 1798463576907, "load": 4.25, "ours": 0.49, "others": 0.79, "most": {}}
+{"at": 1798463577921, "load": 4.25, "ours": 0.6, "others": 0.73, "most": {}}
+{"at": 1798463578933, "load": 4.25, "ours": 1.11, "others": 0.7, "most": {}}
+{"at": 1798463579946, "load": 4.39, "ours": 1.14, "others": 1.09, "most": {}}
+{"at": 1798463580960, "load": 4.39, "ours": 0.94, "others": 0.6, "most": {}}
+{"at": 1798463581973, "load": 4.39, "ours": 0.54, "others": 1.62, "most": {"another program": 0.46, "node": 0.34}}
+{"at": 1798463582992, "load": 4.39, "ours": 0.87, "others": 3.58, "most": {"another program": 2.84, "node": 0.12}}
+{"at": 1798463584006, "load": 4.39, "ours": 0.6, "others": 2.31, "most": {"python": 1.02, "another program": 0.11}}
+{"at": 1798463585028, "load": 5.32, "ours": 1.1, "others": 5.38, "most": {"another program": 1.91, "python": 0.49, "node": 0.48}}
+{"at": 1798463586049, "load": 5.32, "ours": 0.69, "others": 4.03, "most": {"another program": 3.27, "node": 0.21, "python": 0.12}}
+{"at": 1798463587063, "load": 5.32, "ours": 0.86, "others": 2.29, "most": {"another program": 0.83, "node": 0.23}}
+{"at": 1798463588083, "load": 5.32, "ours": 0.83, "others": 3.19, "most": {"another program": 2.35, "node": 0.16, "python": 0.11}}
+{"at": 1798463589096, "load": 5.37, "ours": 0.76, "others": 1.07, "most": {"another program": 0.26, "node": 0.11}}
+{"at": 1798463590116, "load": 5.37, "ours": 1.1, "others": 3.5, "most": {"another program": 2.69, "node": 0.2}}
+{"at": 1798463591130, "load": 5.37, "ours": 0.91, "others": 0.76, "most": {}}
+{"at": 1798463592145, "load": 5.37, "ours": 0.89, "others": 4.05, "most": {"another program": 2.97, "node": 0.27}}
+{"at": 1798463593159, "load": 5.37, "ours": 1.01, "others": 1.98, "most": {"python": 0.63, "another program": 0.12}}
+{"at": 1798463594178, "load": 7.35, "ours": 0.95, "others": 6.54, "most": {"another program": 2.89, "python": 0.91, "node": 0.53}}
+{"at": 1798463595195, "load": 7.35, "ours": 0.85, "others": 2.76, "most": {"another program": 1.83, "node": 0.15}}
+{"at": 1798463596209, "load": 7.35, "ours": 0.32, "others": 3.67, "most": {"another program": 2.78, "node": 0.3}}
+{"at": 1798463597229, "load": 7.35, "ours": 0.65, "others": 1.67, "most": {"another program": 0.74}}
+{"at": 1798463598243, "load": 7.35, "ours": 0.16, "others": 3.31, "most": {"another program": 2.69, "node": 0.25, "python": 0.11}}
+{"at": 1798463599258, "load": 6.92, "ours": 0.54, "others": 0.75, "most": {"another program": 0.25}}
+{"at": 1798463600272, "load": 6.92, "ours": 0.38, "others": 3.79, "most": {"another program": 2.99, "node": 0.19}}
+{"at": 1798463601286, "load": 6.92, "ours": 0.91, "others": 1.14, "most": {"another program": 0.25}}
+{"at": 1798463602300, "load": 6.92, "ours": 0.38, "others": 5.41, "most": {"another program": 3.33, "python": 1.47, "node": 0.28}}
+{"at": 1798463603314, "load": 6.92, "ours": 0.62, "others": 5.05, "most": {"another program": 3.87, "node": 0.28, "python": 0.13}}
+{"at": 1798463604328, "load": 6.76, "ours": 0.66, "others": 2.52, "most": {"another program": 1.58, "node": 0.12}}
+{"at": 1798463605345, "load": 6.76, "ours": 0.8, "others": 3.23, "most": {"another program": 2.37, "node": 0.17}}
+{"at": 1798463606359, "load": 6.76, "ours": 0.77, "others": 2.16, "most": {"another program": 1.21, "node": 0.14}}
+{"at": 1798463607373, "load": 6.76, "ours": 0.47, "others": 2.41, "most": {"another program": 1.44, "node": 0.14}}
+{"at": 1798463608387, "load": 6.76, "ours": 0.66, "others": 0.73, "most": {"another program": 0.18}}
+{"at": 1798463609401, "load": 6.54, "ours": 0.74, "others": 1.4, "most": {"another program": 0.29}}
+{"at": 1798463610416, "load": 6.54, "ours": 0.48, "others": 1.15, "most": {"python": 0.24, "another program": 0.19}}
+{"at": 1798463611430, "load": 6.54, "ours": 0.29, "others": 1.92, "most": {"another program": 0.76, "python": 0.16}}
+{"at": 1798463612444, "load": 6.54, "ours": 0.72, "others": 0.48, "most": {}}
+{"at": 1798463613458, "load": 6.54, "ours": 0.46, "others": 1.48, "most": {"another program": 0.89}}
+{"at": 1798463614472, "load": 6.34, "ours": 1.11, "others": 0.98, "most": {"another program": 0.36, "node": 0.13}}
+{"at": 1798463615488, "load": 6.34, "ours": 0.81, "others": 1.2, "most": {"another program": 0.15, "node": 0.11}}
+{"at": 1798463616501, "load": 6.34, "ours": 0.9, "others": 0.95, "most": {"another program": 0.19}}
+{"at": 1798463617515, "load": 6.34, "ours": 0.65, "others": 0.82, "most": {"another program": 0.34}}
+{"at": 1798463618529, "load": 6.34, "ours": 0.65, "others": 1.54, "most": {"another program": 0.18, "python": 0.18}}
+{"at": 1798463619544, "load": 6.39, "ours": 0.67, "others": 1.63, "most": {"another program": 0.49, "python": 0.2}}
+{"at": 1798463620559, "load": 6.39, "ours": 0.51, "others": 0.53, "most": {"another program": 0.14}}
+{"at": 1798463621572, "load": 6.39, "ours": 0.57, "others": 0.4, "most": {}}
+{"at": 1798463622586, "load": 6.39, "ours": 0.58, "others": 0.47, "most": {}}
+{"at": 1798463623600, "load": 6.39, "ours": 0.17, "others": 0.33, "most": {}}
+{"at": 1798463624614, "load": 6.12, "ours": 0.77, "others": 0.22, "most": {}}
+{"at": 1798463625628, "load": 6.12, "ours": 1.57, "others": 0.59, "most": {"another program": 0.29}}
+{"at": 1798463626643, "load": 6.12, "ours": 1.59, "others": 0.39, "most": {"another program": 0.13}}
+{"at": 1798463627657, "load": 6.12, "ours": 1.63, "others": 0.28, "most": {"another program": 0.19}}
+{"at": 1798463628672, "load": 6.12, "ours": 1.7, "others": 0.43, "most": {"another program": 0.19}}
+{"at": 1798463629686, "load": 5.71, "ours": 1.57, "others": 0.49, "most": {"python": 0.19, "another program": 0.17}}
+{"at": 1798463630701, "load": 5.71, "ours": 1.59, "others": 1.7, "most": {"another program": 0.72, "python": 0.33, "node": 0.2}}
+{"at": 1798463631716, "load": 5.71, "ours": 1.89, "others": 0.3, "most": {"another program": 0.21, "python": 0.12}}
+{"at": 1798463632730, "load": 5.71, "ours": 1.49, "others": 0.27, "most": {}}
+{"at": 1798463633744, "load": 5.71, "ours": 1.6, "others": 0.07, "most": {}}
+{"at": 1798463634756, "load": 5.49, "ours": 1.69, "others": 0.15, "most": {}}
+{"at": 1798463635770, "load": 5.49, "ours": 1.73, "others": 0.56, "most": {"another program": 0.15}}
+{"at": 1798463636786, "load": 5.49, "ours": 1.57, "others": 1.11, "most": {"claude": 0.62}}
+{"at": 1798463637800, "load": 5.49, "ours": 1.62, "others": 0.55, "most": {"another program": 0.18}}
+{"at": 1798463638815, "load": 5.49, "ours": 1.75, "others": 0.44, "most": {"another program": 0.19}}
+{"at": 1798463639829, "load": 7.62, "ours": 1.76, "others": 0.8, "most": {"another program": 0.36, "python": 0.31}}
+{"at": 1798463640844, "load": 7.62, "ours": 1.65, "others": 1.78, "most": {"another program": 1.11, "node": 0.14}}
+{"at": 1798463641860, "load": 7.62, "ours": 1.65, "others": 0.58, "most": {"another program": 0.26}}
+{"at": 1798463642874, "load": 7.62, "ours": 2.05, "others": 1.03, "most": {"another program": 0.45}}
+{"at": 1798463643888, "load": 7.62, "ours": 1.93, "others": 1.02, "most": {"another program": 0.29}}
+{"at": 1798463644902, "load": 7.17, "ours": 1.75, "others": 0.44, "most": {"another program": 0.34}}
+{"at": 1798463645917, "load": 7.17, "ours": 1.58, "others": 0.54, "most": {"another program": 0.28, "node": 0.12}}
+{"at": 1798463646932, "load": 7.17, "ours": 1.35, "others": 0.58, "most": {"another program": 0.32}}
+{"at": 1798463647946, "load": 7.17, "ours": 1.33, "others": 0.53, "most": {"another program": 0.26}}
+{"at": 1798463648960, "load": 7.17, "ours": 1.28, "others": 1.21, "most": {"another program": 0.39, "node": 0.14}}
+{"at": 1798463649970, "load": 9.23, "ours": 0.07, "others": 0.77, "most": {"another program": 0.34}}
+{"at": 1798463650981, "load": 9.23, "ours": 0.44, "others": 1.17, "most": {"another program": 0.29}}
+{"at": 1798463651991, "load": 9.23, "ours": 0.31, "others": 1.68, "most": {"another program": 0.62, "python": 0.35, "node": 0.11}}
+{"at": 1798463653002, "load": 9.23, "ours": 0.31, "others": 0.91, "most": {"another program": 0.23}}
+{"at": 1798463654012, "load": 9.23, "ours": 0.19, "others": 0.5, "most": {"another program": 0.17}}
+{"at": 1798463655021, "load": 8.49, "ours": 0.0, "others": 0.56, "most": {"another program": 0.17}}
+{"at": 1798463656029, "load": 8.49, "ours": 0.0, "others": 0.68, "most": {"another program": 0.18, "python": 0.18}}
+{"at": 1798463657040, "load": 8.49, "ours": 0.0, "others": 1.2, "most": {"another program": 0.55, "python": 0.2}}
+{"at": 1798463658049, "load": 8.49, "ours": 0.0, "others": 0.67, "most": {"another program": 0.35}}
+{"at": 1798463659060, "load": 8.49, "ours": 0.0, "others": 0.77, "most": {"another program": 0.35}}
+{"at": 1798463660070, "load": 7.89, "ours": 0.0, "others": 0.63, "most": {"python": 0.17, "another program": 0.16}}
+{"at": 1798463661079, "load": 7.89, "ours": 0.0, "others": 1.15, "most": {"another program": 0.54, "python": 0.21}}
+{"at": 1798463662089, "load": 7.89, "ours": 0.0, "others": 0.57, "most": {"another program": 0.23}}
+{"at": 1798463663098, "load": 7.89, "ours": 0.0, "others": 0.24, "most": {}}
+{"at": 1798463664108, "load": 7.89, "ours": 0.0, "others": 0.31, "most": {}}
+{"at": 1798463665117, "load": 7.26, "ours": 0.0, "others": 0.12, "most": {}}
+{"at": 1798463666125, "load": 7.26, "ours": 0.0, "others": 0.35, "most": {}}
+{"at": 1798463667133, "load": 7.26, "ours": 0.0, "others": 0.28, "most": {}}
+{"at": 1798463668142, "load": 7.26, "ours": 0.0, "others": 0.47, "most": {}}
+{"at": 1798463669152, "load": 6.68, "ours": 0.0, "others": 0.08, "most": {}}
+{"at": 1798463670161, "load": 6.68, "ours": 0.0, "others": 0.5, "most": {"another program": 0.17}}
+{"at": 1798463671169, "load": 6.68, "ours": 0.0, "others": 0.67, "most": {"another program": 0.18}}
+{"at": 1798463672180, "load": 6.68, "ours": 0.0, "others": 1.51, "most": {"another program": 0.36, "python": 0.35, "node": 0.16}}
+{"at": 1798463673191, "load": 6.68, "ours": 0.0, "others": 1.27, "most": {"another program": 0.61, "node": 0.15}}
+{"at": 1798463674201, "load": 6.14, "ours": 0.0, "others": 0.3, "most": {}}
+{"at": 1798463675210, "load": 6.14, "ours": 0.0, "others": 0.9, "most": {"another program": 0.29}}
+{"at": 1798463676220, "load": 6.14, "ours": 0.0, "others": 0.52, "most": {}}
+{"at": 1798463677231, "load": 6.14, "ours": 0.0, "others": 1.6, "most": {"another program": 0.76, "python": 0.33}}
+{"at": 1798463678240, "load": 6.14, "ours": 0.0, "others": 0.71, "most": {"another program": 0.23}}
+{"at": 1798463679250, "load": 5.65, "ours": 0.0, "others": 0.2, "most": {}}
+{"at": 1798463680259, "load": 5.65, "ours": 0.0, "others": 0.17, "most": {}}
+{"at": 1798463681269, "load": 5.65, "ours": 0.0, "others": 0.24, "most": {}}
+{"at": 1798463682278, "load": 5.65, "ours": 0.0, "others": 0.89, "most": {"another program": 0.17}}
+{"at": 1798463683288, "load": 5.65, "ours": 0.0, "others": 0.59, "most": {}}

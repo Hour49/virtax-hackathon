@@ -556,6 +556,7 @@ async fn small_records_survive_and_belong_to_both_contracts(setup: Setup) {
     let start = AccessChange::StartTrial {
         version: version("tried"),
         until,
+        copies: None,
     };
     let trial = setup.access("pupil-1", start).await;
     let trying = Visitor::new("pupil-1").on("tried", "family-steps", trial);
@@ -702,6 +703,7 @@ async fn a_trial_saves_only_its_own_records_in_contract_2(setup: Setup) {
     let start = AccessChange::StartTrial {
         version: version("tried"),
         until: school_time().plus(3600),
+        copies: None,
     };
     let trial = setup.access("pupil-1", start).await;
     let trying = Visitor {

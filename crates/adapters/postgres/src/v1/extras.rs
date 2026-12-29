@@ -1,9 +1,11 @@
 //! Small records of wishes. A trial keeps its own, apart from the accepted ones, until the "yes".
 //!
-//! A trial is named by its epoch here. `None` is the current version.
+//! `trial` is the one that asks. `None` is the current version. A trial of a shared version looks through to
+//! the records of the person's old wish: they count there as records of the new one, and a yes copies them.
 
 use super::pool::{Tx, damaged, get, number};
 use serde_json::Value;
+use yours_core::access::Trial;
 use yours_core::formats::class_app_v1::ExtraRef;
 use yours_core::ids::{Epoch, ExtraKey, FamilyId, PersonId};
 use yours_core::ports::live::{CopyRecords, StoreError};
@@ -11,16 +13,24 @@ use yours_core::ports::live::{CopyRecords, StoreError};
 /// The most small records of one wish and person.
 const MOST: i64 = 1000;
 
-fn trial_number(trial: Option<Epoch>) -> Result<Option<i64>, StoreError> {
-    trial.map(|epoch| number(epoch.into())).transpose()
+fn trial_number(trial: Option<&Trial>) -> Result<Option<i64>, StoreError> {
+    trial.map(|trial| number(trial.epoch.into())).transpose()
 }
 
-/// What this person's app sees. `trial.epoch IS NOT NULL` with an empty value is a deletion.
+/// The family whose records count in this trial as records of `family`, too.
+fn old_family<'a>(trial: Option<&'a Trial>, family: &FamilyId) -> Option<&'a str> {
+    let copies = trial?.copies.as_ref();
+    let copies = copies.filter(|copies| copies.to == *family)?;
+    Some(copies.from.as_str())
+}
+
+/// What this person's app sees: what the trial saved, then the record of the old wish, then the accepted one.
+/// An empty value in `trial_extras` is a deletion.
 pub async fn find(
     tx: &Tx,
     person: &PersonId,
     extra: &ExtraRef,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
 ) -> Result<Option<Value>, StoreError> {
     let row = tx
         .row(
@@ -29,13 +39,16 @@ pub async fn find(
                  SELECT value, 1 AS place FROM trial_extras
                  WHERE family = $1 AND person = $2 AND key = $3 AND epoch = $4
                  UNION ALL
-                 SELECT value, 2 FROM extras WHERE family = $1 AND person = $2 AND key = $3
+                 SELECT value, 2 FROM extras WHERE family = $5 AND person = $2 AND key = $3
+                 UNION ALL
+                 SELECT value, 3 FROM extras WHERE family = $1 AND person = $2 AND key = $3
              ) AS found ORDER BY place LIMIT 1",
             &[
                 &extra.family.as_str(),
                 &person.as_str(),
                 &extra.key.as_str(),
                 &trial_number(trial)?,
+                &old_family(trial, &extra.family),
             ],
         )
         .await?;
@@ -85,7 +98,7 @@ pub async fn put(
     person: &PersonId,
     extra: &ExtraRef,
     value: &Value,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
 ) -> Result<bool, StoreError> {
     lock(tx, person, extra).await?;
     // A trial can be over the limit, because the current version goes on saving. Then it may still
@@ -117,7 +130,7 @@ pub async fn delete(
     tx: &Tx,
     person: &PersonId,
     extra: &ExtraRef,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
 ) -> Result<(), StoreError> {
     lock(tx, person, extra).await?;
     if trial.is_some() {
@@ -142,7 +155,7 @@ async fn put_in_trial(
     person: &PersonId,
     extra: &ExtraRef,
     value: Option<&Value>,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
 ) -> Result<(), StoreError> {
     tx.run(
         "put record of a trial",
@@ -167,7 +180,7 @@ async fn count(
     tx: &Tx,
     person: &PersonId,
     extra: &ExtraRef,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
 ) -> Result<i64, StoreError> {
     let row = tx
         .row(
@@ -177,12 +190,14 @@ async fn count(
                  WHERE family = $1 AND person = $2 AND epoch = $3
              )
              SELECT (SELECT count(*) FROM tried WHERE value IS NOT NULL)
-                  + (SELECT count(*) FROM extras WHERE family = $1 AND person = $2
+                  + (SELECT count(DISTINCT key) FROM extras
+                     WHERE (family = $1 OR family = $4) AND person = $2
                      AND NOT EXISTS (SELECT 1 FROM tried WHERE tried.key = extras.key)) AS count",
             &[
                 &extra.family.as_str(),
                 &person.as_str(),
                 &trial_number(trial)?,
+                &old_family(trial, &extra.family),
             ],
         )
         .await?;

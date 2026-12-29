@@ -37,7 +37,8 @@ pub const MISSED: Wish = Wish {
     family: "family-missed",
     words: "Show me who has missed two deadlines in a row.",
 };
-/// Its check fills in a label that release 2 has renamed, so it can't pass there.
+/// Its check fills in a label that release 2 has renamed. Up to run 16 it couldn't pass there. Now the update gives it the new
+/// label (#144), and in run 17 it passed.
 pub const WEEK: Wish = Wish {
     id: "this-week",
     folder: "first-test-2/run/wish-03",

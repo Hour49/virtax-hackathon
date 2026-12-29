@@ -6,7 +6,7 @@ use crate::lock;
 use std::future::pending;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use yours_core::operation::{Go, Hook, Moment};
+use yours_core::operation::{Go, Hook, Moment, When};
 
 /// Whether a call that never comes back has done its work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,29 @@ pub enum Hangs {
     Before,
     After,
 }
+
+/// Where a place is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// Before the call, which has done nothing yet.
+    BeforeCall,
+    /// The call is done, and the program has not heard so.
+    AfterCall,
+    /// A moment of a step.
+    Step(When),
+}
+
+/// One place where the program can end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place<'a> {
+    /// The first is 1.
+    pub number: usize,
+    pub at: At,
+    /// The name of the call or of the step.
+    pub name: &'a str,
+}
+
+pub type Watch = Box<dyn Fn(&Place<'_>) + Send + Sync>;
 
 /// Somebody else does this before the next calls with this name.
 struct Meanwhile {
@@ -31,6 +54,7 @@ pub struct Places {
     is_hanging: AtomicBool,
     passed: AtomicUsize,
     calls: Mutex<Vec<String>>,
+    watch: Option<Watch>,
 }
 
 impl Places {
@@ -38,6 +62,15 @@ impl Places {
         Self {
             ends_at: Some(place),
             ..Self::default()
+        }
+    }
+
+    /// Hears of every place that the program comes to, also of the one where it ends, just before that. It
+    /// hears nothing of an ended program.
+    pub fn watched(self, watch: Watch) -> Self {
+        Self {
+            watch: Some(watch),
+            ..self
         }
     }
 
@@ -91,9 +124,15 @@ impl Places {
         lock(&self.calls).push(name.to_owned());
     }
 
-    fn is_the_end(&self) -> bool {
-        let place = self.passed.fetch_add(1, Ordering::Relaxed) + 1;
-        self.ends_at.is_some_and(|end| place >= end)
+    fn is_the_end(&self, at: At, name: &str) -> bool {
+        let number = self.passed.fetch_add(1, Ordering::Relaxed) + 1;
+        let is_ended = self.ends_at.is_some_and(|end| number > end);
+        if let Some(watch) = &self.watch
+            && !is_ended
+        {
+            watch(&Place { number, at, name });
+        }
+        self.ends_at.is_some_and(|end| number >= end)
     }
 
     async fn hang(&self, name: &str, when: Hangs) {
@@ -109,7 +148,7 @@ impl Places {
     /// The program can end before the call, and after it without having heard the answer. Then this
     /// never comes back: drop it.
     pub async fn around<T>(&self, name: &str, call: impl Future<Output = T>) -> T {
-        if self.is_the_end() {
+        if self.is_the_end(At::BeforeCall, name) {
             pending::<()>().await;
         }
         self.note(name);
@@ -117,7 +156,7 @@ impl Places {
         self.let_it_happen(name);
         let answer = call.await;
         self.hang(name, Hangs::After).await;
-        if self.is_the_end() {
+        if self.is_the_end(At::AfterCall, name) {
             pending::<()>().await;
         }
         answer
@@ -126,7 +165,11 @@ impl Places {
 
 /// Between the ledger and the steps.
 impl Hook for Places {
-    fn at(&self, _: &Moment<'_>) -> Go {
-        if self.is_the_end() { Go::Stop } else { Go::On }
+    fn at(&self, moment: &Moment<'_>) -> Go {
+        if self.is_the_end(At::Step(moment.when), moment.step) {
+            Go::Stop
+        } else {
+            Go::On
+        }
     }
 }

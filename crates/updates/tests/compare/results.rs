@@ -21,7 +21,7 @@ fn only_the_version_has(body: Vec<u8>) -> CompareInput {
 }
 
 fn too_much() -> Vec<u8> {
-    vec![b' '; 600 * 1024]
+    vec![b' '; 4 << 20]
 }
 
 /// Failed counts most, then unsure, then a person, then the same.
@@ -93,6 +93,7 @@ fn what_is_missing_is_never_the_same() {
         for (state, gap) in [
             (RunState::Missing, Gap::MissingRun),
             (RunState::CutOff, Gap::CutOffRun),
+            (RunState::Full, Gap::FullRun),
         ] {
             let without_steps = after(&|run| {
                 run.state = state;
@@ -185,7 +186,7 @@ fn a_status_is_as_before() {
         ("now the app has it too", [404, 200, 200, 200], true),
         ("the release takes a page away", [200, 200, 404, 404], true),
         ("the version still has it", [200, 200, 404, 200], false),
-        ("another error", [404, 404, 404, 502], false),
+        ("another error", [404, 404, 404, 500], false),
         ("not allowed, and not missing", [404, 404, 404, 403], false),
     ] {
         let input = set(untouched(), of, |step, status| shown(step).status = status);
@@ -246,7 +247,7 @@ fn the_old_app_has_to_do_the_same_twice() {
     type Change = fn(&mut RecordedStep);
     let changes: [(&str, Change); 5] = [
         ("a step that is not possible", |step| step.possible = false),
-        ("another status", |step| shown(step).status = 502),
+        ("another status", |step| shown(step).status = 500),
         ("another header", |step| {
             shown(step).headers = vec![("age".into(), "1".into())]
         }),
@@ -311,6 +312,9 @@ fn a_reason_says_where_and_nothing_of_the_page() {
     let file = ("/bob-4729.css".to_owned(), b"p {}".to_vec());
     first(&mut styled.b_plus).styles.extend([file]);
     inputs.push(styled);
+    let tasks = || operation(Read, "assignments.list", &[]);
+    let of_a_class = vec![in_class(tasks(), "class-7a")];
+    inputs.push(operations([vec![], vec![tasks()], vec![], of_a_class]));
     for mut input in inputs {
         first(&mut input.b_plus).address = "/week?of=bob-4729".into();
         let result = compare(&input);

@@ -55,9 +55,9 @@ impl Script {
 }
 
 impl Run for Script {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         let state = *self.state.lock().unwrap();
-        Box::pin(async move { Ok(state) })
+        Box::pin(async move { Ok(state.map(|state| (update("new"), state))) })
     }
 
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun> {
@@ -76,6 +76,14 @@ impl Run for Script {
         })
     }
 
+    fn is_pausing(&self) -> bool {
+        false
+    }
+
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        Box::pin(async { Ok(false) })
+    }
+
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
         Box::pin(async move {
             let OwnerSays {
@@ -83,8 +91,12 @@ impl Run for Script {
                 build,
                 by,
                 is_fine,
+                also_unseen,
             } = answer;
-            self.answers(format!("{by} says {is_fine} to {version}, {build:?}"))
+            let unseen = if *also_unseen { ", also unseen" } else { "" };
+            self.answers(format!(
+                "{by} says {is_fine} to {version}, {build:?}{unseen}"
+            ))
         })
     }
 

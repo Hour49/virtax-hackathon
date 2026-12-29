@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
-use yours_core::formats::release::Rename;
+use yours_core::formats::release::RenamedOperation;
 use yours_core::ids::PersonId;
 use yours_core::ports::guest::Page;
 use yours_core::ports::versions::DataOperation;
@@ -37,11 +37,15 @@ pub struct CompareInput {
     /// is compared on its own. Otherwise a wish that adds a line to the menu would touch every page.
     pub shared_parts: Vec<String>,
     /// The reviewed list of the release, with the names of operations and of their fields.
-    pub renames: Vec<Rename>,
+    pub renames: Vec<RenamedOperation>,
     /// What the check of the wish says about the version that is tested.
     pub locked_check: LockedCheck,
     /// The addresses of all pages, without a query.
     pub known_pages: BTreeSet<String>,
+    /// Whose name is whose, from the data that the worlds are copies of, and never from a page.
+    pub people: BTreeMap<PersonId, String>,
+    /// What each journey types or chooses in a form. The pages of the check have what the check typed.
+    pub typed: BTreeMap<JourneyId, Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +58,8 @@ pub struct Run {
 pub enum RunState {
     Complete,
     CutOff,
+    /// Cut off, because its pages together are over our limit. The next time they would be, too.
+    Full,
     Missing,
 }
 
@@ -122,7 +128,7 @@ pub struct Reason<Kind> {
     pub place: Option<String>,
 }
 
-/// What only a person can judge.
+/// What only a person can judge. If several are true, the last one of them here is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Look {
     /// The wish touches this part of the page, or this style file, and doesn't make the same difference as
@@ -130,6 +136,9 @@ pub enum Look {
     LooksDifferent,
     /// The old app differs from itself here, and it is not the form ID.
     Noise,
+    /// A list is read in pieces, and nobody knows if they are all of it. No page has to show that. Whoever looks at the two
+    /// pages sees the other two anyway, and hears of this one only by its name. So it counts most.
+    ReadInPieces,
 }
 
 /// Why the comparison could not be finished. If several are true, the last one of them here is named.
@@ -140,6 +149,8 @@ pub enum Gap {
     NothingToCompare,
     MissingStep,
     CutOffRun,
+    /// The pages of one world together are over a limit.
+    FullRun,
     MissingRun,
     /// The old app did something else the second time: a step, a status, a header, a save or a read. Nobody
     /// knows then what the version has to do there.
@@ -171,6 +182,8 @@ pub enum Fault {
     Styles,
     /// The same for a part of the page.
     Content,
+    /// It names somebody whom neither the old version nor the new app names at this step (spec 05, "Names of people").
+    Names,
     Reads,
     Saves,
     Status,

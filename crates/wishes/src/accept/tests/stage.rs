@@ -2,24 +2,27 @@
 
 use super::outside::{Outside, Through, Trouble};
 use crate::accept::{Ports, Problem, Stands, Trials};
-use crate::build::{self, Builder, Checked, End, NewWish, Settings};
+use crate::build::{self, Builder, Checked, End, NewWish, NotYet, Settings};
+use crate::versions::Machines;
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::pin::{Pin, pin};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 use yours_core::access::{PersonAccess, Role};
+use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::{Hash, PersonId, PointId, VersionId};
+use yours_core::ids::{Hash, MachineId, PersonId, PointId, VersionId};
 use yours_core::operation::{NoHook, Operation, Runner};
 use yours_core::ports::fleet::{Fleet, TestWorld};
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, DataError, LiveStore, ReleaseState, Saved, Switch};
 use yours_core::ports::system::Clock;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -27,6 +30,7 @@ use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     Visitor, extra, family, file, operation, person, put, release, school_time, step, version, wish,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -37,6 +41,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 
 /// The family of the wish `steps`. It is no ID that stands anywhere else.
 pub const FAMILY: &str = "f7c2";
@@ -113,7 +118,7 @@ impl Idea {
         }
     }
 
-    fn answers(&self) -> [Recording; 2] {
+    fn answers(&self) -> [Recording; 3] {
         let Self { page, author, .. } = self;
         let check = json!({
             "version": 1,
@@ -125,11 +130,36 @@ impl Idea {
             ] }],
         });
         let check = json!({ "says": format!("The test opens {page}."), "check": check });
+        // The second one looks for a link that isn't there.
+        let card = |says: &str, link: &str| {
+            json!({ "says": says, "scenes": [{ "as": author, "steps": [
+                { "open": "/" },
+                { "follow": { "link": link } },
+                { "expect_text": { "target": { "heading": page }, "contains": "One" } },
+            ] }] })
+        };
+        let cards = [
+            card("It has One.", page),
+            card("It has a second page.", "Another page"),
+            card("It is a page of its own.", page),
+        ];
+        let cards = json!({ "cards": cards }).to_string();
         [
             Recording::new("wish-check", &check.to_string()).about(self.words),
             Recording::new("wish-code", &self.change).about(self.words),
+            Recording::new("wish-cards", &cards).about(self.words),
         ]
     }
+}
+
+/// Every file of an app, by its path.
+type Files = BTreeMap<String, Hash>;
+
+fn hashes(files: Vec<SourceFile>) -> Files {
+    let files = files.into_iter();
+    files
+        .map(|file| (file.path.to_string(), Hash::of(&file.content)))
+        .collect()
 }
 
 /// A clone is the same stage.
@@ -139,12 +169,18 @@ pub struct Stage {
     pub ledger: Arc<FakeLedger>,
     pub live: Arc<FakeLive>,
     pub fleet: Arc<FakeFleet>,
+    /// What the program gets as its fleet, and for the files in the machines.
+    pub machines: Arc<Machines>,
     pub clock: Arc<FakeClock>,
     pub model: Arc<FakeModel>,
+    /// Empty at first: then nobody knows the owner's checks.
+    pub releases: Arc<FakeReleases>,
     /// Every call of the program goes through it.
     pub outside: Arc<Outside>,
     /// The clean point of the main app.
     pub base: PointId,
+    /// The app machine of each run of a check, with all files that were in it.
+    tested: Arc<Mutex<Vec<(MachineId, Files)>>>,
     before: Vec<String>,
     /// These two keep nothing in memory between two calls, so a restart changes nothing about them.
     runner: Arc<Runner>,
@@ -215,20 +251,48 @@ impl Stage {
             runner: Arc::new(Runner::new(log, Arc::new(NoHook))),
             builder: Arc::default(),
             before: platform.everything(),
+            machines: Machines::new(&fleet, &platform, &ledger),
             platform,
             ledger,
             live,
             fleet,
             clock,
-            model: Arc::new(FakeModel::new(answers.collect())),
+            model: Arc::new(FakeModel::new(answers.chain([Recording::okay()]).collect())),
+            releases: Arc::default(),
             outside,
             base,
+            tested: Arc::default(),
         }
     }
 
-    /// The first half of a wish. The calls that it needs do not count.
-    pub fn build(&self, idea: &Idea) -> Checked {
-        let ended = run(self.builder().start(NewWish {
+    /// The live release has one check of the owner: a teacher follows this link.
+    pub fn owner_follows(&self, link: &str) {
+        let check = json!({
+            "version": 1,
+            "names": { "links": [link], "headings": [], "labels": [], "records": [] },
+            "scenes": [{ "as": "teacher-1", "steps": [
+                { "open": "/" },
+                { "follow": { "link": link } },
+            ] }],
+        });
+        let reference = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
+        self.releases.add(NewRelease {
+            id: release("release-1"),
+            previous: None,
+            app: AppSource::Image { reference },
+            migrations: vec![],
+            owner_checks: vec![serde_json::from_value(check).unwrap()],
+            contract: 1.try_into().unwrap(),
+            keeps: vec![],
+            renames: vec![],
+            label_renames: vec![],
+            endless_pages: [].into(),
+        });
+    }
+
+    /// The first half of a wish, up to where it ends or waits.
+    pub fn ask(&self, idea: &Idea) -> Result<End, NotYet> {
+        run(self.builder().start(NewWish {
             version: version(idea.id),
             family: family(idea.family),
             author: person(idea.author),
@@ -236,7 +300,12 @@ impl Stage {
             words: Text::new(idea.words).unwrap(),
             parent: idea.parent.clone(),
             at: school_time(),
-        }));
+        }))
+    }
+
+    /// The first half of a wish. The calls that it needs do not count.
+    pub fn build(&self, idea: &Idea) -> Checked {
+        let ended = self.ask(idea);
         self.outside.forget();
         match ended {
             Ok(End::Checked(checked)) => *checked,
@@ -260,8 +329,8 @@ impl Stage {
 
     fn ports(&self) -> Ports {
         Ports {
-            fleet: self.through(&self.fleet),
-            workspace: self.through(&self.platform),
+            fleet: self.through(&self.machines),
+            workspace: self.through(&self.machines),
             store: self.through(&self.live),
             release: self.through(&self.live),
             ledger: self.through(&self.ledger),
@@ -270,16 +339,18 @@ impl Stage {
         }
     }
 
-    fn builder(&self) -> Arc<Builder> {
+    pub fn builder(&self) -> Arc<Builder> {
         let new = || Arc::new(self.new_builder(&self.ports()));
         self.builder.get_or_init(new).clone()
     }
 
     fn new_builder(&self, ports: &Ports) -> Builder {
-        let platform = self.platform.clone();
+        let (platform, tested) = (self.platform.clone(), self.tested.clone());
         // A run finds the page if one of the files has its name.
         let judge = move |check: &Check, _: Option<&_>, world: &TestWorld| {
             let files = run(platform.read_all(&world.app)).unwrap();
+            let found = (world.app.clone(), hashes(files.clone()));
+            tested.lock().unwrap().push(found);
             let page = check.names.links.as_slice()[0].as_str();
             let is_there = |content: &[u8]| String::from_utf8_lossy(content).contains(page);
             let fails = match files.iter().any(|file| is_there(&file.content)) {
@@ -292,11 +363,16 @@ impl Stage {
             model: self.model.clone(),
             checks: Arc::new(FakeChecks::new(judge)),
             fleet: ports.fleet.clone(),
+            connections: Arc::new(FakeConnections::new(
+                self.platform.clone(),
+                self.live.clone(),
+            )),
             workspace: ports.workspace.clone(),
             dialer: self.platform.clone(),
             store: ports.store.clone(),
             release: ports.release.clone(),
             ledger: ports.ledger.clone(),
+            releases: self.releases.clone(),
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };
@@ -355,14 +431,20 @@ impl Stage {
     }
 
     /// Every file in this machine.
-    pub fn files(&self, serves: &Serves) -> BTreeMap<String, Hash> {
+    pub fn files(&self, serves: &Serves) -> Files {
         let lease = run(self.fleet.lease(&World::Live, serves)).unwrap();
         let files = run(self.platform.read_all(lease.machine())).unwrap();
         lease.finish();
-        let files = files.into_iter();
-        files
-            .map(|file| (file.path.to_string(), Hash::of(&file.content)))
-            .collect()
+        hashes(files)
+    }
+
+    /// The last run of a check: the clean point that its app was started from, and every file that was in it.
+    pub fn last_tested(&self) -> (PointId, Files) {
+        let tested = self.tested.lock().unwrap();
+        let (app, files) = tested.last().unwrap().clone();
+        let worlds = self.machines.worlds();
+        let its = worlds.into_iter().find(|world| world.app == app);
+        (its.unwrap().from, files)
     }
 
     /// A page of `steps` that Ana has open now. A save from it can also arrive much later.

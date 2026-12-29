@@ -2,12 +2,12 @@
 
 use control::frame::{StartSteps, Starting};
 use control::router;
-use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
 use control::shell::settings::{Outside, Settings, SettingsError};
 use control::shell::site::{Public, Sites};
 use control::wiring::alone::Alone;
+use control::wiring::offline_command::offline_command;
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{ErrorKind, Read, Write};
@@ -30,6 +30,12 @@ enum StartError {
     Settings(#[from] SettingsError),
     #[error(transparent)]
     Wiring(#[from] WiringError),
+    #[error(
+        "{}. This does it:\n{}",
+        WiringError::NoFakes,
+        offline_command(profile)
+    )]
+    NoFakes { profile: PathBuf },
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
     /// With the `offline` profile, most often it is the same program, started twice. With `live`, the ledger is
@@ -79,6 +85,10 @@ async fn run() -> Result<(), StartError> {
         tracing::error!(place, "task panicked");
     }));
     let (settings, profile) = settings()?;
+    // Before the listeners: whoever has something else at these addresses needs the command too.
+    if matches!(settings.outside, Outside::Fakes) && !cfg!(feature = "offline") {
+        return Err(StartError::NoFakes { profile });
+    }
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
     // Before the addresses: whoever starts the same program twice should not go and change its address.
@@ -96,11 +106,10 @@ async fn run() -> Result<(), StartError> {
         .map_err(|_| StartError::Listen { part: "data" })?;
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
-    let steps = Arc::new(StartSteps::default());
-    let sites = starting(&steps);
+    let steps = Arc::new(StartSteps::of(!settings.package.is_empty()));
     let meanwhile = Entrance {
         door: Box::new(meanwhile),
-        site: Arc::new(Public::new(&settings.host, sites)),
+        site: Arc::new(Public::new(&settings.host, starting(&steps))),
     };
     let waiting = Waiting::start(meanwhile, settings.limits);
     let parts = tokio::select! {
@@ -110,6 +119,7 @@ async fn run() -> Result<(), StartError> {
         _ = interrupt.recv() => return Ok(()),
     };
     waiting.stop().await;
+    let endpoint = parts.data_endpoint();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
@@ -117,7 +127,7 @@ async fn run() -> Result<(), StartError> {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+            site: Arc::new(endpoint),
         },
         parts.work,
         settings.limits,

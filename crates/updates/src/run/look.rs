@@ -3,14 +3,14 @@
 //! "Whose fault is it?").
 
 use super::Updates;
-use super::asking::{Question, Says};
-use super::new_app::owner_checks;
+use super::asking::{Question, Says, numbered};
+use super::new_app::{owner_checks, that_only_read};
 use super::record::{Going, Halt, not_now};
 use super::tries::id_from;
-use super::worlds::{App, Wanted, people_of};
+use super::worlds::{App, Data, Wanted, people_of};
 use crate::plan::{Event, VersionEvent};
 use yours_core::ids::{PointId, UpdateId, VersionId};
-use yours_core::ports::fleet::NewBuild;
+use yours_core::ports::fleet::{NewBuild, TestWorld};
 use yours_core::ports::updates::NewRelease;
 use yours_core::serves::Serves;
 use yours_core::text::Invalid;
@@ -44,7 +44,7 @@ pub(super) fn plain_new_app<'a>(
             },
         },
         people: people_of(questions.iter().map(|one| &one.check)),
-        new: Some(release),
+        data: Data::Changed(release),
     }
 }
 
@@ -102,13 +102,34 @@ impl Updates {
         };
         let point = self.parts.fleet.publish(&build).await.map_err(not_now)?;
         let questions = owner_checks(&release);
-        let wanted = plain_new_app(&release, point, &questions);
-        let world = self.world(record, &wanted).await.map_err(not_now)?;
-        match self.ask(&world, 1, &questions).await.map_err(not_now)? {
-            Says::Passed => self.looks_quick(&world, &wanted.people).await,
-            Says::Failed(_) | Says::Silent(_) | Says::Unsure { .. } => {
-                Err(not_now("the new app does not pass now"))
-            }
+        let on_live = plain_new_app(&release, point, &questions);
+        let in_school = Wanted {
+            app: on_live.app.clone(),
+            people: on_live.people.clone(),
+            data: Data::School(self.school(&record.to).await?),
+        };
+        let world = self.world(record, &in_school).await.map_err(not_now)?;
+        self.still_passes(&world, &numbered(&questions)).await?;
+        self.drop_worlds(&[world]).await.map_err(not_now)?;
+        let world = self.world(record, &on_live).await.map_err(not_now)?;
+        self.still_passes(&world, &that_only_read(&questions))
+            .await?;
+        self.looks_quick(&world, &on_live.people, &release.endless_pages)
+            .await
+    }
+
+    async fn still_passes(
+        &self,
+        world: &TestWorld,
+        asked: &[(usize, &Question)],
+    ) -> Result<(), Halt> {
+        match self.ask(world, asked).await.map_err(not_now)? {
+            Says::Passed => Ok(()),
+            Says::Failed(_)
+            | Says::Silent(_)
+            | Says::TooSlow
+            | Says::NoCheck { .. }
+            | Says::Unsure { .. } => Err(not_now("the new app does not pass now")),
         }
     }
 

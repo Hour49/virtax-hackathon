@@ -89,8 +89,9 @@ pub struct Settings {
     pub app: Size,
     /// The declared size of a copied database. Its source point must match this size.
     pub database: Size,
-    /// The time limit of one question to the health page. The first packets of a new fork can get
-    /// lost, so it is short, and the fleet asks again.
+    /// The time limit of the first questions to the health page. The first packets of a new fork can
+    /// get lost, so it is short, and the fleet asks again. After two without an answer, each later one gets
+    /// 10 seconds.
     pub health_try: Duration,
     /// How long `lease` waits before it says `StillStarting`. The start goes on.
     pub answer_within: Duration,
@@ -99,16 +100,12 @@ pub struct Settings {
     pub start_within: Duration,
     /// How long `retire` waits for open leases.
     pub lease_limit: Duration,
-    /// A private fork that was idle for so long goes to sleep. This and the next one come from what a fork costs
-    /// (`policy.rs`).
-    pub sleep_after: Duration,
-    /// A private fork that was idle for so long, asleep or not, is removed.
-    pub remove_after: Duration,
+    /// What a private fork costs. From this follows when an idle one sleeps and when it goes (`policy`).
+    pub costs: Costs,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        let idle = Costs::default().times();
         Self {
             app: Size {
                 processors: 1,
@@ -122,8 +119,7 @@ impl Default for Settings {
             answer_within: Duration::from_secs(5),
             start_within: Duration::from_secs(30),
             lease_limit: Duration::from_secs(30),
-            sleep_after: idle.sleep_after,
-            remove_after: idle.remove_after,
+            costs: Costs::default(),
         }
     }
 }

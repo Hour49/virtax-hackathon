@@ -1,4 +1,5 @@
 use super::{
+    compare::is_of_live,
     coordinator::{Coordinator, Key},
     decisions::{self, Idle},
     locks::{Held, Names},
@@ -61,15 +62,30 @@ impl Coordinator {
             Phase::Moving => return Err(FleetError::StillStarting),
         };
         if row.state != target {
+            if target == MachineState::Sleeping {
+                self.found_asleep(row).await?;
+                return Ok(phase);
+            }
             self.change(row, MachineState::Unknown).await?;
-            if target == MachineState::Running
-                && let Err(error) = health(&self.outside, self.settings, &row.id).await
-            {
+            if let Err(error) = health(&self.outside, self.settings, &row.id).await {
                 return Err(self.cannot_start(held, row, error).await);
             }
             self.change(row, target).await?;
         }
         Ok(phase)
+    }
+
+    /// Virtax says that it sleeps, and its row says something else. Only `Draining` has counted this sleep for
+    /// sure. In any other state it may be a new one, for example because the VM was stopped, so it counts.
+    async fn found_asleep(&self, row: &mut MachineRecord) -> Result<(), FleetError> {
+        let mut found = row.clone();
+        if row.state != MachineState::Draining {
+            found.sleeps = found.sleeps.saturating_add(1);
+        }
+        self.change(&mut found, MachineState::Unknown).await?;
+        self.change(&mut found, MachineState::Sleeping).await?;
+        *row = found;
+        Ok(())
     }
 
     /// The machine that this request used before, if it still runs. Costs one look into the ledger
@@ -153,7 +169,12 @@ impl Coordinator {
         }
         let bytes = self.settings.app.memory_bytes;
         let leaving = self.room.leave(&*self.outside.capacity, bytes).await?;
-        self.change(row, MachineState::Draining).await?;
+        // Counted before virtax is asked. So each try that ends in a crash, in an error or without an answer can
+        // make it one too many, and none makes it one too few.
+        let mut counted = row.clone();
+        counted.sleeps = counted.sleeps.saturating_add(1);
+        self.change(&mut counted, MachineState::Draining).await?;
+        *row = counted;
         let asleep = self.outside.machines.sleep(&row.id).await;
         leaving.settle(&asleep);
         if let Err(error) = asleep {
@@ -180,9 +201,9 @@ impl Coordinator {
         self.change(row, MachineState::Running).await
     }
 
-    /// Reserves room, and puts idle forks to sleep for it, the one that was idle longest first. A
-    /// fork that somebody works on is passed over, so this never waits for another machine's names.
-    /// If not even all of them make enough room, they stay awake.
+    /// Reserves room, and puts idle forks to sleep for it, the one that was idle longest first. One that is
+    /// not worth another sleep is removed instead. A fork that somebody works on is passed over, so this
+    /// never waits for another machine's names. If not even all of them make enough room, they stay awake.
     pub async fn make_room(&self, bytes: u64) -> Result<Reservation, FleetError> {
         let capacity = &*self.outside.capacity;
         let no_room = match self.room.reserve(capacity, bytes).await? {
@@ -214,7 +235,7 @@ impl Coordinator {
         Err(first.unwrap_or(FleetError::Full))
     }
 
-    /// The forks that `make_room` may put to sleep, as far as their rows say it, in the order of the rule.
+    /// The forks that `make_room` may put to sleep or remove, as far as their rows say it, in the order of the rule.
     async fn idle_forks(&self) -> Result<Vec<MachineRecord>, FleetError> {
         let mut rows = BTreeMap::new();
         let mut forks = Vec::new();
@@ -228,6 +249,7 @@ impl Coordinator {
                 is_awake: true,
                 open_leases: self.leases.open(&row.id),
                 last_used: row.last_used,
+                sleeps: row.sleeps,
             };
             forks.push((row.id.clone(), fork));
             rows.insert(row.id.clone(), row);
@@ -257,9 +279,9 @@ impl Coordinator {
         })
     }
 
-    /// Puts an idle fork to sleep. `false`: it is in use, or it takes no room.
+    /// Puts an idle fork to sleep, or removes it. `false`: it is in use, or it takes no room.
     async fn put_aside(&self, row: &MachineRecord) -> Result<bool, FleetError> {
-        let Some((_held, mut row)) = self.idle_row(row).await? else {
+        let Some((held, mut row)) = self.idle_row(row).await? else {
             return Ok(false);
         };
         if matches!(row.state, MachineState::Retiring | MachineState::Sleeping) {
@@ -271,7 +293,15 @@ impl Coordinator {
             | Err(PlatformError::Gone) => return Ok(false),
             Err(error) => return Err(error.into()),
         }
-        self.sleep(&mut row).await?;
+        if self.settings.costs.is_worth_a_sleep(row.sleeps) {
+            self.sleep(&mut row).await?;
+            return Ok(true);
+        }
+        let bytes = self.settings.app.memory_bytes;
+        let leaving = self.room.leave(&*self.outside.capacity, bytes).await?;
+        // Its disk or its network may still be there. They take no room.
+        let _late = self.remove_with(&held, &row, Retirement::Wait).await?;
+        leaving.has_left();
         Ok(true)
     }
 
@@ -312,6 +342,11 @@ impl Coordinator {
     /// It never waits for a guest: a machine that runs and was not asked for its health yet stays
     /// `Unknown` until somebody wants it.
     async fn tidy_one(&self, seen: &MachineRecord) -> Result<(), FleetError> {
+        // The live database belongs to whoever goes back with it. While that is not over, its row is `Retiring`, and
+        // its disk is the only other place that has what people saved.
+        if is_of_live(seen) {
+            return Ok(());
+        }
         let Some((held, mut row)) = self.idle_row(seen).await? else {
             return Ok(());
         };
@@ -329,8 +364,7 @@ impl Coordinator {
             | MachineState::Unknown => match self.outside.machines.phase(&row.id).await {
                 Ok(Phase::Running) => true,
                 Ok(Phase::Asleep) => {
-                    self.change(&mut row, MachineState::Unknown).await?;
-                    self.change(&mut row, MachineState::Sleeping).await?;
+                    self.found_asleep(&mut row).await?;
                     false
                 }
                 Ok(Phase::Failed | Phase::Stopped) | Err(PlatformError::Gone) => {

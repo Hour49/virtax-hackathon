@@ -6,6 +6,7 @@ use std::time::Duration;
 use yours_core::ports::versions::CheckError;
 use yours_testkit::build::person;
 use yours_updates::compare::RunState;
+use yours_updates::record::Limits;
 
 fn opens(count: usize) -> Value {
     json!(vec![json!({"open": "/"}); count])
@@ -111,7 +112,7 @@ fn a_version_that_sends_too_much_is_cut_off_alone() {
         stage.at(B_PLUS, "GET /", html(main));
         stage.at(B_PLUS, "GET /app.css", css(file));
         let input = stage.records();
-        assert_eq!(input.b_plus.state, RunState::CutOff);
+        assert_eq!(input.b_plus.state, RunState::Full);
         let kept = input.b_plus.steps.values().map(|step| {
             let page = step.page.as_ref().map_or(0, |page| page.body.len());
             page + step.styles.values().map(Vec::len).sum::<usize>()
@@ -135,4 +136,77 @@ fn a_version_that_was_cut_off_is_not_asked_again() {
     let input = stage.records();
     assert_eq!(stage.asked(B_PLUS), ["GET /", "GET /large"]);
     assert_eq!(input.b_plus.steps.len(), 1);
+}
+
+/// All of the owner's journeys are played there, and nobody hostile wrote them. So that part has a limit of its own.
+#[test]
+fn the_plain_new_app_may_have_more_steps_than_a_version() {
+    for (more, is_over) in [(9, false), (10, true)] {
+        let mut stage = stage(opens(1));
+        stage.limits.steps = 5;
+        stage.limits.steps_of_the_owner = 11;
+        stage.owner_checks = vec![check(&[("pupil-1", opens(2))])];
+        stage.app.journeys = vec![journey("more", &[("pupil-1", opens(more))])];
+        let ends = stage.tries_twice();
+        if is_over {
+            let Err(CheckError::BadCheck { why }) = ends else {
+                panic!("{ends:?}");
+            };
+            assert!(why.contains("12 steps") && why.contains("11"), "{why}");
+            assert_eq!(stage.seen(), []);
+        } else {
+            assert_eq!(ends.unwrap().steps.len(), 11);
+        }
+    }
+}
+
+/// Whatever the owner's part may have, a version gets no more than before.
+#[test]
+fn a_version_never_gets_the_limit_of_the_owner() {
+    let limits = Limits::default();
+    assert_eq!(limits.steps, 400);
+    assert_eq!(limits.time, Duration::from_mins(10));
+    assert_eq!(limits.bytes, 32 * 1024 * 1024);
+    assert_eq!(limits.steps_of_the_owner, 2_000);
+    assert_eq!(limits.bytes_of_the_owner, 64 * 1024 * 1024);
+    for (more, is_over) in [(398, false), (399, true)] {
+        let mut stage = stage(opens(2));
+        // A scene has at most 50 steps.
+        let parts = (0..more).step_by(50);
+        let journeys = parts.map(|from| {
+            let steps = opens(50.min(more - from));
+            journey(&format!("more-{from}"), &[("pupil-1", steps)])
+        });
+        stage.app.journeys = journeys.collect();
+        let ends = stage.tries();
+        assert_eq!(ends.is_err(), is_over, "{more}");
+        if is_over {
+            assert!(matches!(ends, Err(CheckError::BadCheck { .. })));
+            assert_eq!(stage.seen(), []);
+        }
+    }
+}
+
+/// The pages of an app grow with what people save. The plain new app has more room than a version, and a version has no more
+/// than before.
+#[test]
+fn only_the_plain_new_app_may_have_more_bytes() {
+    let with_pages_of = |size| {
+        let mut stage = stage(opens(2));
+        stage.limits.bytes = 10_000;
+        stage.limits.bytes_of_the_owner = 15_000;
+        stage.owner_checks = vec![check(&[("pupil-1", opens(2))])];
+        stage.all("GET /", html(&"x".repeat(size)));
+        stage
+    };
+    for (size, a_version, the_owner) in [
+        (4_000, RunState::Complete, RunState::Complete),
+        (6_000, RunState::Full, RunState::Complete),
+        (8_000, RunState::Full, RunState::Full),
+    ] {
+        let input = with_pages_of(size).records();
+        assert_eq!(input.b_plus.state, a_version, "{size}");
+        let input = with_pages_of(size).tries_twice().unwrap();
+        assert_eq!([input.a.state, input.a2.state], [the_owner; 2], "{size}");
+    }
 }

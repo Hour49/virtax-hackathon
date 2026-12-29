@@ -1,13 +1,14 @@
 //! The port `Rebuild`: a wish that was built before, for the files as they are now.
 
-use super::app::{as_text, clean_point, read, read_change};
+use super::app::{as_text, read, read_change};
 use super::question::AboutCode;
 use super::{Builder, NotUsable};
 use serde_json::json;
 use yours_core::Answer;
+use yours_core::files::{NoWay, files_of, made_of};
 use yours_core::formats::change::{Block, Change};
 use yours_core::ports::fleet::FleetError;
-use yours_core::ports::model::Question;
+use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::versions::{LastFailure, Rebuild, RebuildError, RebuildOrder, Rebuilt};
 use yours_core::version::MadeBy;
 
@@ -18,11 +19,26 @@ impl Rebuild for Builder {
             let ledger = &*ports.ledger;
             let old = ledger.version(&order.version).await;
             let old = old.map_err(FleetError::from)?.ok_or(FleetError::NotBuilt)?;
-            let point = clean_point(ledger, &order.new_parent, &order.release).await?;
-            let files = as_text(read(ports, &point).await?)?;
+            let made_of = made_of(ledger, &order.new_parent, &order.release).await;
+            let made_of = made_of.map_err(|error| match error {
+                NoWay::NotBuilt(_) | NoWay::NoBase(_) => FleetError::NotBuilt,
+                NoWay::Ledger(error) => error.into(),
+            })?;
+            let lease = ports.fleet.workspace(&made_of.main).await?;
+            let main = read(ports, lease).await.map_err(FleetError::from)?;
+            let files = files_of(main, &made_of.builds).map_err(|_| {
+                let why = "The files of the version that this one is built on can't be made again.";
+                NotUsable(why.to_owned())
+            })?;
+            let files = as_text(files)?;
+            let app = self.tools.in_release(&order.release).await;
+            // Nobody was asked, so it is no try.
+            let app = app.map_err(|error| ModelError::Unavailable {
+                why: format!("{} can't be read: {error}", order.release),
+            })?;
             let about = AboutCode {
                 files: &files,
-                school: &self.tools.school,
+                told: &app.told,
                 names: &order.names,
                 family: &old.family,
                 role: None,
@@ -32,10 +48,9 @@ impl Rebuild for Builder {
             };
             let question = about.question(&self.settings, order.try_number);
             let reply = ports.model.ask(&question).await?;
-            let (change, files) = read_change(&reply.text, &files)?;
+            let (change, _) = read_change(&reply.text, &files)?;
             Ok(Rebuilt {
                 change,
-                files,
                 made_by: made_by(&question),
             })
         })
@@ -63,7 +78,7 @@ pub(super) fn made_by(question: &Question) -> MadeBy {
 }
 
 /// A change as the AI writes it: the way back from `parse`.
-fn as_reply(change: &Change) -> String {
+pub(super) fn as_reply(change: &Change) -> String {
     let blocks = change.as_slice().iter().map(|block| match block {
         Block::Edit {
             file,

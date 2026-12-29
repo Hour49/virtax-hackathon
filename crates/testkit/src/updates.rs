@@ -60,12 +60,15 @@ pub enum Makes {
     /// The AI wrote this text into every file of the wish.
     Rebuilt(String),
     NotUsable,
+    /// The AI was asked, and no answer came back.
+    NoAnswer,
     NotNow,
     Ours,
 }
 
-/// The fake of `BuildAgain`. It publishes for real, in the fleet of the test. Try 1 is carried over if
-/// nobody planned it, and every later try has to be planned. It takes changes that are whole new files.
+/// The fake of `BuildAgain`. It publishes for real, in the fleet of the test, and from the main app as the real one has
+/// to. Try 1 is carried over if nobody planned it, and every later try has to be planned. It takes changes that are whole
+/// new files, also in the builds on the way.
 pub struct FakeBuildAgain {
     fleet: Arc<dyn Fleet>,
     plans: Mutex<BTreeMap<(VersionId, u8), Makes>>,
@@ -115,6 +118,23 @@ fn written(old: &Build, text: Option<&str>) -> Result<(Vec<SourceFile>, Change),
     Ok((files, Few::new(blocks).map_err(not_now)?))
 }
 
+/// What the fleet gets: the files of every build on the way, and then these. Each path once.
+fn with_those_below(order: &TryOrder, own: Vec<SourceFile>) -> Result<Vec<SourceFile>, NoBuild> {
+    let mut all = Vec::new();
+    for build in &order.parent.made_of.builds {
+        all.extend(written(build, None)?.0);
+    }
+    all.extend(own);
+    let last: BTreeMap<_, _> = all
+        .into_iter()
+        .map(|file| (file.path, file.content))
+        .collect();
+    let files = last.into_iter();
+    Ok(files
+        .map(|(path, content)| SourceFile { path, content })
+        .collect())
+}
+
 impl BuildAgain for FakeBuildAgain {
     fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild> {
         Box::pin(async move {
@@ -131,6 +151,7 @@ impl BuildAgain for FakeBuildAgain {
                     let why = "a planned answer that does not fit".to_owned();
                     return Err(NoBuild::NotUsable { why });
                 }
+                Some(Makes::NoAnswer) => return Err(NoBuild::NoAnswer),
                 Some(Makes::NotNow) => return Err(not_now("planned")),
                 Some(Makes::Ours) => {
                     let why = "planned".to_owned();
@@ -151,17 +172,17 @@ impl BuildAgain for FakeBuildAgain {
             };
             let new = NewBuild {
                 version: order.version.clone(),
-                parent: order.parent.point.clone(),
-                files,
+                parent: order.parent.made_of.main.clone(),
+                files: with_those_below(order, files)?,
             };
-            let hash = BuildHash::of(&order.parent.on, &hashes, &old.check).map_err(not_now)?;
+            let hash = BuildHash::of(&order.parent.on, &hashes, &order.check).map_err(not_now)?;
             let clean_point = self.fleet.publish(&new).await.map_err(not_now)?;
             let build = Build {
                 hash,
                 release: order.release.clone(),
                 change,
                 files: hashes,
-                check: old.check.clone(),
+                check: order.check.clone(),
                 clean_point,
                 made_by,
             };

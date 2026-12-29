@@ -2,28 +2,30 @@
 //! release.
 
 use super::Found;
-use super::became::MAX_WORDS;
-use super::lists::{Item, Order, Reading, begins_right, same_difference, value_fits};
-use super::types::{Fault, Gap};
+use super::became::{MAX_WORDS, Way, Word};
+use super::lists::{Item, Looks, Order, Reading, begins_right, same_difference, value_fits};
+use super::types::{Fault, Gap, Look};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName, Rename};
+use yours_core::formats::release::{
+    ContractName, FieldName, OperationKind, OperationName, RenamedOperation,
+};
 use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::versions::DataOperation;
 
 /// The reviewed list of a release.
 pub(super) struct Renames<'a> {
     /// By the contract and the name from before.
-    old: BTreeMap<(&'a ContractName, &'a OperationName), &'a Rename>,
+    old: BTreeMap<(&'a ContractName, &'a OperationName), &'a RenamedOperation>,
     /// The same lines, by the new contract and name.
-    new: BTreeMap<(&'a ContractName, &'a OperationName), &'a Rename>,
+    new: BTreeMap<(&'a ContractName, &'a OperationName), &'a RenamedOperation>,
 }
 
 impl<'a> Renames<'a> {
     /// `None`: the list gives two things one name, or one thing two. Some of that shows only in an operation
     /// that has both fields, so it needs all of them before anything is compared.
     pub fn new(
-        list: &'a [Rename],
+        list: &'a [RenamedOperation],
         operations: impl IntoIterator<Item = &'a DataOperation>,
     ) -> Option<Self> {
         let old = list
@@ -50,7 +52,7 @@ impl<'a> Renames<'a> {
 
     /// `None`: two of its fields would get one name.
     fn read(&self, operation: &'a DataOperation) -> Option<Operation<'a>> {
-        let line_in = |lines: &BTreeMap<_, &'a Rename>| {
+        let line_in = |lines: &BTreeMap<_, &'a RenamedOperation>| {
             let line = lines.get(&(&operation.contract, &operation.operation));
             line.copied().filter(|line| line.kind == operation.kind)
         };
@@ -90,7 +92,7 @@ impl<'a> Renames<'a> {
     }
 }
 
-fn has_clear_fields(line: &Rename) -> bool {
+fn has_clear_fields(line: &RenamedOperation) -> bool {
     let names = || line.renamed_fields.values().chain(line.new_fields.keys());
     names().collect::<BTreeSet<_>>().len() == names().count()
 }
@@ -120,17 +122,18 @@ impl<'a> Item for Operation<'a> {
         Some(self.name)
     }
 
-    /// No field has a space in its name.
-    fn words(&self) -> Vec<(&str, &str)> {
+    /// Each value with its name, so a save needs no ways. No field has a space in its name.
+    fn words(&self, _: &Looks) -> Vec<Word<'_>> {
         let fields = self.content.iter();
-        let fields = fields.map(|(name, value)| (name.as_str(), value.as_str()));
+        let fields = fields.map(|(name, value)| [name.as_str(), value.as_str()]);
         let people = self
             .about
             .iter()
-            .map(|person| ("a person", person.as_str()));
-        let classes = self.classes.iter().map(|class| ("a class", class.as_str()));
-        let words = people.chain(classes).chain(fields);
-        words.take(MAX_WORDS).collect()
+            .map(|person| ["a person", person.as_str()]);
+        let classes = self.classes.iter().map(|class| ["a class", class.as_str()]);
+        let words = people.chain(classes).chain(fields).take(MAX_WORDS);
+        let way = Way::default();
+        words.map(|bare| Word { way, bare }).collect()
     }
 
     /// Each change in its own field. Whom it is about and in which class are two more of them.
@@ -168,6 +171,14 @@ fn reads_of<'a>(read: &Operation<'a>) -> Vec<Read<'a>> {
         classes.map(move |class| (read.name, read.is_allowed, person, class))
     };
     each_or_none(read.about).flat_map(of).collect()
+}
+
+/// The reads that this one is a part of, and itself: of the same person or without a name, and the same for the class.
+/// What was refused is a part of nothing.
+fn wholes_of<'a>((name, is_allowed, person, class): Read<'a>) -> impl Iterator<Item = Read<'a>> {
+    let wholes = [(person, class), (person, None), (None, class), (None, None)];
+    let wholes = wholes.map(|(person, class)| (name, true, person, class));
+    wholes.into_iter().filter(move |_| is_allowed)
 }
 
 fn each_or_none<T>(list: &[T]) -> impl Iterator<Item = Option<&T>> {
@@ -211,16 +222,17 @@ fn judge_saves(
     }
     let four = [a, a_plus, b, b_plus];
     let fits = if is_cut_off {
-        begins_right(four)
+        begins_right(four, &Looks::default())
     } else {
-        same_difference(four)
+        same_difference(four, &Looks::default())
     };
     let place = |before| Some(format!("save {}", before + 1));
     fits.err()
         .map(|before| (Found::Fault(Fault::Saves), place(before)))
 }
 
-/// How often, in which order and with which question does not matter.
+/// How often, in which order and with which question does not matter. A part of a right read is no other data. If it is
+/// there in place of the whole one, nobody knows if the parts are all of it.
 fn judge_reads(five: [&[Operation]; 5], is_cut_off: bool) -> Option<(Found, Option<String>)> {
     let sets = five.map(|reads| reads.iter().flat_map(reads_of).collect::<BTreeSet<_>>());
     let [a, a2, a_plus, b, b_plus] = &sets;
@@ -231,16 +243,31 @@ fn judge_reads(five: [&[Operation]; 5], is_cut_off: bool) -> Option<(Found, Opti
         let [a, a_plus, b] = [a, a_plus, b].map(|reads| reads.contains(read));
         if a == a_plus { b } else { a_plus }
     };
+    let is_in_one = |read: &Read| is_right(read) || wholes_of(*read).any(|whole| is_right(&whole));
     let [.., version] = five;
     let wrong = version
         .iter()
-        .position(|read| !reads_of(read).iter().all(is_right));
-    let mut expected = a.iter().chain(a_plus).chain(b);
-    let is_missing = expected.any(|read| is_right(read) && !b_plus.contains(read));
-    let place = match wrong {
-        Some(before) => format!("read {}", before + 1),
-        None if is_missing && !is_cut_off => "one that is missing".to_owned(),
-        None => return None,
-    };
-    Some((Found::Fault(Fault::Reads), Some(place)))
+        .position(|read| !reads_of(read).iter().all(is_in_one));
+    if let Some(before) = wrong {
+        let place = format!("read {}", before + 1);
+        return Some((Found::Fault(Fault::Reads), Some(place)));
+    }
+    if is_cut_off {
+        return None;
+    }
+    // What is right by itself is in nobody's place. A wish that is gone for one person looks like that.
+    let new = b_plus.iter().filter(|read| !is_right(read));
+    let in_pieces: BTreeSet<_> = new.copied().flat_map(wholes_of).collect();
+    let expected = a.iter().chain(a_plus).chain(b);
+    let missing = expected.filter(|read| is_right(read) && !b_plus.contains(read));
+    let found = missing.map(|read| {
+        if in_pieces.contains(read) {
+            let look = Found::Look(Look::ReadInPieces);
+            (look, "one that is read in pieces")
+        } else {
+            (Found::Fault(Fault::Reads), "one that is missing")
+        }
+    });
+    let (found, place) = found.max()?;
+    Some((found, Some(place.to_owned())))
 }

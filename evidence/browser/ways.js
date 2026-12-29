@@ -18,6 +18,7 @@ export async function tryWays(browser, ways = WAYS, state = {}) {
   const byLabel = new Map();
   const stage = await startStage({
     name: "localhost",
+    scripts: true, // most ways out are scripts
     outer: (label, path) => {
       const run = runs.get(path.match(/^\/run\/(\d+)$/)?.[1]);
       // Without an address of its own, our page is where the app is.
@@ -36,11 +37,11 @@ export async function tryWays(browser, ways = WAYS, state = {}) {
   const start = async (way, on) => {
     const number = String(++started);
     const catcher = await startCatcher();
-    const view = await stage.view("pupil-1");
+    const [earlier, view] = [await stage.view("pupil-1"), await stage.view("pupil-1")];
     const [label] = view.address.split(".");
     const run = { on, label, catcher, number };
     const name = JSON.stringify({ way, web: catcher.web, stun: catcher.stun, manage: `http://manage.${stage.host}`, run: number });
-    run.page = outer({ on, view, name });
+    run.page = outer({ on, view, earlier, name });
     runs.set(number, run);
     byLabel.set(label, run);
     await stage.page(`/out?${number}`, "", { status: 302, location: `http://${catcher.web}/out` });

@@ -36,6 +36,9 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # `--all-targets` turns the feature `offline` on, so the program that people install is looked at by itself.
+      - name: Clippy for the program without the fakes
+        run: cargo clippy --locked -p control --bins -- -D warnings
       - name: Install cargo-deny
         run: |
           cd "$RUNNER_TEMP"
@@ -47,10 +50,11 @@ jobs:
       - name: Licences and known security problems
         run: cargo deny --locked check
 
-  # A job of its own: without a cache, it alone takes about 8 minutes.
+  # A job of its own. Without a cache we expect 10 to 17 minutes on 2 processors (calculated on 24 December 2026
+  # from a run elsewhere: 572 processor seconds to build and 193 to test).
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,9 +64,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
-      - name: Room left on the disk
+      # After the tests: both write the same program file.
+      - name: The program without the fakes
+        run: apps/control/tests/without-the-fakes.sh
+      - name: The runner, and the room left on its disk
         if: always()
         run: |
+          nproc
+          free -g
           df -h .
           du -sh target
 
@@ -102,11 +111,19 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The live database on real Postgres, in a container
         run: bash crates/adapters/postgres/tests/run-postgres.sh
+      - name: The data of an app package, on the same Postgres
+        run: |
+          docker run -d --name app-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:5433:5432 \
+            postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 -c max_connections=200
+          until docker exec app-pg pg_isready -q -h 127.0.0.1; do sleep 1; done
+          VX_PG_ADMIN='host=127.0.0.1 port=5433 user=postgres' bash crates/adapters/postgres/tests/run-app-postgres.sh
 
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
+  # Its limit is longer than a build without a cache (5 to 10 minutes, calculated) and the time that whole-update.sh
+  # gives itself (17 minutes), so that the script can still say what hangs.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -125,8 +142,14 @@ jobs:
         run: apps/control/tests/live-database.sh 2>&1 | tee "$RUNNER_TEMP/start.log"
       - name: Golden path 2 with everything real except virtax
         run: apps/control/tests/whole-update.sh 2>&1 | tee "$RUNNER_TEMP/update.log"
-      - name: Checks ran in all four
+      - name: Golden path 1 with everything real except virtax and the AI
+        run: apps/control/tests/whole-wish.sh 2>&1 | tee "$RUNNER_TEMP/wish.log"
+      - name: The second app runs from its package, with everything real except virtax
+        run: apps/control/tests/whole-wish.sh package 2>&1 | tee "$RUNNER_TEMP/package.log"
+      - name: Checks ran in all six
         run: |
+          [ "$(grep -cE '^test result: ok\. 1 passed' "$RUNNER_TEMP/package.log")" = 3 ]
+          [ "$(grep -cE '^test result: ok\. 1 passed' "$RUNNER_TEMP/wish.log")" = 2 ]
           grep -E '^test result: ok\. 1 passed' "$RUNNER_TEMP/update.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/start.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/school.log"
@@ -176,6 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # check-readme compares the README with the whole history
       - name: Install uv
         run: |
           cd "$RUNNER_TEMP"
@@ -227,9 +251,29 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  team-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The app in containers, and people who use it over HTTP
+        run: guests/team-app/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: The same with its release 2
+        run: guests/team-app-v2/test 2>&1 | tee -a "$RUNNER_TEMP/suite.log"
+      - name: Tests ran in both groups of both releases and none was skipped
+        run: |
+          test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 4
+          if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
+
+  # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
   release-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash

@@ -106,7 +106,9 @@
       "type": "object",
       "properties": {
         "name": {
-          "const": "class-app"
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z-]*$"
         },
         "version": {
           "type": "integer",
@@ -267,6 +269,35 @@
         "additionalProperties": false
       },
       "minItems": 0,
+      "maxItems": 100
+    },
+    "label_renames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "https://example.test/contracts/common.schema.json#/$defs/name"
+          },
+          "to": {
+            "$ref": "https://example.test/contracts/common.schema.json#/$defs/name"
+          },
+          "reviewed_by": {
+            "$ref": "https://example.test/contracts/common.schema.json#/$defs/id"
+          },
+          "reviewed_at": {
+            "$ref": "https://example.test/contracts/common.schema.json#/$defs/time"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "reviewed_by",
+          "reviewed_at"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
       "maxItems": 100
     }
   },

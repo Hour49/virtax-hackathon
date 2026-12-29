@@ -3,6 +3,7 @@
 use super::Answer;
 use super::answers::{Page, page};
 use super::html::name;
+use crate::router::AGAIN;
 use crate::shell::site::{Answered, Site};
 use http::request::Parts;
 use http::{HeaderValue, Request, StatusCode};
@@ -33,8 +34,18 @@ impl StartStep {
     ];
 
     /// Before it begins, while it runs, and when it is over. No time and no percentage: nobody knows them.
-    const fn words(self) -> [&'static str; 3] {
+    const fn words(self, is_package: bool) -> [&'static str; 3] {
         match self {
+            Self::School if is_package => [
+                "Only the first time: make the test data",
+                "Making the test data",
+                "The test data are ready",
+            ],
+            Self::App if is_package => [
+                "Only the first time: prepare the app",
+                "Preparing the app: virtax writes its first disk",
+                "The app is ready",
+            ],
             Self::Virtax => [
                 "Connect to virtax",
                 "Connecting to virtax",
@@ -66,12 +77,23 @@ impl StartStep {
 
 /// The steps that have begun. `wiring` says it, and the page shows it.
 #[derive(Debug, Default)]
-pub struct StartSteps(watch::Sender<Vec<StartStep>>);
+pub struct StartSteps {
+    begun: watch::Sender<Vec<StartStep>>,
+    is_package: bool,
+}
 
 impl StartSteps {
+    /// Of an app package, or of the class app.
+    pub fn of(is_package: bool) -> Self {
+        Self {
+            is_package,
+            ..Self::default()
+        }
+    }
+
     /// The step before is over then. A step that has begun already changes nothing.
     pub fn begins(&self, step: StartStep) {
-        self.0.send_if_modified(|begun| {
+        self.begun.send_if_modified(|begun| {
             let is_new = !begun.contains(&step);
             if is_new {
                 begun.push(step);
@@ -81,7 +103,7 @@ impl StartSteps {
     }
 
     pub fn begun(&self) -> Vec<StartStep> {
-        self.0.borrow().clone()
+        self.begun.borrow().clone()
     }
 }
 
@@ -91,16 +113,14 @@ pub struct Starting {
     pub steps: Arc<StartSteps>,
 }
 
-/// How many seconds until the browser asks again.
-const AGAIN: &str = "5";
-
 /// The list of all steps. Empty before the first one, and always without virtax.
-fn list(begun: &[StartStep]) -> String {
+fn list(steps: &StartSteps) -> String {
+    let begun = steps.begun();
     let Some(now) = StartStep::ALL.iter().rposition(|step| begun.contains(step)) else {
         return String::new();
     };
     let lines = StartStep::ALL.iter().enumerate().map(|(at, step)| {
-        let [later, running, over] = step.words();
+        let [later, running, over] = step.words(steps.is_package);
         let (kind, sign, says) = match at.cmp(&now) {
             Ordering::Less => ("", "✓", over),
             Ordering::Equal => (" class=\"now\" aria-current=\"step\"", "●", running),
@@ -124,9 +144,10 @@ impl Starting {
                     "<main>{}<h1>The app is starting</h1>\
                      <p>The first time, this can take a few minutes. This page looks again by itself.</p>{}</main>",
                     name(),
-                    list(&self.steps.begun())
+                    list(&self.steps)
                 ),
                 frames: None,
+                script: None,
             },
         );
         for name in ["refresh", "retry-after"] {

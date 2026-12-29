@@ -3,9 +3,13 @@
 use control::shell::data::{DataEndpoint, KEY_HEADER, MACHINE_HEADER};
 use control::shell::site::Site;
 use http::Request;
+use std::collections::BTreeMap;
+use std::net::{IpAddr, SocketAddr};
+use std::pin::pin;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
+use tokio::net::{TcpListener, TcpStream, ToSocketAddrs, lookup_host};
+use tokio::sync::Notify;
 use yours_core::Answer;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page};
@@ -19,24 +23,122 @@ fn data_address() -> String {
 }
 
 /// The line on which the apps ask for data. There is one for the whole program, because they know only one
-/// address. One page at a time, so we know whose app asks. In the product the doorman finds that out.
+/// address. The address of the container that asks says which machine it is, as the doorman knows it from virtax.
+///
+/// Machines with the same files share a container. So a container is one machine at a time: the pages of this machine
+/// run together, and those of another one wait until they are over. Different containers don't wait for each other.
+/// A page that nobody waits for any more is over for us. If it still asks for data then, it can have the name of the next
+/// machine, and its pass doesn't fit that one.
 #[derive(Default)]
 pub struct Line {
-    one: tokio::sync::Mutex<()>,
-    whose: Mutex<Option<MachineId>>,
-    endpoint: Mutex<Option<Arc<DataEndpoint>>>,
+    whose: Mutex<BTreeMap<IpAddr, Whose>>,
+    /// The last page of a machine is over.
+    is_free: Notify,
+    answers: Mutex<Option<Answers>>,
+    saves: Mutex<Saves>,
+}
+
+/// The machine that a container is, also after its last page, and how many of its pages run.
+struct Whose {
+    machine: MachineId,
+    pages: usize,
+}
+
+/// One page that runs in the container at this address.
+struct Runs<'a> {
+    line: &'a Line,
+    address: IpAddr,
+}
+
+impl Drop for Runs<'_> {
+    fn drop(&mut self) {
+        let mut whose = self.line.whose.lock().unwrap();
+        let its = whose.get_mut(&self.address).unwrap();
+        its.pages -= 1;
+        if its.pages == 0 {
+            self.line.is_free.notify_waiters();
+        }
+    }
+}
+
+/// How many saves are open now, from the question of the app to our answer, and how many there were at most.
+#[derive(Default)]
+struct Saves {
+    open: usize,
+    most: usize,
+}
+
+struct OpenSave<'a>(&'a Line);
+
+impl Drop for OpenSave<'_> {
+    fn drop(&mut self) {
+        self.0.saves.lock().unwrap().open -= 1;
+    }
+}
+
+/// Who answers the questions for data.
+#[derive(Clone)]
+enum Answers {
+    Endpoint(Arc<DataEndpoint>),
+    /// A program that listens there, as `control` does for the doorman. Only the rehearsals of golden path 1 have one.
+    #[allow(dead_code)]
+    At(SocketAddr),
 }
 
 impl Line {
     /// From now on, this one answers.
     pub fn answers_with(&self, endpoint: DataEndpoint) {
-        *self.endpoint.lock().unwrap() = Some(Arc::new(endpoint));
+        *self.answers.lock().unwrap() = Some(Answers::Endpoint(Arc::new(endpoint)));
+    }
+
+    /// From now on, the questions go to this address, as the doorman brings them.
+    #[allow(dead_code)]
+    pub fn asks_at(&self, data: SocketAddr) {
+        *self.answers.lock().unwrap() = Some(Answers::At(data));
+    }
+
+    /// The most saves that were open at the same time since somebody last asked this.
+    #[allow(dead_code)]
+    pub fn most_saves_at_once(&self) -> usize {
+        let mut saves = self.saves.lock().unwrap();
+        let open = saves.open;
+        std::mem::replace(&mut saves.most, open)
+    }
+
+    fn saves(&self) -> OpenSave<'_> {
+        let mut saves = self.saves.lock().unwrap();
+        saves.open += 1;
+        saves.most = saves.most.max(saves.open);
+        OpenSave(self)
+    }
+
+    /// Waits until this container is no other machine.
+    async fn runs(&self, address: IpAddr, machine: &MachineId) -> Runs<'_> {
+        loop {
+            let mut is_free = pin!(self.is_free.notified());
+            is_free.as_mut().enable();
+            {
+                let mut whose = self.whose.lock().unwrap();
+                let its = whose.entry(address).or_insert_with(|| Whose {
+                    machine: machine.clone(),
+                    pages: 0,
+                });
+                if its.pages == 0 || its.machine == *machine {
+                    its.machine = machine.clone();
+                    its.pages += 1;
+                    let line = self;
+                    return Runs { line, address };
+                }
+            }
+            is_free.await;
+        }
     }
 
     /// A page of the app at this address, for a visit to one of its machines.
     pub async fn asks(&self, app: impl ToSocketAddrs, visit: &Visit<'_>) -> Page {
-        let _one = self.one.lock().await;
-        *self.whose.lock().unwrap() = Some(visit.machine.clone());
+        let app = lookup_host(app).await.unwrap().next().unwrap();
+        // Before the connection: one that waits would take a place in the app that the page before it may need.
+        let _runs = self.runs(app.ip(), visit.machine).await;
         let (request, body) = (visit.request, &visit.request.body);
         let method = match request.method {
             Method::Get => "GET",
@@ -89,8 +191,8 @@ impl Line {
     }
 
     pub async fn serve(self: Arc<Self>, door: TcpListener) {
-        while let Ok((app, _)) = door.accept().await {
-            tokio::spawn(answer(app, self.clone()));
+        while let Ok((app, address)) = door.accept().await {
+            tokio::spawn(answer(app, address.ip(), self.clone()));
         }
     }
 }
@@ -127,7 +229,24 @@ fn split(bytes: &[u8]) -> Option<Parts> {
     ))
 }
 
-async fn answer(mut app: TcpStream, line: Arc<Line>) {
+/// The whole answer of the program at this address.
+async fn brings(data: SocketAddr, request: &Request<Vec<u8>>) -> Vec<u8> {
+    let mut head = format!("{} {} HTTP/1.1\r\n", request.method(), request.uri());
+    for (name, value) in request.headers() {
+        if name != "connection" {
+            head += &format!("{name}: {}\r\n", value.to_str().unwrap());
+        }
+    }
+    head += "connection: close\r\n\r\n";
+    let mut control = TcpStream::connect(data).await.unwrap();
+    let whole = [head.as_bytes(), request.body()].concat();
+    control.write_all(&whole).await.unwrap();
+    let mut answer = Vec::new();
+    control.read_to_end(&mut answer).await.unwrap();
+    answer
+}
+
+async fn answer(mut app: TcpStream, address: IpAddr, line: Arc<Line>) {
     let mut bytes = Vec::new();
     let (first, headers, body) = loop {
         if app.read_buf(&mut bytes).await.unwrap() == 0 {
@@ -146,12 +265,26 @@ async fn answer(mut app: TcpStream, line: Arc<Line>) {
     for (name, value) in &headers {
         request = request.header(name, value);
     }
-    let machine = line.whose.lock().unwrap().clone().unwrap();
+    let machine = {
+        let whose = line.whose.lock().unwrap();
+        let its = whose.get(&address);
+        let its = its.unwrap_or_else(|| panic!("{address} asks for data, and is no machine"));
+        its.machine.clone()
+    };
+    let _save = (method != "GET").then(|| line.saves());
     let request = request
         .header(KEY_HEADER, DOORMAN)
         .header(MACHINE_HEADER, machine.as_str());
-    let endpoint = line.endpoint.lock().unwrap().clone().unwrap();
-    let answer = endpoint.answer(request.body(body).unwrap()).await;
+    let request = request.body(body).unwrap();
+    let answers = line.answers.lock().unwrap().clone().unwrap();
+    let endpoint = match answers {
+        Answers::Endpoint(endpoint) => endpoint,
+        Answers::At(data) => {
+            let _ = app.write_all(&brings(data, &request).await).await;
+            return;
+        }
+    };
+    let answer = endpoint.answer(request).await;
     let mut head = format!("HTTP/1.1 {}\r\nConnection: close\r\n", answer.status());
     for (name, value) in answer.headers() {
         if !["connection", "content-length"].contains(&name.as_str()) {

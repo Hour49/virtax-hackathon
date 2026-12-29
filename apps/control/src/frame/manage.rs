@@ -1,7 +1,7 @@
 //! What all pages on `manage` share (spec 03, "Pages on `manage`"). `Frame::session` says who asks.
 
-use super::answers::{Page, hidden, see};
-use super::{Answer, Frame, Or};
+use super::answers::{Page, see};
+use super::{Answer, Frame, Or, Place};
 use http::{HeaderValue, Request, StatusCode};
 use std::fmt::Display;
 use std::num::NonZeroU8;
@@ -26,7 +26,7 @@ pub enum Says {
 }
 
 impl Says {
-    fn status(self) -> StatusCode {
+    pub(super) fn status(self) -> StatusCode {
         match self {
             Self::Fine => StatusCode::OK,
             Self::NotUnderstood => StatusCode::BAD_REQUEST,
@@ -78,6 +78,7 @@ impl Frame {
             title: page.title,
             body: page.body.clone(),
             frames: Some(frames.as_str()).filter(|frames| !frames.is_empty()),
+            script: None,
         };
         let mut answer = self.page_with(&it, style);
         if let Some(seconds) = page.again_after.filter(|_| !can_be_filled_in(&page.body)) {
@@ -92,7 +93,7 @@ impl Frame {
     ///
     /// Its value follows from the session key and the deed, and gives neither away. Nothing is stored.
     pub fn deed_field(&self, session: &Session, deed: &str) -> String {
-        hidden(&deed_form(session, deed))
+        self.deed_field_at(Place::Manage, session, deed)
     }
 
     /// Is this our own form for exactly this deed? It has to come from a page on `manage`, as a form, and
@@ -100,11 +101,7 @@ impl Frame {
     ///
     /// Ask it before anything is changed. The method and the path are for the caller to look at.
     pub fn is_deed(&self, request: &Request<Vec<u8>>, session: &Session, deed: &str) -> Or<()> {
-        if self.is_our_form(request, "manage", &deed_form(session, deed)) {
-            Ok(())
-        } else {
-            Err(self.wrong_form())
-        }
+        self.is_deed_at(Place::Manage, request, session, deed)
     }
 
     /// After a form that worked: 303 to a page on `manage`, so that a reload sends nothing twice. `path` is
@@ -126,9 +123,11 @@ impl Frame {
     }
 }
 
-/// It follows from the key that only this browser has, and doesn't give it away.
-fn deed_form(session: &Session, deed: &str) -> String {
-    Hash::of(format!("deed {} {deed}", session.key.expose()).as_bytes()).to_string()
+/// It follows from the key that only this browser has, and doesn't give it away. The address is in it, so a form of one
+/// is worth nothing on another.
+pub(super) fn deed_form(session: &Session, place: Place, deed: &str) -> String {
+    let (at, key) = (place.label(), session.key.expose());
+    Hash::of(format!("deed at {at} {key} {deed}").as_bytes()).to_string()
 }
 
 /// `body` is our own markup, and text in it is escaped, so each `<` begins a tag. An `input` that isn't

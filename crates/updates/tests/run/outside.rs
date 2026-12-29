@@ -42,8 +42,11 @@ use yours_core::ports::versions::{
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, OldVersionSafety, UpdateRecord, Verdict, VersionRecord};
+use yours_core::version::{
+    Approval, Base, OldVersionSafety, Sharing, UpdateRecord, Verdict, VersionRecord,
+};
 use yours_testkit::answers::FakeApp;
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
@@ -51,10 +54,11 @@ use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{DatabasePoint, FakeLive};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
+use yours_testkit::system::FakeClock;
 use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{PauseLimit, SchoolMaker};
 
@@ -119,6 +123,8 @@ through!(ReleaseState for FakeLive {
 
 through!(LiveDatabase for FakeDatabase {
     #[plain] machine() -> MachineId, PlatformError;
+    stand_still() -> (), PlatformError;
+    go_on() -> (), PlatformError;
     go_back(point: &'a PointId, tag: &'a Tag) -> (), StepError;
 });
 
@@ -168,6 +174,13 @@ through!(Ledger for FakeLedger {
     #[plain] approve(approval: &'a Approval) -> (), LedgerError;
     #[plain] take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
     #[plain] approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
+    set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> (), LedgerError;
+    add_shared_wish(wish: &'a SharedWish) -> (), LedgerError;
+    shared_wish(family: &'a FamilyId) -> Option<SharedWish>, LedgerError;
+    shared_wishes() -> Vec<SharedWish>, LedgerError;
+    set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
+    add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
+    change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> (), LedgerError;
     save_update(update: &'a UpdateRecord) -> (), LedgerError;
     replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
     #[plain] update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;
@@ -280,10 +293,15 @@ impl PauseLimit for Limit {
     }
 }
 
-pub struct FakeSchools(pub Arc<FakePlatform>);
+/// The machines, and the database that has to know what is in them.
+pub struct FakeSchools(pub Arc<FakePlatform>, pub Arc<FakeDatabase>);
 
 impl SchoolMaker for Seam<FakeSchools> {
-    fn make<'a>(&'a self, _: &'a ReleaseId, tag: &'a Tag) -> Answer<'a, MachineId, StepError> {
+    fn make<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        tag: &'a Tag,
+    ) -> Answer<'a, MachineId, StepError> {
         Box::pin(self.places.around("make a school", async {
             let platform = &*self.inner.0;
             let image = ImageRef::new(format!("school@sha256:{}", "f".repeat(64))).unwrap();
@@ -291,6 +309,8 @@ impl SchoolMaker for Seam<FakeSchools> {
             let network = Networks::create(platform, tag).await?;
             let machine = Machines::create(platform, &image, SIZE, &network, tag).await?;
             platform.arrived(&machine).await?;
+            let rows = DatabasePoint::of_the_school(release).unwrap();
+            self.inner.1.add_school(machine.clone(), rows);
             Ok(machine)
         }))
     }
@@ -308,5 +328,49 @@ impl SchoolMaker for Seam<FakeSchools> {
             }
             Ok(())
         }))
+    }
+}
+
+/// Is this check slow in this world? The answer is how many pages it opens there, each in 29 seconds.
+type Slowness = Box<dyn Fn(Option<&FamilyId>, &TestWorld) -> Option<u64> + Send + Sync>;
+
+/// Each page is there just before the limit for one page, so nobody can call it silent. Then the check ends as always.
+pub struct SlowChecks {
+    pub inner: Arc<dyn Checks>,
+    pub clock: Arc<FakeClock>,
+    pub slowness: Slowness,
+    /// How many pages each slow run has opened.
+    pub opened: Arc<Mutex<Vec<u64>>>,
+}
+
+pub const SLOW_PAGE: u64 = 29;
+
+impl Checks for SlowChecks {
+    fn run<'a>(
+        &'a self,
+        check: &'a Check,
+        wish: Option<&'a FamilyId>,
+        world: &'a TestWorld,
+    ) -> Answer<'a, CheckRun, CheckError> {
+        Box::pin(async move {
+            let pages = (self.slowness)(wish, world).unwrap_or(0);
+            if pages > 0 {
+                self.opened.lock().unwrap().push(0);
+            }
+            for _ in 0..pages {
+                self.clock.pass(SLOW_PAGE);
+                *self.opened.lock().unwrap().last_mut().unwrap() += 1;
+                let mut has_waited = false;
+                poll_fn(|context| {
+                    if std::mem::replace(&mut has_waited, true) {
+                        return Poll::Ready(());
+                    }
+                    context.waker().wake_by_ref();
+                    Poll::Pending
+                })
+                .await;
+            }
+            self.inner.run(check, wish, world).await
+        })
     }
 }

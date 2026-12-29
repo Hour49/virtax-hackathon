@@ -60,6 +60,8 @@ fn the_update(state: UpdateState, cleared_up: bool) -> UpdateRecord {
         versions: BTreeMap::new(),
         used_before: BTreeMap::new(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up,
     }
@@ -336,11 +338,7 @@ fn an_update_gets_every_open_yes_written_down() {
     let trials = stage.program();
     let says_yes = |who: &PersonId| {
         let epoch = epoch(2);
-        let copy_records = None;
-        let yes = AccessChange::Accept {
-            epoch,
-            copy_records,
-        };
+        let yes = AccessChange::Accept { epoch };
         let now = school_time();
         run(stage.live.change_access(&World::Live, who, &yes, now)).unwrap();
     };

@@ -3,7 +3,7 @@
 
 use super::changed::Marks;
 use super::meaning::{Kind, Map, Outcome, Parent, Stage, Wish, is_test};
-use super::{Wanted, picture};
+use super::{MAP, TREE, Wanted, picture};
 use crate::frame::escape;
 use std::collections::BTreeMap;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
@@ -15,6 +15,10 @@ use yours_updates::plan::Doubt;
 /// Without the ledger.
 pub(super) const NO_MAP: &str = "<h1>The map</h1><p>We can't read our records right now, so there is no map. \
      Please open the page again in a moment, if it doesn't look again by itself.</p>";
+
+/// About a new version, on both pages of the map: `Doubt::NobodySaw`, before the owner has read it.
+pub(super) const NOBODY_SAW: &str =
+    "works in our tests, but nobody has seen all of it with live data";
 
 const GIB: f64 = (1_u64 << 30) as f64;
 
@@ -35,8 +39,10 @@ pub(super) fn page(map: &Map<'_>, marks: &Marks, wanted: Wanted, now: Time) -> S
 fn top(wanted: Wanted, now: Time) -> String {
     let time = String::from(TextTime(now));
     let clock = time.get(11..19).unwrap_or_default();
-    let link =
-        |wanted: Wanted, text| format!("<a href=\"{}\">{text}</a>", escape(&wanted.address()));
+    let to = |path, wanted: Wanted, text| {
+        format!("<a href=\"{}\">{text}</a>", escape(&wanted.address(path)))
+    };
+    let link = |wanted, text| to(MAP, wanted, text);
     let still = Wanted {
         still: !wanted.still,
         ..wanted
@@ -53,9 +59,14 @@ fn top(wanted: Wanted, now: Time) -> String {
         true => link(words, "Hide the words of the wishes"),
         false => link(words, "Show the words of the wishes"),
     };
+    let moves = Wanted {
+        still: false,
+        ..wanted
+    };
+    let tree = to(TREE, moves, "The whole life of the app");
     format!(
         "<div class=\"top\"><h1>The map</h1><p class=\"quiet\">As of <time datetime=\"{time}\">{clock} UTC</time>. \
-         {says} {still} <span aria-hidden=\"true\">·</span> {words}</p></div>"
+         {says} {still} <span aria-hidden=\"true\">·</span> {words} <span aria-hidden=\"true\">·</span> {tree}</p></div>"
     )
 }
 
@@ -325,8 +336,8 @@ fn fact(wish: &Wish<'_>, has_words: bool, now: Time) -> String {
     )
 }
 
-fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
-    match result {
+fn result(result: Outcome, doubt: Option<Doubt>) -> String {
+    let says = match result {
         Outcome::Waits => "Update: not tested yet.",
         Outcome::Tested => "Update: it is being built and tested.",
         Outcome::TestedAgain => {
@@ -337,7 +348,7 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             Some(Doubt::Check | Doubt::CheckAndPage) => {
                 "Update: it comes along, because the owner said yes."
             }
-            Some(Doubt::Page) | None => "Update: it works with the new release.",
+            Some(Doubt::Page | Doubt::NobodySaw) | None => "Update: it works with the new release.",
         },
         Outcome::Differs => match doubt {
             Some(Doubt::Check) => {
@@ -346,17 +357,19 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             Some(Doubt::CheckAndPage) => {
                 "Update: its check does not show whether it works with the new release, and a page looks different."
             }
+            Some(Doubt::NobodySaw) => return format!("Update: it {NOBODY_SAW}."),
             Some(Doubt::Page) | None => {
                 "Update: it works with the new release, but a page looks different."
             }
         },
         Outcome::Failed => "Update: it does not work with the new release.",
         Outcome::LeftBehind => "Update: it stays behind, because the owner said no.",
-        Outcome::ParentFailed => "Update: what it is built on does not work with the new release.",
+        Outcome::ParentFailed => "Update: what it is built on does not come along.",
         Outcome::Unsure => {
             "Update: the tests did not say whether it works, so it counts as not working."
         }
-    }
+    };
+    says.to_owned()
 }
 
 /// A machine that is at no wish and not the main app.

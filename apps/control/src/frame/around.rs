@@ -1,13 +1,15 @@
 //! The pages with the app in them: one closed frame, and our bar above it.
 
 use super::answers::Page;
+use super::back::remember;
 use super::html::escape;
 use super::news;
-use super::whose;
+use super::widget::{self, OLD};
 use super::wish_news::{self, Line};
-use super::{Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
+use super::{ALLOW_SCRIPTS, Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
-use http::{Request, StatusCode};
+use http::{HeaderMap, Request, StatusCode};
+use yours_core::choice::Notice;
 use yours_core::ports::live::Session;
 use yours_core::serves::World;
 
@@ -39,9 +41,13 @@ impl Frame {
             Show::Current | Show::Trial => {
                 let now = self.outside.clock.now();
                 let trial = access.as_ref().and_then(|access| access.trial_at(now));
+                let trial = match trial {
+                    Some(trial) => Some(self.line_of_a_trial(person, &trial.version).await),
+                    None => None,
+                };
                 let headers = request.headers();
                 let update = news::to_say(headers, person, &view);
-                Line::choose(update, trial.is_some(), latest.as_ref(), headers)
+                Line::choose(update, trial, latest.as_ref(), headers)
             }
         };
         let mut bar = self.bar(&session, access.as_ref(), show, &view, has_no_wish);
@@ -52,7 +58,7 @@ impl Frame {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
         };
-        let mut answer = self.around(&view, title, &bar, whose::STYLE);
+        let mut answer = self.around(request.headers(), &view, title, &bar);
         if show == Show::Current {
             news::was_said(&mut answer, person, &view);
         }
@@ -63,7 +69,7 @@ impl Frame {
     }
 
     /// Yes and no are links: `manage` asks once more before it changes anything.
-    pub(super) async fn trial_page(&self, session: &Session) -> Or<Answer> {
+    pub(super) async fn trial_page(&self, headers: &HeaderMap, session: &Session) -> Or<Answer> {
         let person = &session.person;
         let access = self.outside.live.access(&World::Live, person).await;
         let access = access.map_err(|error| self.failed(&error))?;
@@ -79,22 +85,55 @@ impl Frame {
             Err(ViewError::NoTrial) => return Err(self.no_trial()),
             Err(error) => return Err(self.failed(&error)),
         };
-        let look = self.where_to_look(&version.id).await;
+        if view.notice == Some(Notice::TakenBack) {
+            return Err(self.taken_back());
+        }
+        // A sentence of the AI about the wish is for its author.
+        let is_own = version.author == *person;
+        let (look, whose) = if is_own {
+            let look = self.where_to_look(&version.id).await;
+            (look, "Your wish was:".to_owned())
+        } else {
+            let name = escape(self.name_of(&version.author));
+            let look = "It sees what you see here.".to_owned();
+            (look, format!("<bdi>{name}</bdi> wished for:"))
+        };
+        let quoted = if is_own { "Your wish" } else { "The wish" };
         let (app, manage) = (self.origin("app"), self.origin("manage"));
         let bar = format!(
-            "<header class=\"bar trial\"><h1>You are trying a new version</h1><p>Your wish was:</p>\
-             <blockquote tabindex=\"0\" aria-label=\"Your wish\">{}</blockquote>\
+            "{}<header class=\"bar trial {OLD}\"><h1>You are trying a new version</h1><p>{whose}</p>\
+             <blockquote tabindex=\"0\" aria-label=\"{quoted}\">{}</blockquote>\
              <p>{look} Until you say yes, your own app stays as it is.</p>\
              <nav aria-label=\"Your decision\">\
              <a class=\"button main\" href=\"{}{TRIAL_YES}\">Yes, keep it</a>\
              <a class=\"button\" href=\"{}{TRIAL_NO}\">No, remove it</a>\
              <a href=\"/\">Open again</a><a href=\"{}/\">Decide later</a></nav></header>",
+            self.trial_bar(session, &version.words),
             escape(version.words.as_str()),
             escape(&manage),
             escape(&manage),
             escape(&app),
         );
-        Ok(self.around(&view, "Try your new version", &bar, ""))
+        Ok(self.around(headers, &view, "Try your new version", &bar))
+    }
+
+    /// An owner has said no to the change of somebody else while this person tried it.
+    fn taken_back(&self) -> Box<Answer> {
+        let body = format!(
+            "<main><h1>This change was taken back</h1>\
+             <p>Nobody can try it any more. Your own app is as it was.</p>\
+             <p><a class=\"button main\" href=\"{}{TRIAL_NO}\">Remove it</a>\
+             <a class=\"button\" href=\"{}/\">Go to my app</a></p></main>",
+            escape(&self.origin("manage")),
+            escape(&self.origin("app"))
+        );
+        Box::new(self.page(&Page {
+            status: StatusCode::OK,
+            title: "This change was taken back",
+            body,
+            frames: None,
+            script: None,
+        }))
     }
 
     fn no_trial(&self) -> Box<Answer> {
@@ -109,24 +148,40 @@ impl Frame {
             title: "No new version",
             body,
             frames: None,
+            script: None,
         }))
     }
 
-    /// The closed frame with the app, below our bar. The policy names its address and no other.
-    fn around(&self, view: &View, title: &str, bar: &str, style: &'static str) -> Answer {
+    /// The closed frame with the app, below our bar. The policy names its address, those that "back" can bring this browser to, and
+    /// on `app` that of the second frame.
+    fn around(&self, headers: &HeaderMap, view: &View, title: &str, bar: &str) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
+        let earlier = self.earlier(headers, view);
+        let mut frames = vec![origin.clone()];
+        frames.extend(earlier.iter().map(|label| self.origin(label)));
+        let point = view.point.as_ref();
+        let point = point.map(|address| format!("{}://{address}", self.settings.scheme));
+        frames.extend(point.clone());
+        let mut sandbox = SANDBOX.to_vec();
+        if self.outside.router.settings().app_has_scripts {
+            sandbox.push(ALLOW_SCRIPTS);
+        }
         let body = format!(
-            "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>",
-            SANDBOX.join(" "),
+            "<div class=\"app\">{bar}<div class=\"frames\"><iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div></div>{}",
+            sandbox.join(" "),
             escape(&origin),
-            escape(view.enter.expose())
+            escape(view.enter.expose()),
+            self.widget(point.as_deref()),
         );
         let page = Page {
             status: StatusCode::OK,
             title,
             body,
-            frames: Some(&origin),
+            frames: Some(&frames.join(" ")),
+            script: Some(widget::SCRIPT),
         };
-        self.page_with(&page, style)
+        let mut answer = self.page_with(&page, widget::STYLE);
+        remember(&mut answer, view, &earlier);
+        answer
     }
 }

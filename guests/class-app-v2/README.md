@@ -27,7 +27,8 @@ To click through the app:
 guests/class-app-v2/test --serve
 ```
 
-Open the printed `http://127.0.0.1:<port>/__dev` address and choose any of the ten
+It says what its address is for: the school app alone, without our server. Open
+`http://127.0.0.1:<port>/__dev` and choose any of the ten
 invented people. Return to `/__dev` to switch. Press Enter or Ctrl-C in the terminal
 to remove the containers. Only the development router publishes a host port, bound
 to loopback. The app lives on an internal Docker network with the stub.
@@ -55,6 +56,11 @@ messages but cannot send. See [CHANGES.md](CHANGES.md) and [CONTRACT.md](CONTRAC
 Build the app alone with `docker build -t classapp2-local guests/class-app-v2`.
 The base is the official `php:8.5-apache` image pinned by digest in `Dockerfile`.
 Only `public`, `pages`, `lib` and the server settings enter that image.
+
+[label-renames.json](label-renames.json) proposes the labels that have another text
+than in release 1, each with `from`, `to` and `why`. `releases/make` puts them into the
+manifest of the release, where the owner reads each one. It is not in the image. It has
+one entry, and the owner has read it (#144).
 
 Set `APP_DATA_URL` to the doorman's HTTP address (default
 `http://127.0.0.1:9000`). The router supplies `X-App-Pass` on each request and

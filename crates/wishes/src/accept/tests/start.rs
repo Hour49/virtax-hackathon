@@ -5,14 +5,19 @@ use super::stage::{
     CHANGE, Idea, NOTHING, Stage, WEEK, ana, both, calls_of_a_start, plans, play, steps,
 };
 use crate::accept::{Problem, Stands, Trying};
+use crate::build::{Card, Misses, NoCard, OwnerChecks};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use yours_core::access::Role;
+use yours_core::formats::Label;
+use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, Epoch, VersionId};
+use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::platform::Points;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{BuiltOn, WishState};
-use yours_testkit::build::{epoch, file, main_app, person, version};
+use yours_testkit::build::{epoch, file, main_app, person, school_time, version};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::orders::in_every_order;
 use yours_testkit::run;
@@ -36,7 +41,7 @@ fn a_checked_wish_can_be_tried() {
     let first = trying(run(trials.start(&ana(), &steps())));
     let row = stage.row(&ana());
     let trial = row.stored_trial().unwrap().clone();
-    let until = yours_testkit::build::school_time().plus(WEEK);
+    let until = school_time().plus(WEEK);
     assert_eq!((trial.version, trial.until), (steps(), until));
     assert_eq!((first.wish.clone(), first.until), (steps(), until));
     assert_eq!(run(trials.trying(&ana())), Ok(Some(first.clone())));
@@ -60,16 +65,29 @@ fn a_checked_wish_can_be_tried() {
     assert_eq!(build.release, checked.release);
     assert_eq!(build.change, checked.change);
     assert_eq!(build.files, checked.files);
-    assert_eq!(build.check, checked.check);
+    let check = SavedCheck::from(checked.check);
+    assert_eq!(build.check, check);
     assert_eq!(build.made_by, checked.made_by);
     let on = BuiltOn::Release(checked.release);
-    let hash = BuildHash::of(&on, &checked.files, &checked.check);
+    let hash = BuildHash::of(&on, &checked.files, &check);
     assert_eq!(build.hash, hash.unwrap());
 
     // A second click changes nothing, and nobody pays for a question.
     assert_eq!(trying(run(trials.start(&ana(), &steps()))), first);
     assert_eq!(stage.row(&ana()), row);
     assert_eq!(stage.model.asked().len(), asked);
+}
+
+/// No release has changed a label since its check was frozen. The value was counted by another program (Python's `json`
+/// and `hashlib`), from what a build had before a label could change. If it is another one, no yes counts any more.
+#[test]
+fn a_first_build_has_no_new_label_and_the_hash_of_today() {
+    let stage = Stage::new();
+    trying(run(stage.program().start(&ana(), &steps())));
+    let build = stage.record("steps").build.unwrap();
+    assert!(build.check.labels().is_empty(), "{:?}", build.check);
+    let counted = "92e144f4d8d2a32833ef4ee114f840ace1098f20ba6854a70ead25b277811706";
+    assert_eq!(build.hash.0.as_str(), counted);
 }
 
 #[test]
@@ -253,6 +271,58 @@ fn what_was_not_tested_is_told() {
     assert_eq!(shown.not_noticed, checked.not_noticed);
     assert_eq!(shown.not_looked_at, checked.not_looked_at);
     // Also after a restart.
+    assert_eq!(run(stage.program().trying(&ana())), Ok(Some(shown)));
+}
+
+/// The person reads the cards that the builder let through, and nothing about the others.
+#[test]
+fn what_the_ai_decided_is_told() {
+    let idea = Idea::steps();
+    let stage = Stage::with(School::invented(), std::slice::from_ref(&idea));
+    let checked = stage.build(&idea);
+    assert_eq!(checked.cards.missing, [NoCard::NotShown(2)]);
+    let shown = trying(run(stage.program().start(&ana(), &steps())));
+    let says: Vec<_> = shown.cards.iter().map(Card::as_str).collect();
+    assert_eq!(says, ["It has One.", "It is a page of its own."]);
+    // Also after a restart.
+    assert_eq!(run(stage.program().trying(&ana())), Ok(Some(shown)));
+}
+
+/// It was written down by a program that knew no cards.
+#[test]
+fn a_start_without_cards_can_still_be_read() {
+    let stage = Stage::new();
+    trying(run(stage.program().start(&ana(), &steps())));
+    let id = super::super::steps::id(&steps()).unwrap();
+    let mut operation = run(stage.ledger.operation(&id)).unwrap().unwrap();
+    assert!(
+        operation
+            .input
+            .as_object_mut()
+            .unwrap()
+            .remove("cards")
+            .is_some()
+    );
+    let asked = super::super::steps::Asked::read(&operation).unwrap();
+    assert!(asked.shown(school_time()).cards.is_empty());
+}
+
+/// The page before the yes needs it, also after a restart.
+#[test]
+fn what_the_owners_checks_say_is_told() {
+    // The change takes away the only place with this text.
+    let gone = "FILE pages/tasks.php\nSEARCH\ntasks\nREPLACE\nlater\nEND\nDONE";
+    let idea = Idea {
+        change: CHANGE.replace("DONE", gone),
+        ..Idea::steps()
+    };
+    let stage = Stage::with(School::invented(), std::slice::from_ref(&idea));
+    stage.owner_follows("tasks");
+    stage.build(&idea);
+    let misses = Misses::Link(Label::new("tasks").unwrap());
+    let role = Role::Teacher;
+    let shown = trying(run(stage.program().start(&ana(), &steps())));
+    assert_eq!(shown.owner_checks, OwnerChecks::Fails { role, misses });
     assert_eq!(run(stage.program().trying(&ana())), Ok(Some(shown)));
 }
 

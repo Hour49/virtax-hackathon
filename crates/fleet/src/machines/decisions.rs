@@ -1,5 +1,5 @@
 use super::Settings;
-use crate::policy::{self, Fork, Times};
+use crate::policy::{self, Fork};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::fleet::Retire;
 use yours_core::serves::{Serves, World};
@@ -29,12 +29,9 @@ pub(super) fn idle(row: &MachineRecord, is_awake: bool, now: Time, settings: Set
         is_awake,
         open_leases: 0,
         last_used: row.last_used,
+        sleeps: row.sleeps,
     };
-    let times = Times {
-        sleep_after: settings.sleep_after,
-        remove_after: settings.remove_after,
-    };
-    policy::next(&fork, now, times)
+    policy::next(&fork, now, settings.costs.times_of(&fork))
 }
 
 pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
@@ -64,7 +61,7 @@ pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    use crate::policy::Times;
     use yours_core::ids::{DiskId, MachineId, NetworkId};
     use yours_core::machine::MachineState;
     use yours_testkit::build::{epoch, operation, person, school_time, version};
@@ -83,24 +80,26 @@ mod tests {
             disk: DiskId::new("disk").unwrap(),
             network: NetworkId::new("net").unwrap(),
             last_used: school_time(),
+            sleeps: 0,
         }
     }
 
     #[test]
     fn idle_boundaries() {
         let row = row();
-        let settings = Settings {
-            sleep_after: Duration::from_secs(600),
-            remove_after: Duration::from_secs(86_400),
-            ..Settings::default()
-        };
+        let settings = Settings::default();
+        let Times {
+            sleep_after,
+            remove_after,
+        } = settings.costs.times(0);
+        let (sleep, remove) = (sleep_after.as_secs(), remove_after.as_secs());
         for (elapsed, is_awake, answer) in [
-            (599, true, Idle::Keep),
-            (600, true, Idle::Sleep),
-            (600, false, Idle::Keep),
-            (86399, false, Idle::Keep),
-            (86400, false, Idle::Remove),
-            (86400, true, Idle::Remove),
+            (sleep - 1, true, Idle::Keep),
+            (sleep, true, Idle::Sleep),
+            (sleep, false, Idle::Keep),
+            (remove - 1, false, Idle::Keep),
+            (remove, false, Idle::Remove),
+            (remove, true, Idle::Remove),
         ] {
             assert_eq!(
                 idle(&row, is_awake, row.last_used.plus(elapsed), settings),

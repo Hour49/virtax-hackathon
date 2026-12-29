@@ -19,6 +19,9 @@ struct File {
     known_pages: Vec<String>,
     shared_parts: Vec<String>,
     journeys: Vec<Journey>,
+    /// Most apps have none.
+    #[serde(default)]
+    endless_pages: Vec<String>,
 }
 
 /// Why the file is refused. Each says where to look. Entries are counted from 1.
@@ -38,6 +41,8 @@ pub enum BadFacts {
     NotASelector(usize),
     #[error("journeys: {0}")]
     Journey(#[from] BadJourney),
+    #[error("endless_pages, entry {0}: it is not in known_pages")]
+    EndlessAndUnknown(usize),
     #[error("journeys: {journey} opens {page}, which is not in known_pages")]
     UnknownPage { journey: JourneyId, page: String },
 }
@@ -89,6 +94,13 @@ impl AppFacts {
         }
         check_journeys(&file.journeys)?;
         let known_pages: BTreeSet<_> = file.known_pages.into_iter().collect();
+        let is_known = |page: &str| known_pages.contains(page);
+        if let Some(entry) = first_wrong(&file.endless_pages, is_known) {
+            return Err(BadFacts::EndlessAndUnknown(entry));
+        }
+        if !file.endless_pages.is_empty() {
+            is_a_list("endless_pages", &file.endless_pages)?;
+        }
         for journey in &file.journeys {
             let steps = journey.scenes.as_slice().iter();
             for step in steps.flat_map(|scene| scene.steps.as_slice()) {
@@ -112,6 +124,7 @@ impl AppFacts {
             journeys: file.journeys,
             shared_parts: file.shared_parts,
             known_pages,
+            endless_pages: file.endless_pages.into_iter().collect(),
         })
     }
 }

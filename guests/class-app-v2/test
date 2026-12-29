@@ -65,13 +65,14 @@ try:
     stub = start('stub', '--network', network + '-edge', '-e', 'APP_URL=http://app', '-e', 'CLASSAPP_TEST=1' if not args.serve else 'CLASSAPP_TEST=0',
                  *contract_mounts(), '-p', '127.0.0.1::8080')
     port = command('docker', 'port', stub, '8080', capture=True).strip()
-    print('Development router: http://' + port + '/__dev', flush=True)
     # Wait for the process by checking its socket, not by sleeping for a fixed time.
     command('docker', 'exec', stub, 'python', '-c',
             "import socket,time\nend=time.monotonic()+15\nwhile True:\n try:\n  s=socket.create_connection(('127.0.0.1',8080),timeout=1);s.close();break\n except OSError:\n  if time.monotonic()>end: raise\n")
     if args.review_only:
         command(sys.executable, '-B', str(APP / 'tests/review.py'), app, 'http://' + port)
     elif args.serve:
+        print('The school app alone, without our server. Open this address in a browser and choose one of ten invented people:\n'
+              'http://' + port + '/__dev', flush=True)
         input('Press Enter to remove the development containers.\n')
     else:
         output = Path(args.screenshots).resolve()

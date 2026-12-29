@@ -1,18 +1,24 @@
 //! The questions before something changes, and what a form gets that did not work.
 
-use super::super::USE;
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
-use super::parts::{Form, act, bright, button, form, look_at, press, quote, to_copy, went_wrong};
-use super::{Around, MAKE, NotSent, Told, WHAT, says};
+use super::super::stands::NotHere;
+use super::super::{THE_APP, USE};
+use super::parts::{
+    Form, act, bright, button, card_field, decided, form, look_at, next_update, not_like, press,
+    quote, to_copy, went_wrong,
+};
+use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, Told, WHAT, says, why_not_here};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::{Card, OwnerChecks};
 
-/// "Keep this version?" They read once more what the test can't tell, if there is something. What the AI says about
-/// its test stands only on the first page.
+/// "Keep this version?" They read once more why it will probably not come along, what the AI decided and what the test
+/// can't tell, if there is something.
+/// What the AI says about its test stands only on the first page.
 pub fn yes(
     words: &WishWords,
     trying: &Trying,
@@ -36,10 +42,17 @@ pub fn yes(
     } else {
         look_at(unsure)
     };
+    // That nobody knows it is no reason for or against a yes, so only the first page says so.
+    let warning = if trying.owner_checks == OwnerChecks::NotTried {
+        String::new()
+    } else {
+        next_update(&trying.owner_checks)
+    };
     let below = format!(
-        "{}{}{open}{}<p>It becomes your app. You can go back at any time.</p>{}",
+        "{}{}{open}{warning}{}{}<p>It becomes your app. You can go back at any time.</p>{}",
         went_wrong(problem),
         quote(words),
+        decided(&trying.cards),
         not_told,
         act(&[keep, more]),
     );
@@ -49,17 +62,27 @@ pub fn yes(
 /// Every question that ends a trial says it.
 const GOES_AWAY: &str = "What you saved while you tried it goes away too.";
 
-/// "Remove this version?" It can't be undone, so its button is never the bright one.
+/// "Remove this version?" It can't be undone, so its button is never the bright one. `card`: they want this one to be
+/// different, so the button also says what comes next.
 pub fn no(
     wish: &VersionId,
     words: &WishWords,
+    card: Option<(u8, &Card)>,
     problem: Option<&Problem>,
     around: &Around<'_>,
 ) -> Told {
     let deed = Deed::Decide(Decision::No, wish);
-    let remove = press(TRIAL_NO, &deed, wish, "<button>Remove it</button>", around);
+    let (different, then, button) = match card {
+        None => (String::new(), "", "<button>Remove it</button>".to_owned()),
+        Some((number, card)) => (
+            not_like(card),
+            "<p>Then you write your wish again. Your words and this sentence are in the form already.</p>",
+            card_field(number) + "<button>Remove it and write my wish again</button>",
+        ),
+    };
+    let remove = press(TRIAL_NO, &deed, wish, &button, around);
     let below = format!(
-        "{}{}<p>{GOES_AWAY} Your own app stays as it is.</p>{}",
+        "{}{}{different}<p>{GOES_AWAY} Your own app stays as it is.</p>{then}{}",
         went_wrong(problem),
         quote(words),
         act(&[remove, try_some_more(around)]),
@@ -89,6 +112,9 @@ pub fn ends(ends: Ends<'_>, words: &WishWords, to: &AppVersion, around: &Around<
     Told::new(Says::NotPossible, "This ends your wish", below)
 }
 
+/// Only the panel in the app sends one.
+pub const NO_SUCH_PLACE: &str = "We don't know the place that you showed us any more. Your wish was not sent. Show us the place again, or send it without one.";
+
 /// The form comes again, with what they typed.
 pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
     let (says, heading, problem) = match why {
@@ -98,6 +124,13 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
             MAKE,
             "That is too long. Use at most 4,096 characters.",
         ),
+        NotSent::Unseen => (
+            Says::NotUnderstood,
+            MAKE,
+            "There were characters in your words that nobody can see. We took them out. Read your wish and send it \
+             again.",
+        ),
+        NotSent::NoSuchPlace => (Says::NotPossible, MAKE, NO_SUCH_PLACE),
         NotSent::TooOld => (
             Says::NotPossible,
             MAKE,
@@ -117,6 +150,13 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
         ..Form::default()
     };
     Told::new(says, heading, form(&again, around))
+}
+
+/// Nobody can add to the app that they use.
+pub fn not_here(typed: &str, why: NotHere, not_sent: &'static str) -> Told {
+    let told = to_keep(NOT_HERE, not_sent, typed, bright(CHOOSE, THE_APP));
+    let below = format!("{}{}", why_not_here(why), told.below);
+    Told { below, ..told }
 }
 
 /// There can be no form. So nothing is lost, they can copy what they typed.

@@ -2,32 +2,40 @@
 //! of the code learns after trouble with the check.
 
 use super::steps::{Asked, plan};
-use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
+use super::{Builder, End, Misses, NewWish, No, NotYet, OwnerChecks, Ports, Settings};
+use crate::owner::ForOwner;
+use crate::versions::Machines;
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
+use yours_core::Answer;
 use yours_core::access::Role;
+use yours_core::formats::Label;
 use yours_core::formats::check::Check;
-use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound};
+use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound, RequestFailed};
 use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::ids::MachineId;
+use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
-use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::guest::DialError;
+use yours_core::ports::fleet::{Fleet, Retire, TestWorld};
+use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
-use yours_core::ports::model::ModelError;
+use yours_core::ports::model::{ModelError, Question};
+use yours_core::ports::updates::NewRelease;
 use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
-use yours_core::serves::AppVersion;
+use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
-    built, family, file, operation, person, release, school_time, version, wish as version_of,
+    family, file, operation, person, release, school_time, version, wish as version_of,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -37,6 +45,7 @@ use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 
 const CHECK: &str = r#"{"says":"It looks for a new page.","check":{"version":1,
 "names":{"links":["My notes"],"headings":["My notes"],"labels":[],"records":[]},"scenes":[{"as":"teacher-1",
@@ -50,6 +59,8 @@ struct Setup {
     ledger: Arc<FakeLedger>,
     fleet: Arc<FakeFleet>,
     model: Arc<FakeModel>,
+    dialer: Arc<CutOff>,
+    releases: Arc<FakeReleases>,
     builder: Builder,
     /// All that was there before the first wish.
     before: Vec<String>,
@@ -83,6 +94,97 @@ fn with_runs(
     answers: &[(&str, u8, &str)],
     judge: impl Fn(u8, &Check) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
 ) -> Setup {
+    with_worlds(answers, move |played| judge(played.number, played.check))
+}
+
+/// One run of a check.
+struct Played<'a> {
+    number: u8,
+    check: &'a Check,
+    world: &'a TestWorld,
+    fleet: &'a FakeFleet,
+    ledger: &'a FakeLedger,
+    /// Somebody has asked for the code.
+    is_with_the_wish: bool,
+    is_of_the_owner: bool,
+}
+
+/// Our own side takes the world away.
+impl Played<'_> {
+    /// It has only begun. The machine still runs, and the data service refuses it already.
+    fn begins_to_go(&self) {
+        let row = run(self.ledger.machine(&self.world.app)).unwrap().unwrap();
+        let state = MachineState::Retiring;
+        run(self.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
+    }
+
+    fn goes(&self) {
+        let world = Retire::World(self.world.id.clone());
+        run(self.fleet.retire(&world)).unwrap();
+    }
+}
+
+/// Passes on what the builder sends. So many times first, the machine goes away with its test world before the answer
+/// is here.
+struct CutOff {
+    platform: Arc<FakePlatform>,
+    ledger: Arc<FakeLedger>,
+    fleet: Arc<FakeFleet>,
+    times: AtomicU8,
+}
+
+impl Dialer for CutOff {
+    fn send<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        request: &'a PageRequest,
+        limits: Limits,
+    ) -> Answer<'a, Page, DialError> {
+        Box::pin(async move {
+            let times = self.times.load(Ordering::Relaxed);
+            if times == 0 {
+                return self.platform.send(machine, request, limits).await;
+            }
+            self.times.store(times - 1, Ordering::Relaxed);
+            let row = self.ledger.machine(machine).await.unwrap().unwrap();
+            let World::Test(world) = row.world else {
+                panic!("the builder asks the live machine {machine}")
+            };
+            let taken = self.fleet.retire(&Retire::World(world)).await;
+            taken.unwrap();
+            let why = "its machine is gone".to_owned();
+            Err(DialError::NoAnswer { why })
+        })
+    }
+}
+
+fn played_by(
+    judge: impl Fn(&Played<'_>) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
+    fleet: &Arc<FakeFleet>,
+    ledger: &Arc<FakeLedger>,
+    model: &Arc<FakeModel>,
+) -> FakeChecks {
+    let runs = AtomicU8::new(1);
+    let (fleet, ledger, model) = (fleet.clone(), ledger.clone(), model.clone());
+    FakeChecks::new(move |check, family, world| {
+        let mut asked = model.asked().into_iter();
+        judge(&Played {
+            number: runs.fetch_add(1, Ordering::Relaxed),
+            check,
+            world,
+            fleet: &fleet,
+            ledger: &ledger,
+            is_with_the_wish: asked.any(|question| question.prompt == "wish-code"),
+            // The check of a wish has a family.
+            is_of_the_owner: family.is_none(),
+        })
+    })
+}
+
+fn with_worlds(
+    answers: &[(&str, u8, &str)],
+    judge: impl Fn(&Played<'_>) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
+) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -107,19 +209,26 @@ fn with_runs(
     let answers = answers.iter();
     let answers =
         answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
+    let answers = answers.chain([Recording::okay()]);
     let model = Arc::new(FakeModel::new(answers.collect()));
-    let runs = AtomicU8::new(1);
-    let checks =
-        FakeChecks::new(move |check, _, _| judge(runs.fetch_add(1, Ordering::Relaxed), check));
+    let dialer = Arc::new(CutOff {
+        platform: platform.clone(),
+        ledger: ledger.clone(),
+        fleet: fleet.clone(),
+        times: AtomicU8::new(0),
+    });
+    let releases = Arc::new(FakeReleases::default());
     let ports = Ports {
         model: model.clone(),
-        checks: Arc::new(checks),
+        checks: Arc::new(played_by(judge, &fleet, &ledger, &model)),
         fleet: fleet.clone(),
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
-        dialer: platform.clone(),
+        dialer: dialer.clone(),
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
+        releases: releases.clone(),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };
@@ -130,6 +239,8 @@ fn with_runs(
         ledger,
         fleet,
         model,
+        dialer,
+        releases,
     }
 }
 
@@ -158,28 +269,23 @@ impl Setup {
         row.unwrap().unwrap().state
     }
 
-    /// The input of the last question.
+    /// The questions that built the wish, without "Is it okay?" before them and the one about cards after them.
+    fn asked(&self) -> Vec<Question> {
+        let mut asked = self.model.asked();
+        asked.retain(|question| !["wish-okay", "wish-cards"].contains(&question.prompt.as_str()));
+        asked
+    }
+
+    /// The input of the last one of these.
     fn last_input(&self) -> String {
-        self.model.asked().pop().unwrap().input
+        self.asked().pop().unwrap().input
     }
 
     /// A version on top of another one, as it is after its wish was accepted.
     fn add_version(&self, id: &str, parent: AppVersion) -> VersionRecord {
-        let row = run(async {
-            let base = self.ledger.base(&release("release-1")).await.unwrap();
-            let build = NewBuild {
-                version: version(id),
-                parent: base.unwrap().point,
-                files: vec![],
-            };
-            let mut row = built(id);
-            let point = self.fleet.publish(&build).await.unwrap();
-            row.build.as_mut().unwrap().clean_point = point;
-            row
-        });
-        let row = VersionRecord { parent, ..row };
-        run(self.ledger.save_version(&row)).unwrap();
-        row
+        let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\nPage of {id}\nEND\nDONE");
+        let machines = Machines::new(&self.fleet, &self.platform, &self.ledger);
+        machines.add_version(id, parent, "release-1", &page)
     }
 
     /// The program ends in the middle of the first `copy_world`: one machine is there, and nobody has
@@ -222,7 +328,7 @@ fn a_wish_that_waits_says_where_and_why() {
     // It takes minutes, so a program has to be able to give it to another thread.
     fn can_move(_: &impl Send) {}
     can_move(&start);
-    let why = "check-1: the service is busy".to_owned();
+    let why = "okay-1: the service is busy".to_owned();
     assert_eq!(run(start), Err(NotYet::Later { why }));
     assert_eq!(setup.state(), WishState::Asked);
 
@@ -231,7 +337,7 @@ fn a_wish_that_waits_says_where_and_why() {
     let other = StepState::Done(json!({ "app": 7 }));
     run(setup.ledger.set_step(&operation("notes"), 0, &other)).unwrap();
     let why = setup.go_on();
-    assert!(why.starts_with("check-1: app: "), "{why}");
+    assert!(why.starts_with("okay-1: app: "), "{why}");
     assert_eq!(setup.model.asked(), asked);
 }
 
@@ -358,8 +464,9 @@ fn a_wish_needs_the_check_of_every_earlier_one() {
     retired(&first);
     let asked = setup.model.asked().len();
     let end = run(setup.builder.start(on_second("late")));
+    let reason = ForOwner::EarlierCheck;
     let why = "The check of the earlier wish first is gone.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.model.asked().len(), asked);
 }
 
@@ -411,7 +518,7 @@ fn a_field_that_takes_no_text_uses_up_the_try() {
         });
         let end = run(setup.builder.start(wish()));
         assert_eq!(setup.platform.everything(), setup.before);
-        assert_eq!(setup.model.asked().len(), 4);
+        assert_eq!(setup.asked().len(), 4);
         (end, setup)
     };
     let (end, setup) = refused_until(4);
@@ -423,8 +530,9 @@ fn a_field_that_takes_no_text_uses_up_the_try() {
 
     // No other try comes, so the owner has to see that the check was refused.
     let (end, setup) = refused_until(5);
+    let reason = ForOwner::NoTextField;
     let why = NOT_TYPED.to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
 
@@ -439,7 +547,7 @@ fn a_check_that_types_into_a_list_of_the_app_is_written_again() {
     let end = run(setup.builder.start(wish()));
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
     assert_eq!(setup.state(), WishState::Building);
-    let input = &setup.model.asked()[1].input;
+    let input = &setup.asked()[1].input;
     let what = format!("WHY IT CANNOT BE USED ===\n{NOT_TYPED}\n");
     assert!(input.ends_with(&what), "{input}");
 }
@@ -469,7 +577,7 @@ fn a_change_that_gives_no_answer_uses_its_try() {
         });
         let end = run(setup.builder.start(wish()));
         assert_eq!(setup.platform.everything(), setup.before);
-        (end, setup.model.asked().len(), setup)
+        (end, setup.asked().len(), setup)
     };
     let hung_up = DialError::NoAnswer {
         why: "it hung up at Dorian".to_owned(),
@@ -544,14 +652,14 @@ fn a_change_whose_answer_nobody_would_see_uses_its_try() {
     };
     let (end, setup) = not_shown_in(3..=3);
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
-    assert_eq!(setup.model.asked().len(), 3);
+    assert_eq!(setup.asked().len(), 3);
     let input = setup.last_input();
     let what = "WHAT HAPPENED ===\nWith this change, nobody would see this answer: a redirect leaves this view\n";
     assert!(input.ends_with(what), "{input}");
 
     let (end, setup) = not_shown_in(1..=3);
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
-    assert_eq!(setup.model.asked().len(), 1);
+    assert_eq!(setup.asked().len(), 1);
 }
 
 /// Nothing of the version has run before `/health`, so it is not at fault, however often that happens.
@@ -618,11 +726,15 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
                 setup.model.faults.next((), error.clone());
             }
         };
-        let [check, code] = [setup(), setup()];
-        gives_nothing(&check);
+        let [check, code] = [with_runs(&[], |_, check| without_the_wish(check)), setup()];
+        // The question about the test has no recorded answer, so this wish waits until then. It is okay already.
         let end = run(check.builder.start(wish()));
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        assert_eq!(check.asked().len(), 1, "{error}");
+        gives_nothing(&check);
+        let end = run(check.builder.go_on(&wish().version));
         assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
-        assert_eq!(check.model.asked().len(), 3, "{error}");
+        assert_eq!(check.asked().len(), 1 + 3, "{error}");
         let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
         assert!(check.last_input().ends_with(what), "{}", check.last_input());
 
@@ -632,7 +744,7 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
         let asked = code.model.asked().len();
         gives_nothing(&code);
         let end = run(code.builder.go_on(&wish().version));
-        assert_eq!(end, Ok(End::No(No::NoCode)), "{error}");
+        assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
         assert_eq!(code.model.asked().len(), asked + 3, "{error}");
         let what = "WHAT HAPPENED ===\nThere was no answer.\n";
         assert!(code.last_input().ends_with(what), "{}", code.last_input());
@@ -693,10 +805,11 @@ fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
         _ => Ok(check_run(check, &[(1, 2, AmbiguousTarget)]).unwrap()),
     });
     let end = run(setup.builder.start(wish()));
+    let reason = ForOwner::MoreThanOneFits;
     let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     // Until then, the writer of the code had its three tries.
-    assert_eq!(setup.model.asked().len(), 4);
+    assert_eq!(setup.asked().len(), 4);
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
 
@@ -711,6 +824,48 @@ fn an_app_that_cannot_be_read_is_for_the_owner() {
     assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.model.asked(), []);
     assert_eq!(setup.platform.everything(), setup.before);
+}
+
+/// Nothing of any wish is in it yet. So this is about us: virtax has called its start off, say, or doesn't take our key.
+/// As for the owner, it would end every new wish for as long as it lasts.
+#[test]
+fn a_main_app_whose_start_is_refused_only_delays_a_new_wish() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    for call in [PlatformCall::Fork, PlatformCall::Arrived] {
+        let setup = with_runs(&answers, |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        let end = run(setup.builder.start(wish()));
+        assert!(
+            matches!(end, Err(NotYet::Later { .. })),
+            "{call:?}: {end:?}"
+        );
+        assert_eq!(setup.model.asked(), [], "{call:?}");
+        assert_eq!(setup.platform.everything(), setup.before, "{call:?}");
+        let end = run(setup.builder.go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{call:?}: {end:?}");
+    }
+}
+
+/// It can be our key or a full disk, and then nobody has to look for a large file.
+#[test]
+fn a_refusal_of_virtax_is_no_fault_of_the_files() {
+    let refused = |call| {
+        let setup = setup();
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        run(setup.builder.start(wish()))
+    };
+    // No machine starts, so the wish waits.
+    let end = refused(PlatformCall::Fork);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    // It runs, and its files can't be read.
+    let end = refused(PlatformCall::Files);
+    let Ok(End::No(No::Owner { reason, .. })) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(reason, ForOwner::AppNotRead);
 }
 
 /// Its code is for the older release, and the test school is the one of the live release.
@@ -728,7 +883,7 @@ fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
     assert_eq!(end, Ok(End::No(No::WaitsForUpdate)));
     assert_eq!(
         No::WaitsForUpdate.to_string(),
-        "Your version still waits for the last update of the app. You can make a new wish when it is done."
+        "The app was updated before we could begin with your wish."
     );
     assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.model.asked(), []);
@@ -760,6 +915,131 @@ fn the_wishes_that_wait_can_be_found() {
         setup.model.faults.next((), ModelError::NoText);
     }
     let end = run(setup.builder.go_on(&wish().version));
-    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(end, Ok(End::No(No::NoAnswer)));
+    // Only a question about the code has this part.
+    let what = "WHAT HAPPENED ===\nThere was no answer.\n";
+    assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
     assert_eq!(waiting(), Ok(vec![]));
+}
+
+/// Without the wish the check fails, and with it the check passes.
+fn as_it_should(played: &Played<'_>) -> Result<CheckRun, CheckError> {
+    if played.is_with_the_wish {
+        passes(played.check)
+    } else {
+        without_the_wish(played.check)
+    }
+}
+
+/// It waits after each of the three times, so it doesn't take the room again at once. Then it is built with the first
+/// answers.
+fn waits_three_times_and_is_built(setup: &Setup, name: &str) {
+    let mut end = run(setup.builder.start(wish()));
+    for time in 1..=3 {
+        let waits = matches!(end, Err(NotYet::Later { .. }));
+        assert!(waits, "{name}, time {time}: {end:?}");
+        let there = setup.platform.everything();
+        assert_eq!(there, setup.before, "{name}, time {time}");
+        end = run(setup.builder.go_on(&wish().version));
+    }
+    assert!(matches!(end, Ok(End::Checked(_))), "{name}: {end:?}");
+    let mut asked = setup.asked();
+    asked.dedup();
+    let tries: Vec<_> = asked.iter().map(|question| question.try_number).collect();
+    assert_eq!(tries, [1, 1], "{name}: a try is used up");
+}
+
+/// The live database can need the room of a test world, and then our own side takes the world away in the middle
+/// (`yours_updates::switch`). Whatever the test says then, it is no word about the wish.
+#[test]
+fn a_test_whose_world_is_taken_away_uses_no_try() {
+    type Says = fn(&Played<'_>) -> Result<CheckRun, CheckError>;
+    let ways: [(&str, Says); 4] = [
+        ("its data was refused", |played| {
+            played.begins_to_go();
+            without_the_wish(played.check)
+        }),
+        ("a page was cut off", |played| {
+            played.goes();
+            Ok(check_run(played.check, &[(1, 1, RequestFailed)]).unwrap())
+        }),
+        ("the next page has no machine", |played| {
+            played.goes();
+            Err(VisitError::NotATest.into())
+        }),
+        ("a request got no answer", |played| {
+            played.goes();
+            let why = "its machine is gone".to_owned();
+            Err(VisitError::from(DialError::NoAnswer { why }).into())
+        }),
+    ];
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    for (name, says) in ways {
+        // Two runs without the wish, and then two with it.
+        for first in 1..=4 {
+            let setup = with_worlds(&answers, move |played| {
+                if (first..first + 3).contains(&played.number) {
+                    says(played)
+                } else {
+                    as_it_should(played)
+                }
+            });
+            waits_three_times_and_is_built(&setup, &format!("{name}, run {first}"));
+        }
+    }
+}
+
+/// The same while the app starts with the change in it.
+#[test]
+fn an_app_whose_world_is_taken_away_while_it_starts_uses_no_try() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    let setup = with_worlds(&answers, as_it_should);
+    setup.dialer.times.store(3, Ordering::Relaxed);
+    waits_three_times_and_is_built(&setup, "at the start");
+}
+
+/// The live release has the check of the wish as one of the owner. In the app with the wish it finds nothing, and in the
+/// normal app it passes.
+fn says_of_the_owners_check(is_taken: bool) -> OwnerChecks {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    let runs = AtomicU8::new(0);
+    let setup = with_worlds(&answers, move |played| {
+        if !played.is_of_the_owner || runs.fetch_add(1, Ordering::Relaxed) > 0 {
+            return as_it_should(played);
+        }
+        if is_taken {
+            played.begins_to_go();
+        }
+        without_the_wish(played.check)
+    });
+    let answer: serde_json::Value = serde_json::from_str(CHECK).unwrap();
+    let check = serde_json::from_value(answer["check"].clone()).unwrap();
+    let reference = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
+    setup.releases.add(NewRelease {
+        id: release("release-1"),
+        previous: None,
+        app: AppSource::Image { reference },
+        migrations: vec![],
+        owner_checks: vec![check],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+        label_renames: vec![],
+        endless_pages: [].into(),
+    });
+    match run(setup.builder.start(wish())) {
+        Ok(End::Checked(made)) => made.owner_checks,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Its person would read that the next update won't bring this version along, and nobody has seen that.
+#[test]
+fn an_owners_check_whose_world_is_taken_away_says_nothing() {
+    let fails = OwnerChecks::Fails {
+        role: Role::Teacher,
+        misses: Misses::Link(Label::new("My notes").unwrap()),
+    };
+    assert_eq!(says_of_the_owners_check(false), fails);
+    assert_eq!(says_of_the_owners_check(true), OwnerChecks::NotTried);
 }

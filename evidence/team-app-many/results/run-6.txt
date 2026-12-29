@@ -1,0 +1,12 @@
+# Written beside the run:
+# commit 81160eb62fbe4d43d21de8fddb1ae842ee92d4f3
+# began 2026-12-28T13:43:07+02:00, /proc/loadavg 34.30 37.76 33.74 8/3252 1813731
+# stopped by us with TERM
+# The output of whole-wish.sh many, without its colours:
+== build
+== the many answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-1813787-31967-many-1 stood still for a point: 312 ms, the copy took 220
+whole wish: FAILED in the many answers, exit 143, 8 s

@@ -6,7 +6,7 @@
 //! world is right.
 
 use crate::held_fleet::{Call, HeldFleet};
-use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
+use crate::outside::{FakeSchools, NoLimit, Seam, SlowChecks, until_it_ends};
 use crate::turnstile::{Turnstile, with_help};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -30,7 +30,8 @@ use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{OldVersionSafety, VersionRecord};
 use yours_testkit::answers::{Asked, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    built, family, file, main_app, operation, person, release, school_time, update, version, wish,
+    built, family, file, main_app, operation, person, release, renamed, school_time, update,
+    version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE, private};
@@ -128,6 +129,11 @@ pub struct Plan {
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
     /// What this person gets there instead, in every world.
     pub page_for: Vec<(App, &'static str, VisitError)>,
+    /// Every page `/` has a link to a calendar without an end. In this app, every month but the first is this answer.
+    pub calendar: Option<(App, Option<Result<Observation, VisitError>>)>,
+    pub endless_pages: Vec<&'static str>,
+    /// Its own check opens so many pages, each of them slowly.
+    pub slow_own_check: Option<u64>,
 }
 
 impl Default for Plan {
@@ -152,6 +158,9 @@ impl Default for Plan {
             hides_for_others: None,
             page: None,
             page_for: vec![],
+            calendar: None,
+            endless_pages: vec![],
+            slow_own_check: None,
         }
     }
 }
@@ -189,6 +198,8 @@ struct Saved {
 struct Happened {
     saved: BTreeMap<TestWorldId, Vec<Saved>>,
     did: Vec<Did>,
+    /// Every check that ran, and whose it is. `None`: an owner's.
+    asked: Vec<(Option<FamilyId>, Check)>,
 }
 
 impl Happened {
@@ -312,6 +323,7 @@ impl Eyes {
         assert_eq!((app, wish), (on, of.as_ref()), "{name}");
 
         let mut happened = self.happened.lock().unwrap();
+        happened.asked.push((wish.cloned(), check.clone()));
         let hides = self.plan.hides_for_others.filter(|hides| *hides != name);
         let is_hidden = happened.did.iter().any(|did| {
             let after = |hides| did.what == What::Check { name: hides };
@@ -365,8 +377,27 @@ impl Eyes {
         let for_one = for_one.find(|(app, who, _)| (*app, *who) == its);
         match asked.request.path.as_str() {
             "/" => {
-                let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
-                Ok(html(200, links))
+                let mut links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>".to_owned();
+                if self.plan.calendar.is_some() {
+                    links += " <a href=\"/calendar\">Calendar</a>";
+                }
+                Ok(html(200, &links))
+            }
+            path if path.starts_with("/calendar") => {
+                let month = path
+                    .split_once('=')
+                    .map_or(0, |(_, month)| month.parse().unwrap());
+                let (of, breaks) = self.plan.calendar.as_ref().unwrap();
+                match breaks {
+                    Some(answer) if *of == app && month > 0 => answer.clone(),
+                    Some(_) | None => {
+                        let next: u32 = month + 1;
+                        Ok(html(
+                            200,
+                            &format!("<a href=\"/calendar?month={next}\">Later</a>"),
+                        ))
+                    }
+                }
             }
             "/saved" => {
                 let who = ALL_PEOPLE.into_iter().find(|who| *who == its.1).unwrap();
@@ -491,6 +522,7 @@ pub struct Stage {
     database: Arc<FakeDatabase>,
     pub releases: Arc<FakeReleases>,
     clock: Arc<FakeClock>,
+    pub opened: Arc<Mutex<Vec<u64>>>,
     ids: Arc<FakeIds>,
     eyes: Arc<Eyes>,
     new: NewRelease,
@@ -519,6 +551,18 @@ fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease
         contract: contract.try_into().unwrap(),
         keeps: vec![],
         renames: vec![],
+        label_renames: vec![],
+        endless_pages: [].into(),
+    }
+}
+
+fn new_release(plan: &Plan, check: Check) -> NewRelease {
+    let keeps = plan.keeps.iter().map(|number| (*number).try_into());
+    let endless = plan.endless_pages.iter();
+    NewRelease {
+        keeps: keeps.map(Result::unwrap).collect(),
+        endless_pages: endless.map(ToString::to_string).collect(),
+        ..release_of(NEW, "b", plan.new_contract, check)
     }
 }
 
@@ -542,9 +586,7 @@ impl Stage {
 
         let old = release_of(OLD, "a", 1, owners("/owner-old", plan.owner_old));
         let check = owners("/owner-new", plan.owner_new);
-        let mut new = release_of(NEW, "b", plan.new_contract, check);
-        let keeps = plan.keeps.iter().map(|number| (*number).try_into());
-        new.keeps = keeps.map(Result::unwrap).collect();
+        let new = new_release(&plan, check);
         let releases = FakeReleases::default();
         for one in [&old, &new] {
             let (app, inside) = (Arc::new(PlainApp), Inside::default());
@@ -570,6 +612,7 @@ impl Stage {
             database,
             releases: Arc::new(releases),
             clock,
+            opened: Arc::default(),
             ids: Arc::default(),
             eyes: Arc::new(eyes),
             new,
@@ -605,7 +648,7 @@ impl Stage {
             let mut record = built(name);
             record.parent = on;
             let build = record.build.as_mut().unwrap();
-            build.check = check_of(check, who, &["A text of a wish"]);
+            build.check = check_of(check, who, &["A text of a wish"]).into();
             build.clean_point = self.fleet.publish(&new).await.unwrap();
             parent = build.clean_point.clone();
             self.ledger.save_version(&record).await.unwrap();
@@ -618,6 +661,7 @@ impl Stage {
         let ledger = seam(places, self.ledger.clone());
         let log: Arc<dyn OperationLog> = ledger.clone();
         let database = seam(places, self.database.clone());
+        let schools = FakeSchools(self.platform.clone(), self.database.clone());
         Copier::new(copy::Parts {
             runner: Arc::new(Runner::new(log, places.clone())),
             ledger,
@@ -627,7 +671,7 @@ impl Stage {
             database,
             fleet: self.fleet_of_worlds(places),
             connections: seam(places, Arc::new(connections)),
-            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            schools: seam(places, Arc::new(schools)),
             limit: Arc::new(NoLimit),
             one_pause: OnePause::default(),
         })
@@ -727,8 +771,28 @@ impl Stage {
     }
 
     fn old(&self) -> VersionRecord {
+        self.version("steps")
+    }
+
+    pub fn version(&self, id: &str) -> VersionRecord {
         let rows = self.ledger.open_again();
-        run(rows.version(&version("steps"))).unwrap().unwrap()
+        run(rows.version(&version(id))).unwrap().unwrap()
+    }
+
+    /// The release of this version has given a label another text.
+    pub fn renames(&self, id: &str, from: &str, to: &str) {
+        let mut row = self.version(id);
+        let build = row.build.as_mut().unwrap();
+        build.check = renamed(&build.check, from, to);
+        run(self.ledger.save_version(&row)).unwrap();
+    }
+
+    /// The checks that ran for this wish.
+    pub fn asked(&self, wish: &str) -> Vec<Check> {
+        let happened = self.eyes.happened.lock().unwrap();
+        let its = happened.asked.iter();
+        let its = its.filter(|(of, _)| *of == Some(family(wish)));
+        its.map(|(_, check)| check.clone()).collect()
     }
 
     fn mixed(&self, places: &Arc<Places>, turnstile: Option<&Arc<Turnstile<Waits>>>) -> Mixed {
@@ -737,6 +801,15 @@ impl Stage {
         let checks: Arc<dyn Checks> = Arc::new(FakeChecks::new(move |check, wish, world| {
             checks.check(check, wish, world)
         }));
+        let pages_of_it = self.eyes.plan.slow_own_check;
+        let checks: Arc<dyn Checks> = Arc::new(SlowChecks {
+            inner: checks,
+            clock: self.clock.clone(),
+            slowness: Box::new(move |wish, _| {
+                pages_of_it.filter(|_| wish == Some(&family("steps")))
+            }),
+            opened: self.opened.clone(),
+        });
         let pages = Arc::new(FakeApp::new(move |asked| pages.page(asked)));
         let turnstile = turnstile.cloned();
         let checks = Held {

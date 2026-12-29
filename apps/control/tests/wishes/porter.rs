@@ -26,13 +26,14 @@ pub struct Came {
     wish: String,
     /// In whole seconds, since the town is there.
     pub at: u64,
-    pub question: Question,
 }
 
 pub struct Porter {
     model: Arc<FakeModel>,
     /// Whoever waits has the words of their wish as a name.
     pub turns: Turns,
+    /// The same for "Is it okay?" alone. That question is in nobody's way until a test holds it here, and `came` doesn't have it.
+    pub okay: Turns,
     since: Instant,
     came: Mutex<Vec<Came>>,
     bad: Mutex<BTreeMap<String, Bad>>,
@@ -43,6 +44,7 @@ impl Porter {
         Self {
             model,
             turns: Turns::default(),
+            okay: Turns::default(),
             since: Instant::now(),
             came: Mutex::default(),
             bad: Mutex::default(),
@@ -82,11 +84,18 @@ fn wish_of(question: &Question) -> String {
 impl Model for Porter {
     fn ask<'a>(&'a self, question: &'a Question) -> Answer<'a, Reply, ModelError> {
         Box::pin(async move {
+            // The one after the wish is built. It is never sent away, and no test here counts it.
+            if question.prompt == "wish-cards" {
+                return self.model.ask(question).await;
+            }
             let wish = wish_of(question);
+            if question.prompt == "wish-okay" {
+                self.okay.turn(wish.as_str()).await;
+                return self.model.ask(question).await;
+            }
             self.came.lock().unwrap().push(Came {
                 wish: wish.clone(),
                 at: self.since.elapsed().as_secs(),
-                question: question.clone(),
             });
             self.turns.turn(wish.as_str()).await;
             let bad = self.bad.lock().unwrap().get(&wish).cloned();

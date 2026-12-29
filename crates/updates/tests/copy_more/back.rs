@@ -16,7 +16,7 @@ use yours_testkit::fleet::SIZE;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::places::{Hangs, Places};
-use yours_testkit::platform::FakePlatform;
+use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_testkit::system::FakeClock;
 use yours_updates::copy::{LiveMachine, MachineParts};
@@ -55,6 +55,7 @@ async fn stage(places: Places) -> Stage {
         operation: made_by.operation,
         network,
         last_used: school_time(),
+        sleeps: 0,
     };
     ledger.save_machine(&old).await.unwrap();
     let point = platform.capture(&old.id, &tag("the-switch")).await.unwrap();
@@ -138,4 +139,69 @@ fn a_way_back_without_a_connection_is_not_done() {
     assert_eq!(stage.connections.to(&World::Live), Some(new.clone()));
     assert_eq!(run(stage.database.machine()), Ok(new));
     assert!(!stage.has(stage.old.disk.as_str()));
+}
+
+/// The first try has started a machine and could not connect it, so the way back is not over.
+fn started_and_not_connected() -> (Stage, MachineId) {
+    let stage = run(stage(Places::default()));
+    let (call, fault) = (ConnectionsCall::Connect, ConnectionsFault::Fails);
+    stage.connections.faults.next(call, fault);
+    let back = run(stage.database.go_back(&stage.point, &tag("the-switch")));
+    assert!(back.is_err());
+    let new = run(stage.database.machine()).unwrap();
+    (stage, new)
+}
+
+/// Nobody has used it: the doors are closed until the way back is over. Without another one, nobody ever gets in again.
+#[test]
+fn a_new_machine_that_ends_before_it_is_connected_is_replaced() {
+    type Ends = fn(&Stage, &MachineId);
+    let ways: [(&str, Ends); 2] = [
+        ("its program ends", |stage, new| {
+            stage.platform.break_machine(new).unwrap();
+        }),
+        ("it is gone", |stage, new| {
+            run(Machines::remove(&*stage.platform, new)).unwrap();
+        }),
+    ];
+    for (name, ends) in ways {
+        let (stage, first) = started_and_not_connected();
+        ends(&stage, &first);
+        let back = run(stage.database.go_back(&stage.point, &tag("the-switch")));
+        assert_eq!(back, Ok(()), "{name}");
+        let new = run(stage.database.machine()).unwrap();
+        assert_ne!(new, first, "{name}");
+        assert_eq!(stage.connections.to(&World::Live), Some(new), "{name}");
+        // Nothing is left of the first one: the point, and one machine with its disk and its network.
+        let there = stage.platform.everything();
+        assert_eq!(there.len(), 4, "{name}: {there:?}");
+    }
+}
+
+/// Only a clear word of virtax counts. Otherwise a short trouble there would cost everybody one more start.
+#[test]
+fn a_new_machine_that_may_still_run_is_kept() {
+    type Troubles = fn(&Stage, &MachineId);
+    let troubles: [(&str, Troubles); 3] = [
+        ("no answer", |stage, _| {
+            let faults = &stage.platform.faults;
+            faults.next(PlatformCall::Phase, PlatformFault::Lost);
+        }),
+        ("not now", |stage, _| {
+            let faults = &stage.platform.faults;
+            faults.next(PlatformCall::Phase, PlatformFault::NotNow);
+        }),
+        ("on its way", |stage, new| {
+            stage.platform.never_sleeps(new).unwrap();
+            assert!(run(stage.platform.sleep(new)).is_err());
+            assert_eq!(run(stage.platform.phase(new)), Ok(Phase::Moving));
+        }),
+    ];
+    for (name, trouble) in troubles {
+        let (stage, new) = started_and_not_connected();
+        trouble(&stage, &new);
+        let back = run(stage.database.go_back(&stage.point, &tag("the-switch")));
+        assert!(back.is_err(), "{name}");
+        assert_eq!(run(stage.database.machine()), Ok(new), "{name}");
+    }
 }

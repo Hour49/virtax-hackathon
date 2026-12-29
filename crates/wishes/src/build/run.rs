@@ -1,21 +1,28 @@
 //! One run of a check, in a test world of its own.
 
-use super::app::App;
-use super::steps::{Job, Stop, later};
+use super::app::{App, Start, sources};
+use super::steps::{Job, Stop, later, left, no_answer};
 use super::{No, NotUsable};
+use crate::kind::HasKind;
+use crate::owner::ForOwner;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
+use std::slice;
 use std::task::Poll;
 use std::time::Duration;
+use yours_core::Answer;
+use yours_core::files::on_the_main_app;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
 use yours_core::ids::{FamilyId, MachineId, TestWorldId};
+use yours_core::machine::MachineState;
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::time::Time;
 
 /// How often a run is tried while our own side fails.
 const RUNS: u8 = 3;
@@ -30,57 +37,95 @@ const LIMITS: Limits = Limits {
     bytes: 64 << 10,
 };
 
+/// What a test world is made of.
+pub(super) struct Fresh<'a> {
+    pub copy: WorldCopy,
+    /// All of them go into the main app. Those of the wishes below are among them.
+    pub files: Vec<SourceFile>,
+    /// Those of the change. Only they say if it is in the app.
+    pub changed: &'a [SourceFile],
+}
+
 impl Job {
+    /// The app with these changed files, or without the wish if there are none.
+    pub(super) async fn fresh<'a>(
+        &self,
+        app: &App,
+        changed: &'a [SourceFile],
+    ) -> Result<Fresh<'a>, Stop> {
+        let Start { main, below } = self.start_of(app).await?;
+        let version = self.asked.wish.version.clone();
+        Ok(Fresh {
+            copy: WorldCopy {
+                made_for: self.made_for(),
+                app: main,
+                serves: Serves::Shared { version },
+                database: app.school.clone(),
+                beside: None,
+            },
+            files: on_the_main_app(&sources(&app.files), &below, changed),
+            changed,
+        })
+    }
+
     /// The check in the app with these changed files, or without the wish if there are none. The family is
     /// the one that the check was made for.
     pub(super) async fn run(
         &self,
         app: &App,
-        files: &[SourceFile],
+        changed: &[SourceFile],
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let mut run = self.run_once(app, files, family, check).await;
+        let fresh = self.fresh(app, changed).await?;
+        let run_once = || self.run_once(&fresh, family, check);
+        let mut run = run_once().await;
         let mut is_silent = matches!(run, Err(Stop::NoAnswer { .. }));
         for _ in 1..RUNS {
             if !matches!(run, Err(Stop::Visit { .. } | Stop::NoAnswer { .. })) {
                 break;
             }
-            run = self.run_once(app, files, family, check).await;
+            run = run_once().await;
             is_silent &= matches!(run, Err(Stop::NoAnswer { .. }));
         }
-        // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
-        // or two can still be our own trouble.
-        if is_silent && !files.is_empty() {
+        // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever, and every wish on
+        // top of it. One run or two can still be our own trouble. Without any file, it is the app that people use.
+        let (kind, why) = match run {
+            Err(Stop::NoAnswer { kind, why }) if is_silent && !fresh.files.is_empty() => {
+                (kind, why)
+            }
+            run => return run,
+        };
+        let (wish, with_the_change) = (&self.asked.wish.version, !changed.is_empty());
+        tracing::warn!(%wish, with_the_change, kind, "a changed app gave no answer in any run");
+        if with_the_change {
             let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."
             );
             return Err(NotUsable(why).into());
         }
-        run
+        let why = format!(
+            "The main app started in {RUNS} test worlds, and worked in none of them with the wishes below. The \
+             last time: {why}"
+        );
+        let reason = ForOwner::BelowDoesNotWork;
+        Err(Stop::No(No::Owner { reason, why }))
     }
 
     async fn run_once(
         &self,
-        app: &App,
-        files: &[SourceFile],
+        fresh: &Fresh<'_>,
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let version = &self.asked.wish.version;
-        let copy = WorldCopy {
-            made_for: self.made_for(),
-            app: app.parent.clone(),
-            serves: Serves::Shared {
-                version: version.clone(),
-            },
-            database: app.school.clone(),
-            beside: None,
-        };
-        let run = match self.tools.ports.fleet.copy_world(&copy).await {
-            Ok(world) => self.run_in(&world, files, family, check).await,
-            Err(error) => Err(error.into()),
+        let run = match self.new_world(fresh, slice::from_ref(check)).await {
+            Ok(world) => {
+                let is_with_it = !fresh.changed.is_empty();
+                let run = self.run_in(&world, is_with_it, family, check).await;
+                self.unless_taken(&world, run).await
+            }
+            Err(stop) => Err(stop),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
         // machines with it.
@@ -88,111 +133,183 @@ impl Job {
         run
     }
 
+    /// A test world with this app in it, and everybody in these checks may use it. Whoever asks for it calls
+    /// `remove_worlds`, also after an error.
+    pub(super) async fn new_world(
+        &self,
+        fresh: &Fresh<'_>,
+        checks: &[Check],
+    ) -> Result<TestWorld, Stop> {
+        // No file of any wish is in it yet, so an error is our own trouble.
+        let world = self.tools.ports.fleet.copy_world(&fresh.copy).await?;
+        let ready = self.get_ready(&world, fresh, checks).await;
+        self.unless_taken(&world, ready).await?;
+        Ok(world)
+    }
+
+    async fn get_ready(
+        &self,
+        world: &TestWorld,
+        fresh: &Fresh<'_>,
+        checks: &[Check],
+    ) -> Result<(), Stop> {
+        let Fresh {
+            copy,
+            files,
+            changed,
+        } = fresh;
+        let connected = self.tools.databases.connect(&copy.made_for, world).await;
+        connected.map_err(later)?;
+        if !files.is_empty() {
+            let written = self.tools.ports.workspace.write(&world.app, files).await;
+            written.map_err(later)?;
+            self.starts(&world.app, changed).await?;
+        }
+        self.let_in(&world.id, checks).await
+    }
+
+    /// What came of something in this world, if the world was there to the end. Our own side takes it away when the live
+    /// database needs its room (`yours_updates::switch`), and a page that is cut off by that looks like one that the
+    /// version has broken. Its row says so before its machine is touched. No version can cause that, so none can make its
+    /// wish wait with it.
+    pub(super) async fn unless_taken<T>(
+        &self,
+        world: &TestWorld,
+        came: Result<T, Stop>,
+    ) -> Result<T, Stop> {
+        let row = self.tools.ports.ledger.machine(&world.app).await;
+        let row = row.map_err(later)?;
+        if row.is_some_and(|row| row.state == MachineState::Running) {
+            return came;
+        }
+        Err(later("fleet: a test world was taken away"))
+    }
+
     fn made_for(&self) -> MadeFor {
         MadeFor::Check(self.asked.wish.version.clone())
     }
 
-    /// Every test world of this wish, also one that nobody can name.
+    /// Every test world of this wish, also one that nobody can name. The database goes before its machine, and if
+    /// that fails, the machine goes anyway.
     pub(super) async fn remove_worlds(&self) -> Result<(), Stop> {
-        let worlds = Retire::Worlds(self.made_for());
+        let made_for = self.made_for();
+        let disconnected = self.tools.databases.disconnect(&made_for).await;
+        let worlds = Retire::Worlds(made_for);
         let removed = self.tools.ports.fleet.retire(&worlds).await;
-        removed.map_err(|error| Stop::Left {
-            why: error.to_string(),
+        removed.map_err(left)?;
+        disconnected.map_err(left)
+    }
+
+    /// `None`: it is over `LONGEST_RUN` since `started`.
+    pub(super) async fn in_time(
+        &self,
+        started: Time,
+        mut run: Answer<'_, CheckRun, CheckError>,
+    ) -> Option<Result<CheckRun, CheckError>> {
+        let clock = &self.tools.ports.clock;
+        poll_fn(|context| {
+            if clock.now().since(started) > LONGEST_RUN {
+                return Poll::Ready(None);
+            }
+            run.as_mut().poll(context).map(Some)
         })
+        .await
     }
 
     async fn run_in(
         &self,
         world: &TestWorld,
-        files: &[SourceFile],
+        is_with_it: bool,
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
         let ports = &self.tools.ports;
-        let is_with_it = !files.is_empty();
-        if is_with_it {
-            let written = ports.workspace.write(&world.app, files).await;
-            written.map_err(later)?;
-            self.starts(&world.app, files).await?;
-        }
-        self.let_in(&world.id, check).await?;
-        let clock = &ports.clock;
-        let started = clock.now();
-        let mut run = ports.checks.run(check, Some(family), world);
-        let ended = poll_fn(|context| {
-            if clock.now().since(started) > LONGEST_RUN {
-                return Poll::Ready(None);
-            }
-            run.as_mut().poll(context).map(Some)
-        });
+        let started = ports.clock.now();
+        let run = ports.checks.run(check, Some(family), world);
+        let ended = self.in_time(started, run).await;
         let steps = check.count_steps();
-        match ended.await {
+        let stops = |kind, why| Err(Stop::Visit { kind, why });
+        match ended {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
                 let results = run.steps.len();
-                Err(later(format!(
-                    "a run has {results} results for {steps} steps"
-                )))
+                Err(Stop::Later {
+                    kind: "check: a run has not one result for each step",
+                    why: format!("a run has {results} results for {steps} steps"),
+                })
             }
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
             Some(Err(CheckError::BadCheck { why })) if is_with_it => {
-                Err(Stop::No(No::Owner { why }))
+                let reason = ForOwner::CheckNotUsable;
+                Err(Stop::No(No::Owner { reason, why }))
             }
             Some(Err(CheckError::NotTyped { why })) if is_with_it => Err(Stop::NotTyped { why }),
             Some(Err(CheckError::BadCheck { why } | CheckError::NotTyped { why })) => {
                 Err(NotUsable(why).into())
             }
-            // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
-            // version's doing, too.
-            Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
-                why: error.to_string(),
-            }),
+            // With files of a wish in it, `/health` was fine in this world. If the machine is gone now, that can be
+            // the doing of that wish, too.
+            Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(no_answer(error)),
             // The app answered, so another run would show the same.
             Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
-            Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
-                why: error.to_string(),
-            }),
+            Some(Err(CheckError::NotBegun(error))) => stops(error.kind(), error.to_string()),
+            Some(Err(CheckError::Visit(error))) => stops(error.kind(), error.to_string()),
             None if is_with_it => Err(NotUsable(format!(
                 "The test did not end within {LONGEST_RUN} seconds. The pages are too slow."
             ))
             .into()),
             // A slow app is not the fault of the check.
             None => Err(Stop::Visit {
+                kind: "check: a run without the wish took too long",
                 why: format!("a run without the wish took more than {LONGEST_RUN} seconds"),
             }),
         }
     }
 
-    /// Does the app start with these files? If not, the AI reads why.
-    async fn starts(&self, machine: &MachineId, files: &[SourceFile]) -> Result<(), Stop> {
-        let ports = &self.tools.ports;
+    /// Does the app start with the files that were written into it? If not, and the change is among them, the AI reads
+    /// why.
+    async fn starts(&self, machine: &MachineId, changed: &[SourceFile]) -> Result<(), Stop> {
+        let (ports, wish) = (&self.tools.ports, &self.asked.wish.version);
+        let with_the_change = !changed.is_empty();
         let request = PageRequest {
             method: Method::Get,
             path: "/health".to_owned(),
             headers: vec![],
             body: vec![],
         };
-        match ports.dialer.send(machine, &request, LIMITS).await {
+        let silent = match ports.dialer.send(machine, &request, LIMITS).await {
             Ok(page) if page.status == 200 => return Ok(()),
-            // Only this one is our own trouble: nothing of the change has run yet. A page file that never ends
-            // is no reason to wait.
+            // Only this one is our own trouble: nothing of a wish has run yet. A page file that never ends is no
+            // reason to wait.
             Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
-            Ok(_) | Err(DialError::NoAnswer { .. } | DialError::TooLarge) => {}
+            // The AI hears only that the app does not start. It can be our own trouble all the same, so the log
+            // says what `/health` did.
+            Ok(page) => {
+                let status = page.status;
+                tracing::warn!(%wish, with_the_change, status, "a changed app is not healthy");
+                no_answer("app: not healthy")
+            }
+            Err(error @ (DialError::NoAnswer { .. } | DialError::TooLarge)) => {
+                let kind = error.kind();
+                tracing::warn!(%wish, with_the_change, kind, "a changed app is not healthy");
+                no_answer(error)
+            }
+        };
+        if !with_the_change {
+            return Err(silent);
         }
         let mut said = String::new();
-        for file in files {
+        for file in changed {
             let command = ["php", "-l", file.path.as_str()].map(str::to_owned);
             let checked = ports.workspace.run(machine, &command, LIMITS).await;
             let checked = checked.map_err(|error| match error {
                 // `/health` ran the change. If the machine is too busy now, or has ended, that can be its doing.
                 PlatformError::Unknown { .. }
                 | PlatformError::NotNow { .. }
-                | PlatformError::Gone => Stop::NoAnswer {
-                    why: error.to_string(),
-                },
+                | PlatformError::Gone => no_answer(error),
                 PlatformError::Refused { .. } | PlatformError::Full { .. } => later(error),
             })?;
             if checked.exit_code != 0 {
@@ -211,14 +328,14 @@ impl Job {
         Err(NotUsable(why).into())
     }
 
-    /// Everybody in the check may use the version, and save. In a new test world the gate is closed, and
+    /// Everybody in the checks may use the version, and save. In a new test world the gate is closed, and
     /// all people are on the main app. This takes the ID of a test world, so it can never be the live
     /// one.
-    async fn let_in(&self, world: &TestWorldId, check: &Check) -> Result<(), Stop> {
+    async fn let_in(&self, world: &TestWorldId, checks: &[Check]) -> Result<(), Stop> {
         let ports = &self.tools.ports;
         let world = World::Test(world.clone());
         ports.release.open_gate(&world).await.map_err(later)?;
-        let scenes = check.scenes.as_slice().iter();
+        let scenes = checks.iter().flat_map(|check| check.scenes.as_slice());
         let people: BTreeSet<_> = scenes.map(|scene| &scene.person).collect();
         let change = AccessChange::MoveTo(AppVersion::Wish(self.asked.wish.version.clone()));
         for person in people {

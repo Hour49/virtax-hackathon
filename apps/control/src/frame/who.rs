@@ -7,10 +7,10 @@ use super::{
 };
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 use tokio::time::timeout;
-use yours_core::access::{PersonAccess, Role};
+use yours_core::access::{PersonAccess, Role, RoleWords};
 use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
@@ -39,7 +39,7 @@ impl Frame {
     }
 
     /// The name of a test person. Anybody else is shown by their ID.
-    pub(super) fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
+    pub fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
         let mut people = self.settings.people.iter();
         let known = people.find(|one| one.id == *person);
         known.map_or(person.as_str(), |one| &one.name)
@@ -61,7 +61,7 @@ impl Frame {
             && field(request.body(), FORM_ID).is_some_and(|sent| sent == id)
     }
 
-    pub(super) fn wrong_form(&self) -> Box<Answer> {
+    pub fn wrong_form(&self) -> Box<Answer> {
         self.says(
             StatusCode::FORBIDDEN,
             "That did not work",
@@ -73,35 +73,40 @@ impl Frame {
     pub(super) async fn sign_in_page(&self, request: &Request<Vec<u8>>) -> Answer {
         let known = cookie(request.headers(), BROWSER_COOKIE).filter(|known| known.len() == 32);
         let browser = known.map_or_else(|| self.random(), str::to_owned);
-        let groups = [
-            (Role::Pupil, "Pupils"),
-            (Role::Teacher, "Teachers"),
-            (Role::Parent, "Parents"),
-        ];
+        let groups = self.groups();
         let mut in_order = groups.iter().flat_map(|(role, _)| self.with_role(*role));
         let example = in_order.next().map_or_else(String::new, |first| {
             format!(" Choose anybody, for example {}.", escape(&first.name))
         });
         let everyone = self.everyone().await;
-        let groups = groups.map(|(role, title)| self.group(role, title, &everyone));
+        let groups = groups.iter();
+        let groups: String = groups
+            .map(|(role, title)| self.group(*role, title, &everyone))
+            .collect();
+        let what = if self.is_school() {
+            "a school app"
+        } else {
+            "an app"
+        };
         let unknown = match everyone {
             Some(_) => "",
             None => "<p class=\"quiet\">We can't say right now who has a version of their own.</p>",
         };
         let body = format!(
             "<main>{}<h1>Who do you want to be?</h1>\
-             <p>This is a school app to try out. All people in it are invented, so there is no password. \
+             <p>This is {what} to try out. All people in it are invented, so there is no password. \
              Everybody can choose the same person as you.{example}</p>{unknown}\
              <form method=\"post\" action=\"{SIGN_IN}\" class=\"people\">{}{}</form></main>",
             name(),
             hidden(&sign_in_form(&browser)),
-            groups.concat()
+            groups
         );
         let page = Page {
             status: StatusCode::OK,
             title: "Sign in",
             body,
             frames: None,
+            script: None,
         };
         let mut answer = self.page_with(&page, PEOPLE);
         if known.is_none() {
@@ -123,6 +128,38 @@ impl Frame {
         };
         tracing::warn!(%why, "the sign-in page can't say who has a version of their own");
         None
+    }
+
+    /// Everybody in an app package has a role in the words of its contract.
+    pub(crate) fn is_school(&self) -> bool {
+        let mut people = self.settings.people.iter();
+        !people.any(|one| matches!(one.role, Role::Of(_)))
+    }
+
+    /// The groups of the sign-in page: those of the school, and those of an app package by the alphabet.
+    fn groups(&self) -> Vec<(Role, String)> {
+        let of_the_school = [
+            (Role::Pupil, "Pupils"),
+            (Role::Teacher, "Teachers"),
+            (Role::Parent, "Parents"),
+        ];
+        let people = self.settings.people.iter();
+        let of_the_package: BTreeSet<RoleWords> = people
+            .filter_map(|one| match one.role {
+                Role::Of(words) => Some(words),
+                Role::Pupil | Role::Teacher | Role::Parent => None,
+            })
+            .collect();
+        let of_the_school = of_the_school.map(|(role, title)| (role, title.to_owned()));
+        let of_the_package = of_the_package.into_iter().map(|words| {
+            let mut letters = words.as_str().chars();
+            let title = letters.next().map_or_else(
+                || "In no group".to_owned(),
+                |first| first.to_uppercase().chain(letters).collect(),
+            );
+            (Role::Of(words), title)
+        });
+        of_the_school.into_iter().chain(of_the_package).collect()
     }
 
     fn with_role(&self, role: Role) -> impl Iterator<Item = &TestPerson> {
@@ -226,6 +263,7 @@ impl Frame {
             title: "You are signed out",
             body,
             frames: None,
+            script: None,
         });
         set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
         Ok(answer)

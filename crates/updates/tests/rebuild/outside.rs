@@ -1,6 +1,7 @@
 //! What a try talks to: the fakes, with what a test breaks in them, and with a place around every call where
 //! the program can end.
 
+use crate::apply::Files;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
@@ -20,21 +21,41 @@ use yours_testkit::fleet::FakeFleet;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
 
-/// The three apps that a try can read.
+/// What a try can start a machine from. A wish on the main app has that one as its parent, so two of these names
+/// are the same clean point then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum App {
+    /// The main app of the old release.
+    OldMain,
     /// What the wish was built on.
     OldParent,
     WithWish,
+    /// The main app of the new release.
+    NewMain,
     /// What it has to be on now.
     NewParent,
 }
+
+/// Who says something untrue about the files in its machine.
+#[derive(Debug, Clone, Default)]
+pub enum Lies {
+    #[default]
+    Nobody,
+    /// Everybody who can: each machine but a fresh one from the clean point of a main app. It says that every file
+    /// has a line more, and that there is one more file.
+    Everybody,
+    /// This wish. It says that it has these files, and no other ones.
+    One(App, Files),
+}
+
+/// What nobody has written, and a machine says that it is there.
+pub const HOSTILE: &str = "HOSTILE\n";
 
 /// What goes wrong, each time until the test repairs it. It names the app and not the number of the call, so
 /// a try may read the apps in any order.
 #[derive(Debug, Clone, Default)]
 pub struct Broken {
-    /// No machine starts from the clean point of this app.
+    /// No machine starts from the clean point of this app, also not the one that a new version is published from.
     pub start: Option<(App, FleetError)>,
     /// Its machine runs, and does not give its files.
     pub files: Option<(App, PlatformError)>,
@@ -50,11 +71,17 @@ pub struct Outside {
     pub fleet: Arc<FakeFleet>,
     pub platform: Arc<FakePlatform>,
     pub rebuild: Arc<FakeRebuild>,
-    pub points: [(PointId, App); 3],
+    pub points: Vec<(PointId, App)>,
     pub places: Places,
     pub broken: Mutex<Broken>,
-    /// Which app each machine was started for.
-    pub started: Mutex<BTreeMap<MachineId, App>>,
+    pub lies: Mutex<Lies>,
+    /// The clean point that each machine was started from.
+    pub started: Mutex<BTreeMap<MachineId, PointId>>,
+    /// The clean point of each machine that was asked for its files, in this order. `None`: it was no fresh one, so
+    /// people can have used it.
+    pub asked_for_files: Mutex<Vec<Option<PointId>>>,
+    /// What the fleet was asked to publish.
+    pub published: Mutex<Vec<NewBuild>>,
 }
 
 impl Outside {
@@ -67,36 +94,66 @@ impl Outside {
             points: self.points.clone(),
             places: Places::default(),
             broken: Mutex::default(),
+            lies: Mutex::default(),
             started: Mutex::default(),
+            asked_for_files: Mutex::default(),
+            published: Mutex::default(),
         }
     }
 
     fn broken(&self) -> Broken {
         self.broken.lock().unwrap().clone()
     }
+
+    fn is(&self, point: &PointId, app: App) -> bool {
+        self.points.contains(&(point.clone(), app))
+    }
+
+    fn does_not_start(&self, from: &PointId) -> Option<FleetError> {
+        let (app, error) = self.broken().start?;
+        self.is(from, app).then_some(error)
+    }
+
+    /// What this machine says when it is asked for its files. These are the true ones.
+    fn says(&self, from: Option<&PointId>, mut files: Vec<SourceFile>) -> Vec<SourceFile> {
+        let is = |app| from.is_some_and(|point| self.is(point, app));
+        match &*self.lies.lock().unwrap() {
+            Lies::Everybody if !is(App::OldMain) && !is(App::NewMain) => {
+                for file in &mut files {
+                    file.content.extend(HOSTILE.as_bytes());
+                }
+                files.push(yours_testkit::build::file("pages/hostile.php", HOSTILE));
+            }
+            Lies::One(app, says) if is(*app) => {
+                let says = says.clone().into_iter();
+                let says = says.map(|(path, content)| SourceFile { path, content });
+                files = says.collect();
+            }
+            Lies::Nobody | Lies::Everybody | Lies::One(..) => {}
+        }
+        files
+    }
 }
 
 impl Fleet for Outside {
     fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
         Box::pin(self.places.around("workspace", async move {
-            let app = self.points.iter().find(|(point, _)| point == from);
-            let app = app.map(|(_, app)| *app);
-            if let Some((broken, error)) = self.broken().start
-                && app == Some(broken)
-            {
+            if let Some(error) = self.does_not_start(from) {
                 return Err(error);
             }
             let lease = self.fleet.workspace(from).await?;
-            if let Some(app) = app {
-                let machine = lease.machine().clone();
-                self.started.lock().unwrap().insert(machine, app);
-            }
+            let machine = lease.machine().clone();
+            self.started.lock().unwrap().insert(machine, from.clone());
             Ok(lease)
         }))
     }
 
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
         Box::pin(self.places.around("publish", async move {
+            self.published.lock().unwrap().push(build.clone());
+            if let Some(error) = self.does_not_start(&build.parent) {
+                return Err(error);
+            }
             let made = self.fleet.publish(build).await;
             self.broken().publish.map_or(made, Err)
         }))
@@ -140,13 +197,15 @@ impl Workspace for Outside {
         machine: &'a MachineId,
     ) -> Answer<'a, Vec<SourceFile>, PlatformError> {
         Box::pin(self.places.around("read_all", async move {
-            let app = self.started.lock().unwrap().get(machine).copied();
-            if let Some((broken, error)) = self.broken().files
-                && app == Some(broken)
+            let from = self.started.lock().unwrap().get(machine).cloned();
+            self.asked_for_files.lock().unwrap().push(from.clone());
+            if let Some((app, error)) = self.broken().files
+                && from.as_ref().is_some_and(|point| self.is(point, app))
             {
                 return Err(error);
             }
-            self.platform.read_all(machine).await
+            let files = self.platform.read_all(machine).await?;
+            Ok(self.says(from.as_ref(), files))
         }))
     }
 

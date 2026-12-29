@@ -31,6 +31,11 @@ def said(found):
     return "has none" if not found else "stops" if any(found) else "through"
 
 
+def is_stopped(row):
+    """Whether at least one test stops this version, and doesn't only ask a person about it."""
+    return any(row[key].startswith("stops") for key in ("app", "check", "alone", "with"))
+
+
 def rows(result):
     lines = {line["id"]: line for line in result["lines"]}
     for name, line in lines.items():
@@ -85,4 +90,7 @@ def main(file, name=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        raise SystemExit("It needs a result file: python3 evidence/faults/show.py FILE [--steps LINE]\n"
+                         "run.sh names the one that it wrote. Ours are in evidence/faults/results.")
     main(sys.argv[1], *(sys.argv[3:4] if "--steps" in sys.argv else []))

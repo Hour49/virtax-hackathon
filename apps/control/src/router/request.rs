@@ -3,9 +3,12 @@
 use super::forms::{self, Form};
 use super::gate::{Kind, Running};
 use super::headers;
+use super::no_machine::Why;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
-use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
+use super::{
+    AGAIN, Ended, GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError,
+};
 use http::{HeaderValue, Request, Response};
 use yours_core::choice::Notice;
 use yours_core::formats::pass::{Pass, PassFor};
@@ -16,14 +19,23 @@ use yours_core::ports::guest::{DialError, Limits, Method, Page, PageRequest};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 
+mod again;
 #[cfg(test)]
 mod tests;
+
+pub use again::NoPage;
 
 struct Visit {
     grant: Grant,
     request: Request<Vec<u8>>,
     form: Option<Form>,
+    /// Nobody sees the answer: we read it ourselves.
+    is_for_us: bool,
 }
+
+/// It comes with each answer of the app, so that nobody takes a page of ours for one. No browser sees it.
+#[derive(Clone)]
+struct OfTheApp;
 
 /// Everything is asked and checked, and nothing was sent yet.
 struct Ready {
@@ -39,10 +51,15 @@ struct OpenPass<'a> {
 }
 
 impl OpenPass<'_> {
-    fn close(&mut self) -> Saves {
+    /// `None`: it is closed already.
+    fn end(&mut self) -> Option<Ended> {
         self.request
             .take()
-            .map_or(Saves::Known, |request| self.passes.close(&request))
+            .map(|request| self.passes.close(&request))
+    }
+
+    fn close(&mut self) -> Saves {
+        self.end().map_or(Saves::Known, |ended| ended.saves)
     }
 }
 
@@ -61,7 +78,9 @@ impl Visit {
 
     fn failed(&self) -> OurPage {
         OurPage::Failed {
-            offers_normal_app: self.grant.binding.displayed != AppVersion::Main,
+            // The bar of a trial has no link to it, and their own app is as it was.
+            offers_normal_app: self.grant.binding.displayed != AppVersion::Main
+                && self.grant.show != Show::Trial,
             typed: self.typed(),
         }
     }
@@ -101,12 +120,25 @@ impl Visit {
             .map_or_else(|| self.failed(), |typed| OurPage::SaveUnknown { typed })
     }
 
-    fn route_error(&self, error: ViewError) -> OurPage {
+    fn too_many_saves(&self) -> OurPage {
+        self.typed()
+            .map_or_else(|| self.failed(), |typed| OurPage::TooManySaves { typed })
+    }
+
+    fn not_in_a_trial(&self) -> OurPage {
+        self.typed()
+            .map_or_else(|| self.failed(), |typed| OurPage::NotInATrial { typed })
+    }
+
+    fn route_error(&self, router: &Router, error: &ViewError) -> OurPage {
+        router
+            .no_machine
+            .say_failed(error, router.outside.clock.now());
         match error {
             // The session has ended. The text goes back, and nothing else does.
-            ViewError::NoSession => self
-                .give_back(GivenBack::FormOver)
-                .unwrap_or(OurPage::Refused),
+            ViewError::NoSession => OurPage::SignedOut {
+                typed: self.typed(),
+            },
             ViewError::NoTrial => self.moved(),
             ViewError::Store(_) | ViewError::Ledger(_) => self.failed(),
         }
@@ -126,6 +158,9 @@ impl Router {
         if headers::single(request.headers(), "sec-fetch-dest").ok() == Some("document") {
             return self.protect(self.outside_the_frame(&request), None);
         }
+        if let Some(answer) = self.second_frame(&request).await {
+            return answer;
+        }
         let Ok(auth) = self.authenticate(&request) else {
             return self.protect(self.our_page(self.at_the_door(&request)), None);
         };
@@ -144,8 +179,9 @@ impl Router {
         self.our_page(self.at_the_door(request))
     }
 
-    /// We don't know this view, for example after a restart. Nothing is sent to an app. A form that
-    /// was sent from the same address gets its text back, because nobody else can see it there.
+    /// We don't know this view, for example after a restart, or the key doesn't fit. Nothing is sent to an
+    /// app, and the answer depends only on the request: nobody learns whether there is such a view. A form
+    /// that was sent from the same address gets its text back, because nobody else can see it there.
     fn at_the_door(&self, request: &Request<Vec<u8>>) -> OurPage {
         if request.body().len() > self.settings.request_bytes {
             return OurPage::TooLarge;
@@ -161,7 +197,7 @@ impl Router {
                     Err(forms::TooManyFields) => OurPage::TooLarge,
                 }
             }
-            Ok(_) | Err(_) => OurPage::Refused,
+            Ok(_) | Err(_) => OurPage::NotOpen,
         }
     }
 
@@ -197,6 +233,7 @@ impl Router {
             grant: auth.grant,
             request,
             form,
+            is_for_us: false,
         };
         let Ok(_slot) = self
             .requests
@@ -214,12 +251,14 @@ impl Router {
             Ok(_) => {}
             // While a switch goes back, the database can be away. Whoever waits is asked again.
             Err(ViewError::Store(_)) if self.gate.is_closed() => {}
-            Err(error) => return self.our_page(visit.route_error(error)),
+            Err(error) => return self.our_page(visit.route_error(self, &error)),
         }
         if self.view_is_over(&visit.grant) {
             return self.our_page(visit.moved());
         }
-        self.admitted(&visit).await
+        let answer = self.admitted(&visit).await;
+        self.remember_page(&visit, &answer);
+        answer
     }
 
     /// A page view that runs when the gate closes ends at once, whatever its app does. Then it waits like
@@ -256,14 +295,24 @@ impl Router {
         };
         match ready {
             Ok(ready) => self.in_machine(visit, ready, running).await,
-            Err(page) => self.our_page(page),
+            Err(page) => {
+                // The answer to a form stays: it has what they typed, and would send it again.
+                let again = matches!(page, OurPage::Starting { typed: None })
+                    && headers::is_the_page(visit.request.headers());
+                let mut answer = self.our_page(page);
+                if again {
+                    let seconds = HeaderValue::from_static(AGAIN);
+                    answer.headers_mut().insert("refresh", seconds);
+                }
+                answer
+            }
         }
     }
 
     async fn prepare(&self, visit: &Visit) -> Result<Ready, OurPage> {
         let route = match self.route(&visit.grant.session, visit.grant.show).await {
             Ok(route) => route,
-            Err(error) => return Err(visit.route_error(error)),
+            Err(error) => return Err(visit.route_error(self, &error)),
         };
         if route.session.person != visit.grant.person {
             return Err(OurPage::Refused);
@@ -311,12 +360,17 @@ impl Router {
                 return self.our_page(visit.over(self, &route).await);
             }
             Ok(_) => {}
-            Err(error) => return self.our_page(visit.route_error(error)),
+            Err(error) => return self.our_page(visit.route_error(self, &error)),
         }
         // Only now, so that somebody who hears "try again" can.
         let Some(cookie) = self.use_code(&visit.grant, code) else {
-            return self.our_page(OurPage::Refused);
+            return self.our_page(OurPage::NotOpen);
         };
+        self.entered(&cookie)
+    }
+
+    /// The code was right, and from here on the cookie is.
+    pub(super) fn entered(&self, cookie: &Secret<String>) -> Response<Vec<u8>> {
         // Our outer page is another site than this address wherever browsers refuse cookies for the
         // parent domain, so `Strict` would drop it in our frame. What protects a save is its `Origin`.
         let value = format!(
@@ -344,7 +398,7 @@ impl Router {
                 Ok(id.clone())
             }
             // The app always gets an ID, but nobody can send a form with this one.
-            None if headers::is_part_of_a_page(visit.request.headers()) => {
+            None if visit.is_for_us || headers::is_part_of_a_page(visit.request.headers()) => {
                 Ok(FormId::random(self.outside.ids.as_ref()))
             }
             None => self.issue_form(&visit.grant).map_err(|_| visit.failed()),
@@ -356,21 +410,23 @@ impl Router {
             .outside
             .fleet
             .lease(&World::Live, &route.destination.serves);
-        match tokio::time::timeout(self.settings.machine_time, lease).await {
-            Ok(Ok(lease)) => Ok(lease),
-            Err(_) | Ok(Err(FleetError::Full | FleetError::StillStarting)) => {
-                Err(OurPage::Starting {
-                    typed: visit.typed(),
-                })
-            }
+        let why = match tokio::time::timeout(self.settings.machine_time, lease).await {
+            Ok(Ok(lease)) => return Ok(lease),
+            Err(_) => Why::NoAnswerInTime,
+            Ok(Err(FleetError::StillStarting)) => Why::StillStarting,
+            Ok(Err(FleetError::Full)) => Why::Full,
             Ok(Err(
                 FleetError::CannotStart { .. }
                 | FleetError::NotBuilt
                 | FleetError::OtherBase
                 | FleetError::Platform(_)
                 | FleetError::Ledger(_),
-            )) => Err(visit.failed()),
-        }
+            )) => return Err(visit.failed()),
+        };
+        self.no_machine.say(why, self.outside.clock.now());
+        Err(OurPage::Starting {
+            typed: visit.typed(),
+        })
     }
 
     fn guest_request(&self, visit: &Visit, form: &FormId) -> Result<PageRequest, headers::Invalid> {
@@ -466,31 +522,64 @@ impl Router {
             () = running.save_is_over() => None,
         };
         // The request may still run in the machine. From here on it can save nothing.
-        let saves = opened.close();
+        let ended = opened.end();
         if answer.as_ref().is_some_and(Result::is_ok) {
             lease.finish();
         }
-        if saves == Saves::Uncertain {
-            return self.our_page(visit.unknown());
+        match ended.map(|ended| ended.saves) {
+            Some(Saves::Uncertain) => return self.our_page(visit.unknown()),
+            Some(Saves::TooMany) => return self.our_page(visit.too_many_saves()),
+            Some(Saves::NotInATrial) => return self.our_page(visit.not_in_a_trial()),
+            Some(Saves::Known) | None => {}
         }
-        self.answered(visit, answer)
+        // A save has its own pages, and is never sent again.
+        let is_slow = visit.form.is_none() && ended.is_some_and(|ended| ended.data_took_too_long);
+        self.shown(visit, self.answered(visit, answer), is_slow)
     }
 
-    /// `None`: the app took too long.
+    /// `is_slow`: we gave up a read of this page view. The app heard only "refused", so an error page of
+    /// its own would say something wrong.
+    fn shown(
+        &self,
+        visit: &Visit,
+        answer: Result<Response<Vec<u8>>, OurPage>,
+        is_slow: bool,
+    ) -> Response<Vec<u8>> {
+        let is_the_page = !visit.is_for_us && headers::is_the_page(visit.request.headers());
+        let is_usable = matches!(&answer, Ok(answer) if answer.status().as_u16() < 400);
+        if is_slow && !is_usable {
+            let loads_again = is_the_page && self.may_load_again(&visit.grant);
+            return self.our_page(OurPage::SlowData { loads_again });
+        }
+        match answer {
+            Ok(answer) => {
+                // A version could redirect from address to address, so a redirect is no page.
+                if is_the_page && !answer.status().is_redirection() {
+                    self.shows_the_app(&visit.grant);
+                }
+                answer
+            }
+            Err(page) => self.our_page(page),
+        }
+    }
+
+    /// `None`: the app took too long. An error is our page in place of its answer.
     fn answered(
         &self,
         visit: &Visit,
         answer: Option<Result<Page, DialError>>,
-    ) -> Response<Vec<u8>> {
+    ) -> Result<Response<Vec<u8>>, OurPage> {
         match answer {
             Some(Ok(page)) => {
                 let (origin, limit) = (visit.origin(self), self.settings.answer_bytes);
-                headers::from_app(page, &origin, visit.request.uri(), limit)
-                    .unwrap_or_else(|_| self.our_page(visit.unknown()))
+                let answer = headers::from_app(page, &origin, visit.request.uri(), limit);
+                let mut answer = answer.map_err(|_| visit.unknown())?;
+                answer.extensions_mut().insert(OfTheApp);
+                Ok(answer)
             }
-            Some(Err(DialError::NotReached { .. })) => self.our_page(visit.failed()),
+            Some(Err(DialError::NotReached { .. })) => Err(visit.failed()),
             None | Some(Err(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                self.our_page(visit.unknown())
+                Err(visit.unknown())
             }
         }
     }

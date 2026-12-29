@@ -26,6 +26,7 @@ use yours_core::ports::versions::VisitError;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_testkit::build::{built, person, school_time, version};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::system::{FakeClock, FakeIds};
 
@@ -98,6 +99,7 @@ fn a_trial_is_visited_with_its_epoch_until_it_ends_in_the_time_of_the_school() {
             let trial = AccessChange::StartTrial {
                 version: version.clone(),
                 until,
+                copies: None,
             };
             let changed = stage.live.change_access(&world, &ana, &trial, now());
             let row = changed.await.unwrap();
@@ -223,9 +225,14 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
             release: stage.live.clone(),
             ledger: stage.ledger.clone(),
             fleet: Arc::new(fleet) as Arc<dyn Fleet>,
+            connections: Arc::new(FakeConnections::new(
+                stage.platform.clone(),
+                stage.live.clone(),
+            )),
             workspace: stage.platform.clone(),
             dialer: dialer.clone(),
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock: stage.clock.clone(),
             ids: Arc::new(FakeIds::default()),
             runner: Arc::new(Runner::new(stage.ledger.clone(), Arc::new(NoHook))),
@@ -233,7 +240,7 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
         };
         let settings = router::Settings::new("http", "localhost");
         let mounted = mount(ports, settings, vec![], [7; 32]).await.unwrap();
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), mounted.access);
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), mounted.access, None);
         *dialer.0.lock().unwrap() = Some(Arc::new(endpoint));
         let (ana, request) = (person(ANA), get("/"));
         let seen = mounted.observations.visit(&stage.app, &ana, &request).await;

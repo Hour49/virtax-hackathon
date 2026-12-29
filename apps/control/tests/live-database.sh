@@ -21,8 +21,7 @@ clean() {
 trap clean EXIT
 
 cd "$HERE/../../.."
-(ulimit -v 8388608; nice -n 15 cargo build -q --locked -j 3 -p control --bin first-database
-    nice -n 15 cargo test -q --locked -j 3 -p control --test live_database --no-run)
+(ulimit -v 8388608; nice -n 15 cargo test -q --locked -j 3 -p control --test live_database --no-run)
 bin=$(cargo metadata --format-version 1 --no-deps | jq -er .target_directory)/debug
 
 docker build -q -t "$RUN" infra/images/postgres >/dev/null
@@ -39,7 +38,7 @@ sql() { # CONTAINER PASSWORD QUERY
 checks=0 failed=0
 expect() { # TEXT WANTED GOT
     checks=$((checks + 1))
-    if [ "$2" = "$3" ]; then echo "    ok  $1"
+    if [ "$2" = "$3" ]; then echo "    ok  $1: wanted and got '$3'"
     else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 
@@ -93,6 +92,8 @@ first() { # CODE TEXT WORDS ARGUMENTS...
     expect "$text" "$wanted 1" "$code $(grep -c "$words" "$work/said" || true)"
     expect "$text: without a password" 0 "$(grep -c "$PASSWORD" "$work/said" || true)"
 }
+# After the test, which writes this file too, with the fakes in it.
+(ulimit -v 8388608; nice -n 15 cargo build -q --locked -j 3 -p control --bin first-database)
 command=$bin/first-database
 first 1 "first-database without a profile" 'usage: first-database' "$command"
 first 1 "with the offline profile" 'only the live profile' "$command" apps/control/profiles/offline.json

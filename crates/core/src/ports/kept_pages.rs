@@ -40,8 +40,12 @@ pub struct SideBySide {
 pub struct Differs {
     /// By the name of the journey and the number of the step. Two pairs are never the same.
     pub pairs: Vec<PagePair>,
-    /// Where else a page looks different, and is not in `pairs` because there was no room for it.
+    /// What else a person has to judge, by its place. There was no room for its pages, or they can't be shown.
     pub left_out: Vec<String>,
+    /// In one of all these steps, also in one that was left out, the new version reads a list in smaller pieces. No is not written
+    /// down, as in the files of an older program: it stopped such a version and asked nobody.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_pieces: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +56,10 @@ pub struct PagePair {
     pub old: KeptPage,
     /// The new app with the wish.
     pub new: KeptPage,
+    /// In a step with these two pages, the new version reads a list in smaller pieces. Nobody sees that on a page, and nobody
+    /// finds out whether the pages look different too. No is not written down, as in `Differs`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_pieces: bool,
 }
 
 /// One page and its style files, as they were recorded. **It is hostile.** `Debug` shows only sizes, so

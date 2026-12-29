@@ -4,5 +4,6 @@
 mod alike;
 mod approval;
 mod factory;
+mod joining;
 mod stage;
 mod walk;

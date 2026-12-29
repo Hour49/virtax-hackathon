@@ -6,14 +6,15 @@ use yours_core::access::PersonAccess;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{Hash, TestWorldId};
 use yours_core::ports::live::{
-    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, StoreError, Switch, SwitchError,
+    AccessChange, DataError, Gate, LiveStore, Names, ReleaseState, Saved, StoreError, Switch,
+    SwitchError,
 };
 use yours_core::serves::World;
 use yours_testkit::build::{
     Visitor, operation, person, put, release, school_time, step, version, wish,
 };
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
-use yours_testkit::school::School;
+use yours_testkit::school::{Person, Role, School};
 use yours_testkit::{run, suite};
 
 fn fake() -> FakeLive {
@@ -23,11 +24,20 @@ fn fake() -> FakeLive {
 fn setup() -> suite::live::Setup {
     let test_world = World::Test(TestWorldId::new("test-1").unwrap());
     let fake = fake();
-    fake.add_world(test_world.clone(), School::invented(), release("release-1"));
+    let mut school = School::invented();
+    let (id, name) = suite::live::ONLY_IN_THE_TEST_WORLD;
+    school.people.push(Person {
+        id: person(id),
+        name: name.to_owned(),
+        role: Role::Pupil,
+        email: "zoe@example.test".to_owned(),
+    });
+    fake.add_world(test_world.clone(), school, release("release-1"));
     let fake = Arc::new(fake);
     suite::live::Setup {
         store: fake.clone(),
-        state: fake,
+        state: fake.clone(),
+        names: fake,
         test_world,
     }
 }
@@ -163,6 +173,21 @@ fn a_failed_migration_can_leave_a_part_behind() {
     });
 }
 
+/// Nobody who asks for the names could tell it from a rule that finds nothing.
+#[test]
+fn a_school_without_people_is_an_error_and_not_an_empty_list() {
+    run(async {
+        let (fake, live) = (fake(), World::Live);
+        fake.change_school(&live, |school| school.people.clear())
+            .unwrap();
+        let ended = fake.names(&live).await;
+        assert!(
+            matches!(ended, Err(StoreError::Damaged { .. })),
+            "{ended:?}"
+        );
+    });
+}
+
 #[test]
 fn a_world_without_a_database_is_an_error_and_not_an_empty_list() {
     run(async {
@@ -171,7 +196,11 @@ fn a_world_without_a_database_is_an_error_and_not_an_empty_list() {
         fake().live(&nowhere).await.unwrap_err();
         let until = school_time();
         let version = version("steps");
-        let change = AccessChange::StartTrial { version, until };
+        let change = AccessChange::StartTrial {
+            version,
+            until,
+            copies: None,
+        };
         let ana = person("pupil-1");
         let changed = fake().change_access(&nowhere, &ana, &change, until).await;
         changed.unwrap_err();

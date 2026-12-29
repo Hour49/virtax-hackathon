@@ -3,6 +3,7 @@
 use super::support::{FAMILY, Fakes, NOTHING, app, as_part, names, part, settings};
 use crate::build::Builder;
 use crate::change::{apply, parse};
+use crate::versions::{GONE, WRONG};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -11,7 +12,7 @@ use yours_core::formats::change::{Change, SourceFile};
 use yours_core::formats::check::{Failure, Names};
 use yours_core::ids::Hash;
 use yours_core::operation::NoHook;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild};
+use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::{LastFailure, Rebuild, RebuildError, RebuildOrder, Rebuilt};
@@ -37,12 +38,12 @@ fn contract(path: &str) -> String {
 }
 
 /// The answer to the question for this try.
-fn says(try_number: u8, reply: &str) -> Recording {
+pub fn says(try_number: u8, reply: &str) -> Recording {
     Recording::new("wish-code", reply).on_try(try_number)
 }
 
 /// A wish that was built on `release-1`. The files of `release-2` are others, and it is not live yet.
-fn world(answers: Vec<Recording>) -> Fakes {
+pub fn world(answers: Vec<Recording>) -> Fakes {
     let mut fakes = Fakes::new(Arc::new(PlainApp), app(), answers);
     let new = vec![
         file("pages/home.php", "home\n"),
@@ -62,7 +63,7 @@ fn builder(fakes: &Fakes) -> Builder {
     Builder::new(fakes.ports(Arc::new(checks), Arc::new(NoHook)), settings()).unwrap()
 }
 
-fn order(try_number: u8) -> RebuildOrder {
+pub fn order(try_number: u8) -> RebuildOrder {
     let names: Names = serde_json::from_value(json!({
         "links": ["My notes"], "headings": [], "labels": ["Note"], "records": [],
     }))
@@ -79,7 +80,7 @@ fn order(try_number: u8) -> RebuildOrder {
     }
 }
 
-fn rebuild(fakes: &Fakes, order: &RebuildOrder) -> Result<Rebuilt, RebuildError> {
+pub fn rebuild(fakes: &Fakes, order: &RebuildOrder) -> Result<Rebuilt, RebuildError> {
     let rebuilt = run(builder(fakes).rebuild(order));
     assert_eq!(fakes.left(), NOTHING);
     rebuilt
@@ -109,8 +110,6 @@ fn rebuild_asks_once() {
         rebuilt,
         Rebuilt {
             change: parse(NEW_CHANGE).unwrap(),
-            // Whole, and without the page that the change leaves alone.
-            files: vec![file("pages/tasks.php", "one\nfour\n")],
             made_by
         }
     );
@@ -141,19 +140,9 @@ fn rebuild_asks_once() {
 #[test]
 fn a_rebuild_starts_from_its_parent() {
     let mut fakes = world(vec![says(1, NEW_CHANGE)]);
-    let base = run(fakes.ledger.base(&release("release-2")))
-        .unwrap()
-        .unwrap()
-        .point;
-    let build = NewBuild {
-        version: version("parent"),
-        parent: base,
-        files: vec![file("pages/parent.php", "Page of the parent\n")],
-    };
-    let point = run(fakes.fleet.publish(&build)).unwrap();
-    let mut row = built("parent");
-    row.build.as_mut().unwrap().clean_point = point;
-    run(fakes.ledger.save_version(&row)).unwrap();
+    let page = "CHANGE 1\nNEW pages/parent.php\nCONTENT\nPage of the parent\nEND\nDONE";
+    let machines = &fakes.machines;
+    machines.add_version("parent", AppVersion::Main, "release-2", page);
     fakes.nothing_is_ours();
     rebuild(
         &fakes,
@@ -165,6 +154,103 @@ fn a_rebuild_starts_from_its_parent() {
     .unwrap();
     let page = part(&fakes.model.asked()[0], "THE APP: pages/parent.php");
     assert_eq!(page, as_part("Page of the parent"));
+}
+
+/// Two wishes on the app of `release-2`, and the third one is built again. The first one has changed the page that
+/// `NEW_CHANGE` changes.
+fn on_two_wishes() -> (Fakes, RebuildOrder) {
+    let mut fakes = world(vec![says(1, NEW_CHANGE)]);
+    let first = "CHANGE 1\nFILE pages/tasks.php\nSEARCH\nthree\nREPLACE\nthree\nfirst\nEND\nDONE";
+    let second = "CHANGE 1\nNEW pages/second.php\nCONTENT\nsecond\nEND\nDONE";
+    let machines = &fakes.machines;
+    machines.add_version("first", AppVersion::Main, "release-2", first);
+    machines.add_version("second", wish("first"), "release-2", second);
+    fakes.nothing_is_ours();
+    let order = RebuildOrder {
+        new_parent: wish("second"),
+        ..order(1)
+    };
+    (fakes, order)
+}
+
+/// A paid answer is found again by its whole question, and after "not now" the same try comes again. Every machine lies
+/// that can, each time in another way: if one of them could change the question, each of these calls would be paid.
+#[test]
+fn a_rebuild_asks_the_same_question_whatever_the_machines_say() {
+    let asks = |they_lie: bool| {
+        let (fakes, order) = on_two_wishes();
+        fakes.machines.lie(they_lie);
+        let first = rebuild(&fakes, &order);
+        assert!(first.is_ok(), "{first:?}");
+        let spent = fakes.model.spent_micro_dollars();
+        assert_eq!(rebuild(&fakes, &order), first);
+        let paid = fakes.model.spent_micro_dollars() - spent;
+        assert_eq!(paid, 0, "the same try is paid twice");
+        let base = run(fakes.ledger.base(&release("release-2"))).unwrap();
+        let main = base.unwrap().point;
+        assert_eq!(fakes.machines.asked_for_files(), [main.clone(), main]);
+        fakes.model.asked()
+    };
+    let asked = asks(true);
+    let page = |name: &str| part(&asked[0], &format!("THE APP: pages/{name}.php"));
+    assert_eq!(page("tasks"), as_part("one\nthree\nfirst\n"));
+    assert_eq!(page("second"), as_part("second\n"));
+    assert_eq!(asks(false), asked);
+}
+
+/// Nobody pays for a question then. "Gone" is `NotBuilt`, as it always was: the caller reads the ledger again. The rest
+/// uses up the try, because the ledger says the same tomorrow.
+#[test]
+fn a_rebuild_whose_app_cannot_be_made_again_pays_for_nothing() {
+    let answers = |change: &dyn Fn(&Fakes)| {
+        let (fakes, order) = on_two_wishes();
+        change(&fakes);
+        (rebuild(&fakes, &order), fakes.model.asked().len())
+    };
+    let is_gone = || (Err(FleetError::NotBuilt.into()), 0);
+    let release_2 = release("release-2");
+    let no_base = answers(&|fakes| run(fakes.ledger.remove_base(&release_2)).unwrap());
+    assert_eq!(no_base, is_gone());
+    for id in ["first", "second"] {
+        for (what, goes) in GONE {
+            let answer = answers(&|fakes| fakes.machines.change_version(id, goes));
+            assert_eq!(answer, is_gone(), "{id}: {what}");
+        }
+        for (what, breaks) in WRONG {
+            let why = "The files of the version that this one is built on can't be made again.";
+            let why = why.to_owned();
+            let answer = answers(&|fakes| {
+                let breaks = |row: &mut VersionRecord| breaks(row.build.as_mut().unwrap());
+                fakes.machines.change_version(id, breaks);
+            });
+            let not_usable = Err(RebuildError::NotUsable { why });
+            assert_eq!(answer, (not_usable, 0), "{id}: {what}");
+        }
+    }
+}
+
+/// Only a first build has one. Here it would leave people behind.
+#[test]
+fn a_rebuild_has_no_limit_for_wishes_on_each_other() {
+    let mut fakes = world(vec![says(1, NEW_CHANGE)]);
+    let mut new_parent = AppVersion::Main;
+    for number in 1..=40 {
+        let id = format!("below-{number}");
+        let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\n{id}\nEND\nDONE");
+        let machines = &fakes.machines;
+        machines.add_version(&id, new_parent, "release-2", &page);
+        new_parent = wish(&id);
+    }
+    fakes.nothing_is_ours();
+    let order = RebuildOrder {
+        new_parent,
+        ..order(1)
+    };
+    rebuild(&fakes, &order).unwrap();
+    // Two of the main app, and one of each wish.
+    let asked = names(&fakes.model.asked()[0]);
+    let pages = asked.iter().filter(|name| name.starts_with("THE APP: "));
+    assert_eq!(pages.count(), 42);
 }
 
 #[test]

@@ -80,6 +80,7 @@ fn good() -> Case {
             disk: DiskId::new("disk-1").unwrap(),
             network: NetworkId::new("net-1").unwrap(),
             last_used: at(90),
+            sleeps: 0,
         }),
         pass: PassFor {
             person: person("ana"),
@@ -236,7 +237,10 @@ fn a_main_machine_serves_its_own_release_only() {
 /// Ana tries `new` in its own fork until second 200.
 fn trial() -> Case {
     let mut case = good();
-    case.access = case.access.start_trial(version("new"), at(200)).unwrap();
+    case.access = case
+        .access
+        .start_trial(version("new"), None, at(200), at(100))
+        .unwrap();
     case.pass.app_version = wish("new");
     case.pass.epoch = epoch(3);
     case.machine().purpose = Purpose::App(Serves::Private {
@@ -260,7 +264,10 @@ fn a_trial_works_until_its_time_is_up() {
 #[test]
 fn a_pass_of_an_old_trial_does_not_fit_a_new_trial_of_the_same_version() {
     let mut case = trial();
-    case.access = case.access.start_trial(version("new"), at(200)).unwrap();
+    case.access = case
+        .access
+        .start_trial(version("new"), None, at(200), at(100))
+        .unwrap();
     assert_eq!(case.decide(), Err(Refusal::NotCurrent));
 }
 
@@ -329,14 +336,18 @@ fn a_save_takes_person_and_action_from_the_pass() {
 #[test]
 fn an_ended_trial_never_fits_a_later_one() {
     let start = PersonAccess::new_person();
-    let first = start.start_trial(version("new"), at(200)).unwrap();
+    let first = start
+        .start_trial(version("new"), None, at(200), at(100))
+        .unwrap();
     assert_eq!(
         (first.version(), first.epoch()),
         (&AppVersion::Main, epoch(1))
     );
     let ended = first.end_trial(epoch(2)).unwrap();
     assert_eq!(ended.last_epoch(), epoch(2));
-    let second = ended.start_trial(version("new"), at(300)).unwrap();
+    let second = ended
+        .start_trial(version("new"), None, at(300), at(100))
+        .unwrap();
     assert_eq!(second.trial_at(at(100)).unwrap().epoch, epoch(3));
     assert_eq!(
         second.accept_trial(epoch(2), at(100)),
@@ -348,7 +359,7 @@ fn an_ended_trial_never_fits_a_later_one() {
 #[test]
 fn yes_makes_the_trial_current_with_a_new_epoch() {
     let trial = PersonAccess::new_person()
-        .start_trial(version("new"), at(200))
+        .start_trial(version("new"), None, at(200), at(100))
         .unwrap();
     let yes = trial.accept_trial(epoch(2), at(199)).unwrap();
     assert_eq!((yes.version(), yes.epoch()), (&wish("new"), epoch(3)));
@@ -360,12 +371,26 @@ fn yes_makes_the_trial_current_with_a_new_epoch() {
 }
 
 #[test]
+fn a_running_trial_gives_way_only_to_one_of_the_same_version() {
+    let start = |access: &PersonAccess, id: &str, now: u64| {
+        access.start_trial(version(id), None, at(now + 100), at(now))
+    };
+    let first = start(&PersonAccess::new_person(), "new", 100).unwrap();
+    assert_eq!(start(&first, "other", 199), Err(AccessError::OtherTrial));
+    let again = start(&first, "new", 199).unwrap();
+    assert_eq!(again.stored_trial().unwrap().epoch, epoch(3));
+    let after = start(&first, "other", 200).unwrap();
+    assert_eq!(after.stored_trial().unwrap().version, version("other"));
+}
+
+#[test]
 fn a_row_that_does_not_fit_together_is_not_read() {
     let row = |current, tried: Option<u64>, last| {
         let trial = tried.map(|number| Trial {
             version: version("new"),
             epoch: epoch(number),
             until: at(200),
+            copies: None,
         });
         PersonAccess::from_row(AppVersion::Main, epoch(current), trial, epoch(last)).is_ok()
     };
@@ -430,7 +455,9 @@ fn each_person_goes_to_the_right_machine() {
 #[test]
 fn a_person_who_tries_a_version_gets_a_fork_on_the_try_address_only() {
     let steps = PersonAccess::new_person().move_to(wish("steps")).unwrap();
-    let trying = steps.start_trial(version("new"), at(200)).unwrap();
+    let trying = steps
+        .start_trial(version("new"), None, at(200), at(100))
+        .unwrap();
     let fork = to(ana_on("new", 3), 3, None);
     assert_eq!(go(Address::Try, &trying, false, false), fork);
     // Also when the version is shared.

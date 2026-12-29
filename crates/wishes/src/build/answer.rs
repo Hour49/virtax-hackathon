@@ -1,31 +1,52 @@
 //! The first answer of the AI: a check, a "no", or a reason why it cannot be used.
 
 use super::frozen::Draft;
-use super::question::KNOWN_NAMES;
+use super::package::Package;
 use super::steps::Stop;
 use super::{No, NotUsable};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::slice;
 use yours_core::access::Role;
 use yours_core::formats::Label;
-use yours_core::formats::check::{Check, Names, Step};
+use yours_core::formats::check::{Check, Names, SavedCheck, Step};
+use yours_core::formats::release::LabelRename;
 use yours_core::ids::PersonId;
-use yours_core::text::Text;
+use yours_core::text::{Few, Text};
+
+/// The names of the app in its first release. A later one can rename labels.
+const KNOWN_NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
 
 const SHAPE: &str = r#"The answer needs "says" with 1 to 600 characters and "check", or "no" with one of the eight words."#;
 
 const LOOK_AT: &str = r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#;
 
 /// What an answer is held against.
+#[derive(Clone)]
 pub(super) struct Known {
-    /// The links, headings and labels that the app keeps in every release.
-    app_names: Vec<Label>,
+    /// `app_names` as the questions have them.
+    names: String,
+    app_names: AppNames,
+    /// The labels that have another text in this release.
+    renames: Vec<LabelRename>,
     /// The words of each person's name and of each assignment's title. In a name of the check, they would
-    /// tell the writer of the code what the test expects. Each has at least one word.
+    /// tell the writer of the code what the test expects. On a card, they would be about nobody that its reader knows.
+    /// Each has at least one word.
     answers: Vec<Vec<String>>,
-    /// What each person of the test school is.
+    /// What each person of the test data is.
     roles: BTreeMap<PersonId, Role>,
+    /// What the questions call this data.
+    data: &'static str,
+}
+
+/// As in the file, also in this order.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AppNames {
+    links: Vec<Label>,
+    headings: Vec<Label>,
+    labels: Vec<Label>,
 }
 
 /// Every field that an answer can have. They mean something in two combinations only.
@@ -58,21 +79,69 @@ impl Known {
         }
         let school = include_str!("../../../../contracts/seed.json");
         let school: School = serde_json::from_str(school)?;
-        let app_names: BTreeMap<String, Vec<Label>> = serde_json::from_str(KNOWN_NAMES)?;
-        let people = school.people.iter();
-        let people = people.flat_map(|person| person.name.split_whitespace());
+        let people = school.people.iter().map(|person| person.name.as_str());
         let titles = school.assignments.iter().map(|one| one.title.as_str());
-        let answers = people.chain(titles).map(words);
         let roles = school.people.iter().map(|one| (one.id.clone(), one.role));
+        Self::with(KNOWN_NAMES, people, titles, roles.collect(), "test school")
+    }
+
+    /// For the app of a package.
+    pub(super) fn of(package: &Package) -> Result<Self, serde_json::Error> {
+        let people = package.people.iter();
+        let roles = people.map(|one| (one.id.clone(), one.role));
+        let names = package.people.iter().map(|one| one.name.as_str());
+        let titles = package.titles.iter().map(String::as_str);
+        Self::with(&package.names, names, titles, roles.collect(), "test data")
+    }
+
+    fn with<'a>(
+        app_names: &str,
+        people: impl Iterator<Item = &'a str>,
+        titles: impl Iterator<Item = &'a str>,
+        roles: BTreeMap<PersonId, Role>,
+        data: &'static str,
+    ) -> Result<Self, serde_json::Error> {
+        let people = people.flat_map(str::split_whitespace);
+        let answers = people.chain(titles).map(words);
         Ok(Self {
-            roles: roles.collect(),
-            app_names: app_names.into_values().flatten().collect(),
+            names: app_names.to_owned(),
+            app_names: serde_json::from_str(app_names)?,
+            renames: vec![],
+            roles,
             answers: answers.filter(|words| !words.is_empty()).collect(),
+            data,
         })
+    }
+
+    /// The same for a wish on the release with this list. If it renames nothing, the names stay the file to the letter:
+    /// another question would cost again.
+    pub(super) fn in_release(&self, renames: Vec<LabelRename>) -> Result<Self, serde_json::Error> {
+        let mut now = self.clone();
+        for label in &mut now.app_names.labels {
+            if let Some(rename) = renames.iter().find(|rename| rename.from == *label) {
+                label.clone_from(&rename.to);
+            }
+        }
+        if now.app_names != self.app_names {
+            now.names = serde_json::to_string_pretty(&now.app_names)?;
+        }
+        Ok(Self { renames, ..now })
+    }
+
+    /// For the part KNOWN NAMES of a question.
+    pub(super) fn names(&self) -> &str {
+        &self.names
     }
 
     pub(super) fn role(&self, person: &PersonId) -> Option<Role> {
         self.roles.get(person).copied()
+    }
+
+    /// Is a person of the test school or the title of an assignment in it?
+    pub(super) fn names_somebody(&self, text: &str) -> bool {
+        let words = words(text);
+        let mut answers = self.answers.iter();
+        answers.any(|answer| words.windows(answer.len()).any(|some| some == answer))
     }
 
     /// A "no" ends the wish, so it comes as `Stop::No`.
@@ -90,6 +159,7 @@ impl Known {
             } => {
                 let check = read_check(check)?;
                 self.hides_nothing(&check.names)?;
+                let check = self.with_todays_labels(check)?;
                 let says = says.into();
                 Ok(Draft { says, check })
             }
@@ -106,7 +176,7 @@ impl Known {
     /// Only these eight words. The other ends of a wish are ours to say.
     fn no(&self, word: &str, look_at: Option<Label>) -> Result<No, NotUsable> {
         Ok(match (word, look_at) {
-            ("already", Some(look_at)) if self.app_names.contains(&look_at) => {
+            ("already", Some(look_at)) if self.app_names.contain(&look_at) => {
                 No::Already { look_at }
             }
             ("already", Some(_)) => return Err(NotUsable(LOOK_AT.to_owned())),
@@ -121,24 +191,60 @@ impl Known {
         })
     }
 
+    /// Without the wish, a step that looks for an old label fails as if the wish were missing. So the check would be
+    /// locked, and no code could pass it.
+    fn with_todays_labels(&self, mut check: Check) -> Result<Check, NotUsable> {
+        for rename in &self.renames {
+            let LabelRename { from, to, .. } = rename;
+            if changes(rename, &check) {
+                return Err(NotUsable(format!(
+                    "The label \"{from}\" is neither in KNOWN NAMES nor in names. The app calls it \"{to}\" now."
+                )));
+            }
+            let back = LabelRename {
+                from: to.clone(),
+                to: from.clone(),
+                ..rename.clone()
+            };
+            // The AI needn't declare what is in KNOWN NAMES. The check runner knows only the names of the first release.
+            if changes(&back, &check) {
+                let mut labels = Vec::from(check.names.labels);
+                labels.push(to.clone());
+                check.names.labels = Few::new(labels)
+                    .map_err(|_| NotUsable(format!("With \"{to}\", names has over 32 labels.")))?;
+            }
+        }
+        Ok(check)
+    }
+
     /// The writer of the code gets the names of the check, so no answer may stand in one of them.
     fn hides_nothing(&self, names: &Names) -> Result<(), NotUsable> {
         let names = json!(names);
         let mut all = Vec::new();
         texts(&names, &mut all);
-        let shows = |text: &&str| {
-            let words = words(text);
-            let mut answers = self.answers.iter();
-            answers.any(|answer| words.windows(answer.len()).any(|some| some == answer))
-        };
-        match all.into_iter().find(shows) {
+        match all.into_iter().find(|text| self.names_somebody(text)) {
             None => Ok(()),
             Some(text) => Err(NotUsable(format!(
                 "\"{text}\" in names shows what the test expects. Choose a name without people and \
-                 titles from the test school."
+                 titles from the {}.",
+                self.data
             ))),
         }
     }
+}
+
+impl AppNames {
+    fn contain(&self, text: &Label) -> bool {
+        let lists = [&self.links, &self.headings, &self.labels];
+        lists.iter().any(|names| names.contains(text))
+    }
+}
+
+/// Would an update with this entry change the check? Only if a step looks for the old text, and the check doesn't
+/// declare it: a label that it declares is its own. An error comes only after such a step.
+fn changes(rename: &LabelRename, check: &Check) -> bool {
+    let changed = SavedCheck::from(check.clone()).for_release(slice::from_ref(rename));
+    changed.map_or(true, |changed| !changed.labels().is_empty())
 }
 
 /// Core reads the document as a whole and cannot say which step is wrong. So each step is read alone

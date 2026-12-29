@@ -18,8 +18,10 @@ appear in the matching list in `names` or in that vocabulary. Only a link can ha
 another text: [one that the check typed](#a-link-by-a-text-that-the-check-typed).
 Labels also include submit button captions and radio-group legends. Keep names
 free of leading or trailing whitespace and line breaks. Comparison is
-case-sensitive. A new release must preserve existing names or have the owner
-revise the locked check explicitly; the code writer cannot change it.
+case-sensitive. A new release keeps the names, or its owner says which label has
+another text now (`label_renames` in `contracts/release`). A step then looks for
+the new text. The frozen check itself stays as it is, and the code writer can
+change neither.
 
 `records` is a list of at most 32 descriptions of this wish's small records:
 
@@ -233,7 +235,10 @@ encoded backslashes, controls and fragment delimiters are refused. Follow at
 most five redirects; GET navigation follows 301/302/303/307/308 as GET. A POST
 may redirect with 301, 302 or 303, always to a GET. Refuse 307 and 308 after a POST,
 so the runner never repeats a write. A final 4xx/5xx page is observable by
-`expect_status`.
+`expect_status`. On a final 5xx page, which the router never shows to people, every
+expectation that would pass is `expectation_failed`, also `expect_absent`, and so is
+every `follow` or `submit` that would be sent; `open`, `expect_status` and
+`expect_record` work as on any other page.
 
 A failed action (`open`, `follow` or `submit`) ends its scene, and the later steps
 of that scene are not reached. A failed expectation does not: the next step runs.

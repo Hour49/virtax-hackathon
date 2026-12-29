@@ -25,6 +25,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::kept_pages::FakeKeptPages;
@@ -166,7 +167,7 @@ async fn together() -> Together {
         },
         Entrance {
             door: data_door,
-            site: Arc::new(DataEndpoint::new(Secret::new(DOORMAN.into()), access)),
+            site: Arc::new(DataEndpoint::new(Secret::new(DOORMAN.into()), access, None)),
         },
         work,
         LIMITS,
@@ -193,6 +194,7 @@ fn ports(
     clock: Arc<FakeClock>,
 ) -> Ports {
     Ports {
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         live: live.clone(),
         release: live.clone(),
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
@@ -200,6 +202,7 @@ fn ports(
         fleet: Arc::new(fleet),
         workspace: platform.clone(),
         dialer: platform,
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,
@@ -278,10 +281,9 @@ impl Together {
         assert_eq!(status(&page), "200", "{page}");
         let source = between(&page, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
-        assert!(
-            page.contains(&format!("frame-src http://{address};")),
-            "{page}"
-        );
+        // On `app`, the frame in which somebody points at a place comes after it (spec 12, part 2).
+        let named = [";", " "].map(|end| format!("frame-src http://{address}{end}"));
+        assert!(named.iter().any(|named| page.contains(named)), "{page}");
         let closed = format!("sandbox=\"{}\"", SANDBOX.join(" "));
         assert!(page.contains(&closed), "{page}");
         let entered = self.get(address, &format!("/{path}"), "").await;
@@ -364,6 +366,7 @@ async fn a_trial_opens_on_its_own_address_only() {
     let trial = AccessChange::StartTrial {
         version: version("steps"),
         until: school_time().plus(600),
+        copies: None,
     };
     program.change(BEN, &trial).await;
     let trial = program.opens(BEN, "try").await;

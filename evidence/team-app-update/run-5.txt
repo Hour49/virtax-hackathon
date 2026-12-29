@@ -1,0 +1,75 @@
+at a715acdd50a797dc170f36884ac9aa64f6ebd3d6, changed files: 0, 2026-12-28 16:00:58
+== build
+== the kept answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-1356568-16379-kept-1 stood still for a point: 240 ms, the copy took 169
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=388488
+ INFO yours_adapter_llm: asked the AI question="2a5b36536405" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=753296
+ INFO yours_wishes::build::code: a test ran with the change wish=e2c8d8738d1ecc4967a1134d3dcfcfc1 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=e2c8d8738d1ecc4967a1134d3dcfcfc1 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=e2c8d8738d1ecc4967a1134d3dcfcfc1 shown=0 missing=[]
+ 13688 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=1156664
+ INFO yours_adapter_llm: asked the AI question="46598c65135d" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1487572
+ INFO yours_wishes::build::code: a test ran with the change wish=8fdaf7f2a216e8559078c6087496d081 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=8fdaf7f2a216e8559078c6087496d081 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=8fdaf7f2a216e8559078c6087496d081 shown=0 missing=[]
+  9612 ms  Your wish is ready to try
+ INFO control::updates: an update begins update=bfc692b7669a2503f7f4ea4006b0a22a release=release-2
+     0 ms  Works
+whole-wish-1356568-16379-kept-0 stood still for a point: 207 ms, the copy took 144
+whole-wish-1356568-16379-kept-31 stood still for a point: 205 ms, the copy took 123
+test an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again has been running for over 60 seconds
+ INFO yours_updates::record: the plain new app was recorded twice steps=1066 seconds=33 bytes=[29187365, 29187365]
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=8fdaf7f2a216e8559078c6087496d081 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="64a23be74ca4" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="lost" requests=1 cost_micro_dollars=2943040 spent_micro_dollars=4430612
+ WARN yours_updates::rebuild: a question to build a version again got no answer version=8fdaf7f2a216e8559078c6087496d081 number=2 kind="AI: the answer got lost"
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=8fdaf7f2a216e8559078c6087496d081 number=3 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="6d9c5494a537" prompt="app-wish-code" prompt_version=1 try_number=3 model="claude-opus-5-6" outcome="lost" requests=1 cost_micro_dollars=2943040 spent_micro_dollars=7373652
+ WARN yours_updates::rebuild: a question to build a version again got no answer version=8fdaf7f2a216e8559078c6087496d081 number=3 kind="AI: the answer got lost"
+ WARN control::shell::refusals: data request refused machine=machine-0250 error=Access(Refused(PageEnded)) unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=machine-0258 error=Access(Refused(PageEnded)) unsaid_before=0
+ INFO yours_updates::old_version: an old version is not safe with the new data version=8fdaf7f2a216e8559078c6087496d081 why="the wish's checks in the Old app: ExpectationFailed at check 1, scene 1, step 3"
+ INFO yours_updates::old_version: an old version is not safe with the new data version=e2c8d8738d1ecc4967a1134d3dcfcfc1 why="the owner's checks in the New app: AmbiguousTarget at check 2, scene 1, step 6"
+ INFO control::updates: the update waits for the owner update=bfc692b7669a2503f7f4ea4006b0a22a state=Migrated questions=1
+100834 ms  WaitsForOwner { questions: [Question { version: VersionId("e2c8d8738d1ecc4967a1134d3dcfcfc1"), new: VersionId("fd659489247a308463021c0967febf66"), build: BuildHash(Hash("22ab4c93f592daca529bed5870e63363b23f2f0c66f2f26ced3f95bcbe8deeec")) }] }
+the owner is asked about the version of ravi-menonte, and says true
+ INFO control::updates: the update goes on update=bfc692b7669a2503f7f4ea4006b0a22a
+whole-wish-1356568-16379-kept-0 stood still for a point: 166 ms, the copy took 74
+ INFO control::updates: the update is over update=bfc692b7669a2503f7f4ea4006b0a22a switched=true
+102841 ms  Over { update: UpdateId("bfc692b7669a2503f7f4ea4006b0a22a"), how: Switched }
+the update: Done, None
+8fdaf7f2a216e8559078c6087496d081: {"tries":{"parent":null,"number":3,"last":"not_usable"},"old_version":{"build":"dc75052bd08e35079b9e0de9ddc54583a3700b7aabb82a67b29e49f2a613b836","safety":"unsafe"},"rounds":{"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27":2,"dc75052bd08e35079b9e0de9ddc54583a3700b7aabb82a67b29e49f2a613b836":1},"goes":1,"silent":{"own_check":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}}},"owner_checks":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"the owner's check got no answer: check 1, scene 1, step 17"}}},"comparison":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"journey day-of-ilse-marrow, step 19, on /people: no answer in time"}}}},"last_failure":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}},"2":{"not_usable":{"why":"There was no answer."}},"3":{"not_usable":{"why":"There was no answer."}}}}
+e2c8d8738d1ecc4967a1134d3dcfcfc1: {"tries":{"parent":null,"number":1,"last":{"built":{"version":"fd659489247a308463021c0967febf66","build":"22ab4c93f592daca529bed5870e63363b23f2f0c66f2f26ced3f95bcbe8deeec","how":"carried_over","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"ravi-menonte":"passed"},"had_in_the_copy":{"ravi-menonte":"0b9c99047a5830cc74130efc1cb53cc5d60eda5ed80e015b4c19eec3e41299b5"},"owner":{"by":"ilse-marrow","is_fine":true,"also_unseen":true},"not_seen":{"pages":["/my-tasks","/new-date","/new-project","/new-task"],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-gustav-brandt-olsen","day-of-hana-novotna-reed","day-of-idris-calloway","day-of-ilse-marrow","day-of-ingrid-salvatore","day-of-joana-vidreiro","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-nadia-fenwick","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":{"build":"45385e5b36b34c34992155e41280f53c973e02d45beb23cb6179f8a3ff93a235","safety":"unsafe"},"rounds":{"22ab4c93f592daca529bed5870e63363b23f2f0c66f2f26ced3f95bcbe8deeec":1,"45385e5b36b34c34992155e41280f53c973e02d45beb23cb6179f8a3ff93a235":1},"goes":1,"silent":{},"last_failure":null,"failures":{}}
+40 tasks were added while it ran
+the stored answers were asked: ["app-wish-check-1", "app-wish-code-1", "app-wish-check-1", "app-wish-code-1", "REFUSED app-wish-code-1: WHO ASKS is None, and not 'admin'", "REFUSED app-wish-code-1: WHO ASKS is None, and not 'admin'"]
+
+thread 'tokio-rt-worker' (1360844) panicked at apps/control/tests/whole_wish/second_update.rs:332:5:
+assertion `left == right` failed: Skip to content Tidewater Home This week My tasks Projects Calendar Activity People Your teams Site and Stages GB Gustav Brandt-Olsen Site manager Mon 28 Dec Hello, Gustav Your next tasks Send the site drawing to the harbour office In review High Wed 30 Dec Harbour plan Finish Waiting for a second look Close the west quay for cars In review High Thu 31 Dec Build days List the lights for the paths In review Sat 2 Jan Power and water Agree the build order with Programme In review Sun 3 Jan Stages Your projects Harbour plan One drawing with everything that stands, runs or floats. 2 of 50 done Power and water Cables, tanks, taps and what happens when one of them fails. 1 of 6 done Stages Three stages, built in four days and gone in two. 1 of 6 done Build days Four days in which everything goes up, in the right order. 1 of 13 done Next two weeks Thu 31 Dec Walk around the harbour Site and Stages Fri 1 Jan Office closed Site and Stages Thu 7 Jan Harbour office answers Site and Stages Today ES Emeka Strand added Hang the lamps 14:03 ES Emeka Strand added Lamp 39 of the update 14:03 ES Emeka Strand added Lamp 38 of the update 14:03 ES Emeka Strand added Lamp 37 of the update 14:03 ES Emeka Strand added Lamp 36 of the update 14:02 ES Emeka Strand added Lamp 35 of the update 14:02
+  left: true
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: REFUSED app-wish-code-1: WHO ASKS is None, and not 'admin'
+the stored answers were asked: REFUSED app-wish-code-1: WHO ASKS is None, and not 'admin'
+the ledger: wish e2c8d8738d1ecc4967a1134d3dcfcfc1 is Accepted
+the ledger: wish 8fdaf7f2a216e8559078c6087496d081 is Accepted
+the ledger: wish 247590c32be5f732f09544b9867951f4 is Accepted
+the ledger: wish fd659489247a308463021c0967febf66 is Accepted
+test an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again ... FAILED
+
+failures:
+
+failures:
+    an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 130.78s
+
+whole wish: FAILED in the kept answers, exit 101, 152 s

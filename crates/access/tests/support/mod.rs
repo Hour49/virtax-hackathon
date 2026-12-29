@@ -125,6 +125,7 @@ impl Rig {
         let change = AccessChange::StartTrial {
             version: version("version-trial"),
             until: rig.clock.now().plus(20),
+            copies: None,
         };
         run(rig
             .live

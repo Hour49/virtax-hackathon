@@ -124,7 +124,7 @@ fn a_yes_to_the_end_of_one_wish_ends_no_other() {
 }
 
 /// `release-2` is live, and the update is over. It found these old versions safe with the new data.
-async fn is_updated(town: &Town, safe: &[&str]) {
+pub async fn is_updated(town: &Town, safe: &[&str]) {
     let stage = town.stage();
     stage.switch().await;
     let mut versions = BTreeMap::new();
@@ -146,6 +146,8 @@ async fn is_updated(town: &Town, safe: &[&str]) {
         versions,
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: true,
     };

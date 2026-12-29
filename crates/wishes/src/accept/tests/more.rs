@@ -44,19 +44,13 @@ fn tries_a_shared_version() -> AccessChange {
     AccessChange::StartTrial {
         version: version("shared"),
         until: school_time().plus(WEEK),
+        copies: None,
     }
 }
 
 fn says_yes(stage: &Stage) {
     let epoch = stage.row(&ana()).stored_trial().unwrap().epoch;
-    let copy_records = None;
-    changes(
-        stage,
-        &AccessChange::Accept {
-            epoch,
-            copy_records,
-        },
-    );
+    changes(stage, &AccessChange::Accept { epoch });
 }
 
 /// Somebody takes the start of `steps` back by hand.
@@ -203,6 +197,8 @@ fn a_start_that_is_taken_back_by_hand_leaves_nothing() {
 
     // Whatever else they try by then goes on.
     let stage = cut_off_in_the_trial();
+    let epoch = stage.row(&ana()).stored_trial().unwrap().epoch;
+    changes(&stage, &AccessChange::EndTrial { epoch });
     changes(&stage, &tries_a_shared_version());
     let row = stage.row(&ana());
     assert_eq!(is_taken_back(&stage), Outcome::Undone { why: None });
@@ -324,6 +320,7 @@ fn nobody_is_shown_the_trial_of_somebody_else() {
     let start = AccessChange::StartTrial {
         version: steps(),
         until: school_time().plus(WEEK),
+        copies: None,
     };
     let now = school_time();
     run(stage.live.change_access(&World::Live, &other, &start, now)).unwrap();
@@ -405,7 +402,7 @@ fn a_start_that_waits_keeps_the_reason() {
         let stage = Stage::new();
         stage.outside.trouble(number, Trouble::Lost);
         if let Err(problem) = run(stage.program().start(&ana(), &steps())) {
-            let Problem::Later { why } = problem else {
+            let Problem::Later { why, .. } = problem else {
                 panic!("call {number}, {name}: {problem:?}")
             };
             assert!(why.contains("a planned lost answer"), "{name}: {why}");

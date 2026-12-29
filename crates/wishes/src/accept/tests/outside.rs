@@ -30,8 +30,9 @@ use yours_core::ports::live::{
 use yours_core::ports::platform::PlatformError;
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord, WishState};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord, WishState};
 use yours_testkit::orders::Turns;
 
 /// What goes wrong with one call.
@@ -242,6 +243,13 @@ impl<T: Ledger> Ledger for Through<T> {
         approve(approval: &'a Approval) -> (), LedgerError;
         take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
         approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
+        set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> (), LedgerError;
+        add_shared_wish(wish: &'a SharedWish) -> (), LedgerError;
+        shared_wish(family: &'a FamilyId) -> Option<SharedWish>, LedgerError;
+        shared_wishes() -> Vec<SharedWish>, LedgerError;
+        set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
+        add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
+        change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> (), LedgerError;
         save_version(version: &'a VersionRecord) -> (), LedgerError;
         save_update(update: &'a UpdateRecord) -> (), LedgerError;
         replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;

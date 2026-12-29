@@ -3,7 +3,7 @@
 
 use crate::outside::{FakeSchools, NoLimit, Seam};
 use crate::wire::{DOORMAN, Line as DataLine, Php};
-use crate::{Line, says};
+use crate::{Line, kept, says};
 use control::shell::data::DataEndpoint;
 use control::visits::{self, Visits};
 use serde_json::{Value, json};
@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
-use yours_core::formats::check::{Check, Step};
+use yours_core::formats::check::{Check, SavedCheck, Step};
 use yours_core::formats::journey::Journey;
-use yours_core::formats::release::{AppSource, ImageRef, Migration};
+use yours_core::formats::release::{AppSource, ImageRef, LabelRename, Migration};
 use yours_core::ids::{FamilyId, MachineId, OperationId, PersonId, PointId, VersionId};
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
@@ -39,7 +39,7 @@ use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
-use yours_updates::compare;
+use yours_updates::compare::{self, CompareInput, Comparison};
 use yours_updates::copy::{self, Copier, Taken};
 use yours_updates::pause::OnePause;
 use yours_updates::record::{self, AppFacts, Recorder};
@@ -117,7 +117,8 @@ fn read<T: serde::de::DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap()
 }
 
-fn release_of(id: &str, letter: &str) -> NewRelease {
+/// The list of new labels comes from the plan and not from this manifest: it is made up if its owner has signed none.
+fn release_of(id: &str, letter: &str, label_renames: &[LabelRename]) -> NewRelease {
     let folder = repo().join("releases").join(id);
     let manifest = json_in(&folder.join("release.json"));
     let checks = manifest["owner_checks"].as_array().unwrap().iter();
@@ -132,7 +133,15 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: read(&manifest["data_contract"]["version"]),
         keeps: read(&manifest["data_contract"]["keeps"]),
         renames: read(&manifest["operation_renames"]),
+        label_renames: label_renames.to_vec(),
+        endless_pages: [].into(),
     }
+}
+
+/// As an update puts it into the build on this release.
+fn check_on(release: &NewRelease, frozen: &Check) -> SavedCheck {
+    let saved = SavedCheck::from(frozen.clone());
+    saved.for_release(&release.label_renames).unwrap()
 }
 
 fn facts() -> Facts {
@@ -189,7 +198,7 @@ async fn copier(
     connections.starts_with(World::Live, database.machine().await.unwrap());
     let log: Arc<dyn OperationLog> = ledger.clone();
     let schools = Seam {
-        inner: Arc::new(FakeSchools(platform.clone())),
+        inner: Arc::new(FakeSchools(platform.clone(), database.clone())),
         places: Arc::new(Places::default()),
     };
     Copier::new(copy::Parts {
@@ -216,6 +225,17 @@ struct Wanted<'a> {
     people: BTreeSet<PersonId>,
 }
 
+/// What the owner says about the app, with their journeys or without.
+fn app_facts(journeys: bool) -> AppFacts {
+    let facts = facts();
+    AppFacts {
+        journeys: if journeys { facts.journeys } else { vec![] },
+        shared_parts: facts.shared_parts,
+        known_pages: facts.known_pages,
+        endless_pages: [].into(),
+    }
+}
+
 impl Stage {
     pub async fn new(line: &Line) -> Self {
         let platform = Arc::new(FakePlatform::default());
@@ -238,10 +258,11 @@ impl Stage {
             live.clone(),
             vec![],
         ));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let data = DataLine::to(endpoint);
         let hosts = Arc::<Hosts>::default();
-        let (old, new) = (release_of(OLD, "a"), release_of(NEW, "b"));
+        let old = release_of(OLD, "a", &[]);
+        let new = release_of(NEW, "b", &line.label_renames);
         for (one, plain) in [(&old, "old"), (&new, "new")] {
             let app = App {
                 hosts: hosts.clone(),
@@ -292,7 +313,7 @@ impl Stage {
         its.clean_point = self.fleet.publish(&build).await.unwrap();
         its.release = release.id.clone();
         if let Some(check) = &line.check {
-            its.check = check.clone();
+            its.check = check_on(release, check);
         }
         self.ledger.save_version(&row).await.unwrap();
     }
@@ -424,11 +445,10 @@ impl Stage {
     }
 
     /// The real recorder and the real comparison, with or without the owner's journeys.
-    async fn compares(&self, check: &Check, line: &Line, journeys: bool) -> Value {
+    async fn compares(&self, checks: [&Check; 2], line: &Line, journeys: bool) -> Value {
         let (on_old, on_new) = (version_on(&self.old), version_on(&self.new));
-        let mut players = people_of([check]);
-        players.insert(line.author.clone());
-        let players: Vec<_> = players.into_iter().collect();
+        let author = [line.author.clone()].into();
+        let players: Vec<_> = people_of(checks).union(&author).cloned().collect();
         let mut worlds = Vec::new();
         for (release, host, version) in [
             (&self.old, &line.old, None),
@@ -447,21 +467,18 @@ impl Stage {
         }
         let outside = record::Outside {
             observations: self.visits.clone(),
+            names: self.live.clone(),
             clock: self.clock.clone(),
             compare: compare::compare,
         };
-        let facts = facts();
-        let app = AppFacts {
-            journeys: if journeys { facts.journeys } else { vec![] },
-            shared_parts: facts.shared_parts,
-            known_pages: facts.known_pages,
-        };
+        let app = app_facts(journeys);
         let recorder = Recorder::new(outside, app, record::Limits::default()).unwrap();
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {
             panic!("five worlds");
         };
         let five = Worlds {
-            check,
+            old_check: checks[0],
+            new_check: checks[1],
             people: &players,
             release: &self.new,
             old,
@@ -470,31 +487,58 @@ impl Stage {
             new,
             new_with_wish,
         };
-        let input = recorder.record(&five).await.unwrap();
+        let mut input = recorder.record(&five).await.unwrap();
+        // Without them the rule about names knows nobody, so the owner is asked about F13 and F14.
+        if std::env::var("ASK_ABOUT_NAMES").is_ok_and(|set| !set.is_empty()) {
+            input.people.clear();
+        }
         for world in &worlds {
             self.copier.drop_world(&world.id).await.unwrap();
         }
-        says::comparison(&input, &compare::compare(&input))
+        let found = compare::compare(&input);
+        if journeys {
+            keeps(line, &input, &found);
+        }
+        says::comparison(&input, &found)
     }
 
     pub async fn all_detectors(&self, line: &Line) -> Value {
+        let steps = line.check.clone().unwrap_or_else(only_opens);
+        let [on_old, on_new] = [&self.old, &self.new].map(|release| check_on(release, &steps));
+        let both = [on_old.to_run(), on_new.to_run()];
         let mut wish = Vec::new();
-        if let Some(check) = &line.check {
+        if line.check.is_some() {
             for _ in 0..2 {
-                let one = std::slice::from_ref(check);
+                let one = std::slice::from_ref(on_new.to_run());
                 wish.extend(self.checks(line, one, Some(&family(FAMILY))).await);
             }
         }
-        let steps = line.check.clone().unwrap_or_else(only_opens);
         json!({
             "id": line.id,
             "wish": line.wish,
             "checks_of_the_app": self.checks(line, &self.new.owner_checks, None).await,
             "check_of_the_wish": wish,
-            "comparison": self.compares(&steps, line, false).await,
-            "comparison_with_the_owners_journeys": self.compares(&steps, line, true).await,
+            "comparison": self.compares(both, line, false).await,
+            "comparison_with_the_owners_journeys": self.compares(both, line, true).await,
         })
     }
+}
+
+/// For the page "Try to get a mistake past us" (spec 09), with `KEEP`: its two steps, and what the comparison said about
+/// them with all steps there. `run.sh` makes one file of both lines.
+fn keeps(line: &Line, input: &CompareInput, found: &Comparison) {
+    let folder = std::env::var_os("FAULTS_KEPT").filter(|folder| !folder.is_empty());
+    let Some(folder) = folder.filter(|_| ["W01", "H10"].contains(&line.id.as_str())) else {
+        return;
+    };
+    let steps = kept::on_the_page(input);
+    let steps = steps.unwrap_or_else(|| panic!("{}: a step of the page is not there", line.id));
+    let text = kept::keep(input, &steps);
+    let text = text.unwrap_or_else(|step| panic!("{}: not in every world: {step:?}", line.id));
+    let whole: Value = serde_json::from_str(&text).unwrap();
+    let said = steps.map(|step| says::verdict(&found.steps[&step]));
+    let file = Path::new(&folder).join(format!("kept-{}.json", line.id));
+    std::fs::write(file, json!({ "said": said, "kept": whole }).to_string()).unwrap();
 }
 
 fn version_on(release: &NewRelease) -> VersionId {

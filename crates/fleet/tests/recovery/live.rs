@@ -155,6 +155,7 @@ fn its_row_in_the_ledger_counts_and_is_never_changed() {
                 disk: stage.platform.disk(&machine).unwrap(),
                 network: network.clone(),
                 last_used: stage.clock.now(),
+                sleeps: 0,
                 id: machine.clone(),
             };
             stage.ledger.save_machine(&row).await.unwrap();
@@ -174,4 +175,31 @@ fn its_row_in_the_ledger_counts_and_is_never_changed() {
             assert_eq!(is_said, !is_there, "{:?}", pass.not_done);
         });
     }
+}
+
+/// In a way back, the old machine goes first, and its disk stays until the new one runs (`LiveMachine`). Until then there
+/// is no live database, and its row says `Retiring`.
+#[test]
+fn its_disk_stays_while_a_way_back_is_not_over() {
+    play(async {
+        let scene = Scene::new().await;
+        let stage = &scene.stage;
+        let machine = scene.live.0.lock().unwrap().take().unwrap();
+        let row = MachineRecord {
+            world: World::Live,
+            purpose: Purpose::Database,
+            state: MachineState::Retiring,
+            operation: operation("the-live-database"),
+            disk: stage.platform.disk(&machine).unwrap(),
+            network: stage.platform.network(&machine).unwrap(),
+            last_used: stage.clock.now(),
+            sleeps: 0,
+            id: machine.clone(),
+        };
+        stage.ledger.save_machine(&row).await.unwrap();
+        Machines::remove(&*stage.platform, &machine).await.unwrap();
+        scene.recovery.pass().await;
+        assert!(things(stage).await.contains(&Thing::Disk(row.disk.clone())));
+        assert_eq!(stage.row(&machine).await, row);
+    });
 }

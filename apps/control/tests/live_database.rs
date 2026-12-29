@@ -7,7 +7,6 @@ mod browser;
 
 use browser::Browser;
 use control::frame::{StartStep, StartSteps};
-use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
@@ -48,6 +47,7 @@ fn setting(name: &str) -> String {
 
 /// Each new machine gets the next database of the script, and keeps it.
 struct Containers {
+    platform: Arc<FakePlatform>,
     free: Mutex<Vec<u16>>,
     given: Mutex<BTreeMap<MachineId, u16>>,
 }
@@ -77,6 +77,9 @@ impl Streams for Containers {
         Box::pin(async move {
             assert_eq!(port, 5432);
             let not_reached = |why: String| DialError::NotReached { why };
+            if self.platform.stands_still(machine) == Ok(true) {
+                return Err(not_reached(format!("{machine} stands still")));
+            }
             let port = self.port(machine);
             let port = port.ok_or_else(|| not_reached(format!("no database for {machine}")))?;
             let stream = TcpStream::connect(("127.0.0.1", port)).await;
@@ -104,6 +107,7 @@ impl Server {
         // The first one in the list is taken first.
         let ports = ports.split(' ').rev().map(|port| port.parse().unwrap());
         let containers = Arc::new(Containers {
+            platform: platform.clone(),
             free: Mutex::new(ports.collect()),
             given: Mutex::default(),
         });
@@ -150,13 +154,14 @@ impl Server {
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = door.local_addr().unwrap();
         let parts = self.starts(self.real(), address.port()).await.unwrap();
+        let endpoint = parts.data_endpoint();
         let public = Entrance {
             door: Box::new(door),
             site: Arc::new(Public::new(&self.settings.host, parts.sites)),
         };
         let data = Entrance {
             door: Box::new(TcpListener::bind("127.0.0.1:0").await.unwrap()),
-            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+            site: Arc::new(endpoint),
         };
         let shell = Shell::start(public, data, parts.work, self.settings.limits);
         Open { address, shell }
@@ -228,6 +233,14 @@ impl Server {
         let copier = self.copier(&live, Arc::new(EndsAtThePoint));
         let taken = copier.take(&update("update-1"), &operation("copy-1")).await;
         assert!(taken.is_err(), "{taken:?}");
+    }
+
+    /// The program ended while the live database stood still for the point of a switch. The next start wakes it
+    /// before it asks it anything.
+    async fn starts_with_a_database_that_stands_still(&self, machine: &MachineId) {
+        self.platform.pause(machine).await.unwrap();
+        drop(self.starts(self.real(), 80).await.unwrap());
+        assert_eq!(self.platform.stands_still(machine), Ok(false));
     }
 
     /// What an update asks for before it makes the base of the new release (`run::new_app`).
@@ -348,6 +361,10 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert_eq!(names(&parts), and_always(&["update", "tidying"]));
     assert_eq!(server.points().await, made);
     drop(parts);
+
+    server
+        .starts_with_a_database_that_stands_still(&machine)
+        .await;
 
     // An update to release 2 begins with its school. All tests of a whole update have a fake one.
     let school = server.makes_the_next_school().await;

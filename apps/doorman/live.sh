@@ -23,7 +23,8 @@ TARGET=x86_64-unknown-linux-gnu
 FILES=/var/lib/virtax/services/host/doorman
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
-[ -z "$(ids machine)" ] || die "somebody uses the VM: there are machines"
+machines=$(ids machine) # by itself, or a vx that fails would say "none"
+[ -z "$machines" ] || die "somebody uses the VM: there are machines"
 in_vm '! grep -q host_services ~/virtax/cluster.toml && [ ! -e ~/doorman-live ]' ||
     die "there is a host service or a rest of an earlier run in the VM"
 
@@ -58,7 +59,7 @@ trap clean EXIT
 
 failed=0
 expect() { # TEXT WANTED GOT
-    if [ "$2" = "$3" ]; then say "    ok  $1"
+    if [ "$2" = "$3" ]; then say "    ok  $1: wanted and got '$3'"
     else say "FAILED  $1: wanted '$2', got '$3'"; failed=1; fi
 }
 
@@ -190,8 +191,8 @@ call() { # MACHINE PATH PASS
     inside "$1" sh -c "printf 'GET $2 HTTP/1.1\r\nHost: x\r\n${LIES}x-app-pass: $3\r\n\r\n' | nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2"
 }
 calls() { in_vm cat doorman-live/calls.jsonl; }
-# Who called this path, as control was told, and with what answer.
-heard() { calls | jq -r --arg path "$1" 'select(.path == $path) | "\(.vm | join("+")) \(.status)"'; }
+# Who called this path, as control was told, and with what answer. Nothing: nobody did.
+heard() { calls | jq -r --arg path "$1" 'select(.path == $path) | "\(.vm | join("+")) \(.status)"' || echo no-answer; }
 
 say "== L1: two forks of one point, both calling all the time"
 net=$(vx network create --name "$RUN" --label "$LABEL" --json | made)
@@ -229,7 +230,7 @@ done
 expect "no call in a loop has the wrong machine or something of the caller's" "" "$(calls | jq -r --arg s "$source" --arg a "$one" --arg b "$two" '
     ({source: [$s, $a, $b], one: [$a], two: [$b]}) as $may
     | select((.path | startswith("/loop/")) and (.vm[0] as $vm | $may[.path / "/" | .[2]] | index($vm) | not) or (.vm | length) != 1
-        or (.key | not) or ([.headers[] | select(.[0] == "forwarded" or (.[0] | startswith("x-forwarded")))] | length) > 0)')"
+        or (.key | not) or ([.headers[] | select(.[0] == "forwarded" or (.[0] | startswith("x-forwarded")))] | length) > 0)' || echo no-answer)"
 say "        control heard $(calls | jq -s --arg s "$source" '[.[] | select(.path | startswith("/loop/"))] | "\(length) calls of the loops, \(map(select((.path | startswith("/loop/source/")) and .vm[0] != $s)) | length) of them by a fork under the name it had at the point"' -r)"
 
 say "== L2: another machine gets the address"
@@ -255,7 +256,8 @@ expect "D is refused with the pass of C, which runs" 403 "$(call "$d" /l2/d-stea
 vx machine hibernate "$c" --wait >/dev/null
 expect "the worker knows no machine that sleeps" "$NOBODY" "$(who_is "$at")"
 awake=$(fork "$point" awake)
-expect "but nobody else gets its address" "" "$(address "$awake" | grep -Fx "$at" || true)"
+its=$(address "$awake")
+expect "but nobody else gets its address" "" "$(grep -Fx "$at" <<<"$its" || true)"
 remove_machine "$awake"
 vx machine wake "$c" --wait >/dev/null
 sleep 1
@@ -286,7 +288,10 @@ half "$c" /l3/same
 sleep 1
 expect "the same machine may send the rest later" 200 "$(rest "$c")"
 # The doorman waits 5 seconds for a request. On a busy computer the next machine can need longer, and then
-# nothing was tried, so it is done again. The pause is for the log: one line in 10 seconds.
+# nothing was tried, so it is done again. Only a try that was late before F was told to send the rest: after
+# that it can be the doorman that is slow, or never answers, and then the checks below are red.
+# The pause is for the log: one line in 10 seconds.
+tried=no
 for try in 1 2 3; do
     at=$(address "$c")
     half "$c" /l3/other
@@ -296,15 +301,23 @@ for try in 1 2 3; do
     f=$(fork_now "$point" "f$try" "$at")
     expect "F has the address of C" "$at $f" "$(address "$f") $(who_is "$at")"
     say "        open connections of $at at the doorman: $(in_vm ss -Htn state established src "$AT:80" | grep -c "$at" || true)"
+    told=$((($(date +%s%N) - from) / 1000000))
     got=$(rest "$f")
     took=$((($(date +%s%N) - from) / 1000000))
-    say "        $took ms after the point, F sent the rest and got: $got"
-    [ "$took" -ge 4500 ] || break
+    say "        F was told to send the rest $told ms after the first half, and $took ms after it F had got: $got"
+    [ "$took" -lt 4500 ] || got="$got, too late"
+    if [ "$took" -lt 4500 ] || [ "$told" -lt 3500 ]; then tried=yes; break; fi
     say "        too late to show anything"
     c=$f
     sleep 11
 done
 expect "control never heard of it" "" "$(heard /l3/other)"
+if [ "$tried" = yes ]; then
+    expect "F hears in time that it is refused" 403 "$got"
+else
+    say "NOT TESTED  half a request that another machine ends: F was too late in all three tries, so the line above shows nothing"
+    failed=1
+fi
 expect "a new connection of F works" 200 "$(call "$f" /l3/new "pass-of-$f")"
 
 say "== L2 again and L4: the real data endpoint, with real passes"
@@ -382,14 +395,14 @@ expect "none of that was saved" 0 "$(desk saved/direct)"
 expect "with the right key, the same requests work" "200 201 1" "$(direct right) $(desk saved/direct)"
 
 # C takes the address of B as a second one and calls from it, with the pass of B.
-from() { # MACHINE ADDRESS PASS
-    inside "$1" sh -c "printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\nx-app-pass: $3\r\n\r\n' | nc -w 5 -s $2 $AT 80 2>&1 | head -1 | cut -d ' ' -f 2"
+from() { # MACHINE ADDRESS PASS: the status, or "nothing" if the machine has asked and heard nothing
+    inside "$1" sh -c "s=\$(printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\nx-app-pass: $3\r\n\r\n' | nc -w 5 -s $2 $AT 80 2>&1 | head -1 | cut -d ' ' -f 2); echo \${s:-nothing}"
 }
 read -r pass_c2 _ < <(desk "pass/$c/pupil-4")
 expect "C can choose the address that it calls from" 200 "$(from "$c" "$(address "$c")" "$pass_c2")"
 before=$(heard_count)
 inside "$c" ip address add "$(address "$b")/32" dev eth0
-expect "but from the address of B it gets no answer" "" "$(from "$c" "$(address "$b")" "$pass_b" || true)"
+expect "but from the address of B it gets no answer" nothing "$(from "$c" "$(address "$b")" "$pass_b" || true)"
 expect "control never heard of it" "$before" "$(heard_count)"
 inside "$c" ip address del "$(address "$b")/32" dev eth0
 expect "with its own address, C is C" "200 pupil-4" "$(me "$c" "$pass_c2")"
@@ -434,19 +447,26 @@ socket on
 expect "and B gets its data again" "200 pupil-2" "$(me "$b" "$pass_b")"
 
 # The app must be able to tell "refused" from "don't know", also when it is still sending.
+# Each request waits up to 5 seconds, so all of them up to 25. With less time than that for the command, a doorman
+# that hangs would look like a command that was cut off. But more than 10 seconds are still too long.
 answers() { # MACHINE BYTES: what 20 requests with so long a body get, four at a time
-    inside "$1" sh -c "head -c $2 /dev/zero | tr '\\0' x >/dev/shm/body
+    local from counted took
+    from=$(date +%s%N)
+    counted=$(vx machine exec "$1" --no-terminal --timeout 30s -- sh -c "head -c $2 /dev/zero | tr '\\0' x >/dev/shm/body
         for four in 1 2 3 4 5; do
             for one in 1 2 3 4; do
                 { s=\$({ printf 'POST /l4/silent HTTP/1.1\r\nHost: x\r\nContent-Length: $2\r\n\r\n'; cat /dev/shm/body; } |
                     nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2); echo \${s:-nothing}; } &
             done; wait
-        done" | sort | uniq -c | xargs
+        done" | sort | uniq -c | xargs) || true
+    took=$((($(date +%s%N) - from) / 1000000))
+    [ "$took" -lt 10000 ] || counted="$counted, but after $took ms"
+    echo "$counted"
 }
 before=$(heard_count)
 socket silent
-expect "a worker that never answers: 20 requests hear that they are refused" "20 403" "$(answers "$b" 0)"
-expect "20 requests of 1,000,000 bytes too" "20 403" "$(answers "$b" 1000000)"
+expect "a worker that never answers: 20 requests hear that we were too slow, and not that they are refused" "20 504" "$(answers "$b" 0)"
+expect "20 requests of 1,000,000 bytes too" "20 504" "$(answers "$b" 1000000)"
 expect "control never heard of them" "$before" "$(heard_count)"
 socket on
 expect "with the worker back, B gets its data once more" "200 pupil-2" "$(me "$b" "$pass_b")"
@@ -454,7 +474,9 @@ expect "with the worker back, B gets its data once more" "200 pupil-2" "$(me "$b
 say "== the log of the doorman"
 log=$(in_vm sudo cat "$FILES/log")
 say "$log"
-expect "F was refused for being another machine, not for being late" 1 "$(grep -c 'the address changed its machine' <<<"$log" || true)"
+if [ "$tried" = yes ]; then
+    expect "F was refused for being another machine, not for being late" 1 "$(grep -c 'the address changed its machine' <<<"$log" || true)"
+fi
 expect "neither the key nor anything of a request is in it" "" \
     "$(grep -F -e "$key" -e "$pass_a" -e "$pass_b" -e "$pass_c" -e /v1/ -e /l4/ -e pass- -e /l1/ -e /l2/ -e /l3/ -e impostor <<<"$log" || true)"
 [ "$failed" = 0 ]

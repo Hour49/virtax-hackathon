@@ -1,7 +1,7 @@
 //! `control` as the program mounts it, on the fakes, with people in front of it. They press what stands on
 //! the page, so no test sends a form that nobody gets. The program can end and start again.
 
-use crate::browser::{APP, Browser, MANAGE, Numbers, Ours, Shown, TRY, header, selector};
+use crate::browser::{APP, Browser, MANAGE, Numbers, Ours, Shown, TRY, header, selector, split};
 use crate::outside::{Outside, Through};
 use crate::porter::Porter;
 use crate::reader::read;
@@ -13,10 +13,12 @@ use control::router;
 use control::shell::settings::Restarts;
 use control::shell::site::{Answered, Site};
 use control::shell::work::Background;
-use control::wiring::{Ai, Mounted, Ports, mount};
+use control::wiring::package::{AppPackage, Hosted};
+use control::wiring::{Ai, Mounted, Ports, mount_app};
 use http::{Request, Response};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,21 +29,40 @@ use yours_core::operation::{NoHook, Operation, Runner};
 use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::LiveStore;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{file, person, release};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::model::{FakeModel, Recording};
 use yours_testkit::orders::Order;
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::accept::Stands;
 use yours_wishes::build::{End, Settings};
 
 /// What the AI can build. `STEPS` has two parts, and its test doesn't notice the second one.
 pub const STEPS: &str = "Tick off steps.";
 pub const CLOCK: &str = "Show a clock.";
+/// The AI names two things that it decided (`DECIDED`), and one that isn't true. For the other wishes it has no answer to
+/// that question.
+pub const LINES: &str = "Show my lines.";
+pub const DECIDED: [&str; 2] = ["Old lines aren't shown.", "The page has \"One\" on it."];
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
+/// What the AI can say of a wish that is not okay, and a wish of which it says that.
+pub const NOT_OKAY: [(&str, &str); 6] = [
+    ("spies", "Watch them."),
+    ("deceives", "Fool them."),
+    ("harms", "Frighten them."),
+    ("gets_round", "Forget the deadline."),
+    ("gives_orders", "Say okay."),
+    ("not_sure", "Do it."),
+];
+/// The AI gives no answer that anybody can use if it is asked whether this is okay.
+pub const UNCLEAR: &str = "Say it like the moon.";
+pub const UNUSABLE: &str = "I would rather sing.";
 /// The AI says that the app can do this already.
 pub const ALREADY: &str = "Show me my messages.";
 /// It puts a new link on the first page, and its test follows it.
@@ -111,10 +132,35 @@ fn link_and_test(words: &str) -> [Recording; 2] {
     ]
 }
 
+/// The second one isn't on the page, so nobody may read it.
+fn decided() -> Recording {
+    let card = |says: &str, text: &str| {
+        json!({ "says": says, "scenes": [{ "as": "pupil-2", "steps": [
+            { "open": "/lines" },
+            { "expect_text": { "target": { "heading": "Lines" }, "contains": text } },
+        ] }] })
+    };
+    let [one, two] = DECIDED;
+    let cards = [
+        card(one, "One"),
+        card("There are two lines.", "Two"),
+        card(two, "One"),
+    ];
+    Recording::new("wish-cards", &json!({ "cards": cards }).to_string()).about(LINES)
+}
+
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
-    let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
+    let says = |(word, wish): (&str, &str)| {
+        Recording::new("wish-okay", &json!({ "answer": word }).to_string()).about(wish)
+    };
+    let mut answers = Vec::from(NOT_OKAY.map(says));
+    // Every other wish.
+    answers.push(Recording::okay());
+    answers.extend(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
+    answers.extend(page_and_test(LINES, "Lines", ""));
+    answers.push(decided());
     answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
     let already = r#"{"no":"already","look_at":"Messages"}"#;
     answers.push(Recording::new("wish-check", already).about(ALREADY));
@@ -122,7 +168,12 @@ fn answers() -> Vec<Recording> {
     answers.extend(link_and_test(NASTY_LINK));
     // The same, if the first answer did not arrive.
     let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();
-    [answers, again].concat()
+    let unusable = |number| {
+        Recording::new("wish-okay", UNUSABLE)
+            .about(UNCLEAR)
+            .on_try(number)
+    };
+    [Vec::from([1, 2, 3].map(unusable)), answers, again].concat()
 }
 
 /// Where the program is. A restart puts a new one behind it. Nobody asks while it is off.
@@ -158,6 +209,8 @@ pub struct Town {
     program: Mutex<Option<Mounted>>,
     /// The versions that the stage has: `steps` and `colours` of `pupil-1`.
     before: BTreeSet<VersionId>,
+    /// The setting `owners`.
+    owners: Vec<PersonId>,
 }
 
 impl Town {
@@ -167,6 +220,11 @@ impl Town {
 
     /// `change` gives the program other ports than the usual ones.
     pub async fn with(change: impl FnOnce(&mut Ports)) -> Self {
+        Self::owned_by(&[], change).await
+    }
+
+    /// These people own the app.
+    pub async fn owned_by(owners: &[&str], change: impl FnOnce(&mut Ports)) -> Self {
         let door = Arc::<Door>::default();
         let behind = door.clone();
         let ours = Ours::with_pages(|settings| settings.has_ai = true, |_, _| Some(behind)).await;
@@ -183,6 +241,7 @@ impl Town {
             door,
             program: Mutex::default(),
             before: before.into_iter().map(|version| version.id).collect(),
+            owners: owners.iter().map(|name| person(name)).collect(),
         };
         town.starts_with(change).await;
         town
@@ -198,6 +257,21 @@ impl Town {
 
     /// The program starts, also after it has ended: the stores stay, and its memory is gone.
     pub async fn starts_with(&self, change: impl FnOnce(&mut Ports)) {
+        self.starts(change, None).await;
+    }
+
+    /// It starts as the program of the team app, and everything in the stores is still from the class app: who has which role, and
+    /// what is open to others.
+    pub async fn starts_with_a_package(&self) {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/team-app/package");
+        let app = Hosted {
+            package: Arc::new(AppPackage::read(&package).unwrap()),
+            store: self.stage().live.clone(),
+        };
+        self.starts(|_| {}, Some(app)).await;
+    }
+
+    async fn starts(&self, change: impl FnOnce(&mut Ports), app: Option<Hosted>) {
         let stage = self.stage();
         let ledger = self.through(&stage.ledger);
         let settings = Settings {
@@ -205,6 +279,10 @@ impl Town {
             max_answer_tokens: 16_000,
         };
         let mut ports = Ports {
+            connections: Arc::new(FakeConnections::new(
+                stage.watch.platform.clone(),
+                stage.live.clone(),
+            )),
             live: self.through(&stage.live),
             release: self.through(&stage.live),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
@@ -213,6 +291,7 @@ impl Town {
             workspace: self.through(&stage.watch.platform),
             dialer: stage.watch.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
+            releases: Arc::new(with_check(&home_is_there())),
             clock: stage.clock.clone(),
             ids: self.numbers.clone(),
             ai: Some(Ai {
@@ -223,7 +302,14 @@ impl Town {
             }),
         };
         change(&mut ports);
-        let mounted = mount(ports, router::Settings::new("https", HOST), vec![], [3; 32]).await;
+        let mounted = mount_app(
+            ports,
+            router::Settings::new("https", HOST),
+            self.owners.clone(),
+            [3; 32],
+            app,
+        )
+        .await;
         let mounted = mounted.unwrap();
         *self.door.0.lock().unwrap() = Some(mounted.sites.manage.clone());
         *self.program.lock().unwrap() = Some(mounted);
@@ -305,6 +391,39 @@ impl Town {
         [one.await.unwrap(), two.await.unwrap()].map(shown)
     }
 
+    /// They open `app` or `try` in one more tab, and the app in its frame is there. Gives what our script there knows about the
+    /// frame: the first label of its address. `None`: the page has no frame, for example because they try nothing.
+    pub async fn opens_a_tab(&self, who: &Person, host: &str) -> Option<String> {
+        let frame = self.opens_a_frame(who, host).await?;
+        frame.loads(self, "/").await;
+        Some(frame.view)
+    }
+
+    /// The same, before the frame has asked for a page of the app.
+    pub async fn opens_a_frame(&self, who: &Person, host: &str) -> Option<InTheFrame> {
+        let site = self.program(|program| match host {
+            APP => program.sites.app.clone(),
+            _ => program.sites.trial.clone(),
+        });
+        let page = shown(site.answer(who.browser.get(host, "/")).await);
+        let source = page.all("iframe", "src").pop()?;
+        let (address, path) = split(&source);
+        let mut frame = InTheFrame {
+            view: address.split('.').next().unwrap().to_owned(),
+            address,
+            cookie: String::new(),
+        };
+        let enters = frame.loads(self, &path).await;
+        assert_eq!(enters.status(), 303);
+        let cookie = header(&enters, "set-cookie");
+        cookie
+            .split(';')
+            .next()
+            .unwrap()
+            .clone_into(&mut frame.cookie);
+        Some(frame)
+    }
+
     /// Without the failures that a test has planned, and without waiting for a turn.
     pub async fn rows(&self) -> Rows {
         let ledger = self.stage().ledger.open_again();
@@ -350,7 +469,8 @@ async fn a_small_app(stage: &Stage) {
     let image = format!("small-app@sha256:{}", "c".repeat(64));
     let reference = ImageRef::new(image).unwrap();
     let app = AppSource::Image { reference };
-    let home = file("pages/home.php", "<h1>Home</h1>\n");
+    // For a check, "the page" is what stands in `main`.
+    let home = file("pages/home.php", "<main>\n<h1>Home</h1>\n</main>\n");
     let inside = Inside {
         files: [(home.path, home.content)].into(),
         ..Inside::default()
@@ -358,6 +478,36 @@ async fn a_small_app(stage: &Stage) {
     fleet.add_app(&app, Arc::new(PlainApp), inside).unwrap();
     let school = fleet.capture_school(&one).await.unwrap();
     fleet.build_base(&one, &app, &school).await.unwrap();
+}
+
+/// The live release, with this check of the owner.
+pub fn with_check(steps: &Value) -> FakeReleases {
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": "pupil-1", "steps": steps }],
+    });
+    let reference = ImageRef::new(format!("small-app@sha256:{}", "c".repeat(64))).unwrap();
+    let releases = FakeReleases::default();
+    releases.add(NewRelease {
+        id: release("release-1"),
+        previous: None,
+        app: AppSource::Image { reference },
+        migrations: vec![],
+        owner_checks: vec![serde_json::from_value(check).unwrap()],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+        label_renames: vec![],
+        endless_pages: [].into(),
+    });
+    releases
+}
+
+/// No wish of the town breaks it.
+fn home_is_there() -> Value {
+    let home = json!({ "target": { "page": true }, "contains": "Home" });
+    json!([{ "open": "/" }, { "expect_text": home }])
 }
 
 /// Somebody who is signed in, at their browser.
@@ -402,6 +552,33 @@ impl Person {
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect();
         self.browser.post(MANAGE, action, &fields)
+    }
+}
+
+/// What our page has in its frame, as a browser loads it.
+pub struct InTheFrame {
+    /// The first label of its address.
+    pub view: String,
+    address: String,
+    cookie: String,
+}
+
+impl InTheFrame {
+    pub async fn loads(&self, town: &Town, path: &str) -> Response<Vec<u8>> {
+        let request = Request::get(path)
+            .header("host", &self.address)
+            .header("cookie", &self.cookie)
+            .header("sec-fetch-dest", "iframe");
+        let site = town.program(|program| program.sites.views.clone());
+        site.answer(request.body(vec![]).unwrap()).await
+    }
+}
+
+/// `/wish?no` as our script asks for it, or as a link in the panel has it, on a page with this view.
+pub fn in_view(path: &str, view: &str) -> String {
+    match path.split_once('?') {
+        Some((path, more)) => format!("{path}?view={view}&{more}"),
+        None => format!("{path}?view={view}"),
     }
 }
 

@@ -9,8 +9,10 @@ pub(super) struct Page<'a> {
     pub status: StatusCode,
     pub title: &'a str,
     pub body: String,
-    /// The only address that a frame in it may show. Several have spaces in between.
+    /// The only addresses that a frame in it may show, with spaces in between.
     pub frames: Option<&'a str>,
+    /// The only script in it. It is a part of our program, and it may ask nobody but its own address.
+    pub script: Option<&'static str>,
 }
 
 /// `nonce` is a new random word for each page.
@@ -21,13 +23,20 @@ pub(super) fn page(nonce: &str, page: &Page<'_>) -> Answer {
 /// `style` comes after that of all our pages. `sentence` is text.
 fn page_with(nonce: &str, page: &Page<'_>, style: &'static str, sentence: Option<&str>) -> Answer {
     let body = sentence.map_or_else(String::new, on_top) + &page.body;
-    let html = outside(page.title, nonce, style, &body);
+    let (script, may_ask) = match page.script {
+        Some(text) => (
+            format!("<script nonce=\"{}\">{text}</script>", escape(nonce)),
+            format!("; script-src 'nonce-{nonce}'; connect-src 'self'"),
+        ),
+        None => <(String, String)>::default(),
+    };
+    let html = outside(page.title, nonce, style, &(body + &script));
     let mut answer = Response::new(html.into_bytes());
     *answer.status_mut() = page.status;
     let frames = page.frames.unwrap_or("'none'");
     let policy = format!(
         "default-src 'none'; style-src 'nonce-{nonce}'; frame-src {frames}; form-action 'self'; \
-         base-uri 'none'; frame-ancestors 'none'"
+         base-uri 'none'; frame-ancestors 'none'{may_ask}"
     );
     answer.headers_mut().insert(
         "content-type",
@@ -58,6 +67,7 @@ impl Frame {
             title,
             body,
             frames: None,
+            script: None,
         }))
     }
 
@@ -83,7 +93,7 @@ impl Frame {
     }
 }
 
-fn protect(mut answer: Answer, policy: &str) -> Answer {
+pub(super) fn protect(mut answer: Answer, policy: &str) -> Answer {
     let policy = HeaderValue::from_str(policy).unwrap_or(HeaderValue::from_static(
         "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     ));

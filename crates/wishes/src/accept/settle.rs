@@ -1,11 +1,12 @@
 //! The person's row says how a wish stands. The ledger and the machines follow it.
 
-use super::ports::later;
+use super::ports::{later, moved_on};
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
-use yours_core::access::{PersonAccess, Trial};
+use std::collections::BTreeSet;
+use yours_core::access::{PersonAccess, Role, Trial};
 use yours_core::choice::{NoReturn, may_return, works_with};
-use yours_core::ids::{Epoch, PersonId};
+use yours_core::ids::{Epoch, FamilyId, PersonId};
 use yours_core::ports::ledger::{Change, LedgerError, change_version};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
@@ -59,9 +60,7 @@ impl Ports {
     async fn accept(&self, record: VersionRecord) -> Result<(), Problem> {
         let changed = change_version(&*self.ledger, record, with_yes).await;
         match changed.map_err(later)? {
-            Change::NotNeeded(now) if !is_accepted(&now) => {
-                Err(later(format!("the wish is {:?} by now", now.state)))
-            }
+            Change::NotNeeded(now) if !is_accepted(&now) => Err(moved_on(&now)),
             Change::Stored | Change::NotNeeded(_) => Ok(()),
         }
     }
@@ -99,18 +98,44 @@ impl Ports {
         })
     }
 
-    /// Whoever uses a version that the ledger calls `Trying` has said yes to it.
-    pub(super) async fn write_down_yes(&self, used: &AppVersion) -> Result<(), LedgerError> {
-        let AppVersion::Wish(id) = used else {
-            return Ok(());
-        };
-        let record = self.ledger.version(id).await?;
-        match record {
-            Some(record) => {
-                let changed = change_version(&*self.ledger, record, with_yes).await;
-                changed.map(drop)
+    /// Whoever uses a version that the ledger calls `Trying` has said yes to it. And whoever uses a shared
+    /// version that is not their own, or something built on one, has joined it.
+    pub(super) async fn write_down_yes(
+        &self,
+        person: &PersonId,
+        used: &AppVersion,
+    ) -> Result<(), LedgerError> {
+        let mut next = used.clone();
+        let mut seen = BTreeSet::new();
+        while let AppVersion::Wish(id) = next {
+            // Damaged rows could lead in a circle.
+            if !seen.insert(id.clone()) {
+                break;
             }
-            None => Ok(()),
+            let Some(record) = self.ledger.version(&id).await? else {
+                break;
+            };
+            next = record.parent.clone();
+            if record.author != *person {
+                self.write_down_joined(person, &record.family).await?;
+            }
+            if seen.len() == 1 {
+                let _ = change_version(&*self.ledger, record, with_yes).await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn write_down_joined(
+        &self,
+        person: &PersonId,
+        family: &FamilyId,
+    ) -> Result<(), LedgerError> {
+        match self.ledger.shared_wish(family).await? {
+            Some(shared) if !shared.joined.contains(person) => {
+                self.ledger.add_joined(family, person).await
+            }
+            Some(_) | None => Ok(()),
         }
     }
 
@@ -122,9 +147,21 @@ impl Ports {
         };
         let updates = self.ledger.updates().await.map_err(later)?;
         let record = self.record(id).await?;
+        // Somebody else's version can be theirs, too: they may have joined it. It is a way into it, so the roles of now count
+        // (spec 13, rule 1), and whoever has another one learns no more than about a version that isn't there.
+        let shared = if record.author == *person {
+            None
+        } else {
+            let role = self.role(person).await?;
+            if !Role::is_the_same(role, self.role(&record.author).await?) {
+                return Err(Problem::NoSuchWish);
+            }
+            let shared = self.ledger.shared_wish(&record.family).await;
+            shared.map_err(later)?
+        };
         let live = self.release.live(&World::Live).await.map_err(later)?;
         let build = record.build.as_ref();
-        match may_return(person, &record, &updates) {
+        match may_return(person, &record, shared.as_ref(), &updates) {
             Ok(()) if build.is_some_and(|build| works_with(id, build, &live.release, &updates)) => {
                 Ok(())
             }

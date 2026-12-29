@@ -7,13 +7,14 @@
 //! they share. Text from outside becomes markup only there.
 
 mod answers;
-mod first;
-mod parts;
+pub(super) mod first;
+pub(super) mod parts;
 
 use super::forms::Ends;
 use super::places::Unsure;
-use super::stands::Page;
+use super::stands::{NotHere, Page};
 use crate::frame::{ManagePage, Says};
+pub(super) use answers::NO_SUCH_PLACE;
 use answers::{ends, no, to_keep, yes};
 use parts::{bright, open_my_app};
 use std::num::NonZeroU8;
@@ -23,11 +24,15 @@ use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::Card;
 
 /// A form for a wish sends its `NUMBER` and its `WORDS`, all others the version that they are about.
 pub const NUMBER: &str = "number";
 pub const WORDS: &str = "words";
 pub const VERSION: &str = "version";
+/// The number of a card, from 1. It is in the address of "Not like this", in the form of that question and in the
+/// address of the form for a wish. The text of a card is in none of them.
+pub const CARD: &str = "card";
 
 /// What a page shows.
 #[derive(Debug, Clone, Copy)]
@@ -53,11 +58,18 @@ pub enum Shows<'a> {
     No {
         wish: &'a VersionId,
         words: &'a WishWords,
+        /// They want this one to be different, with its number.
+        card: Option<(u8, &'a Card)>,
         problem: Option<&'a Problem>,
     },
     /// Another wish while one is open.
     OneAtATime {
         typed: &'a str,
+    },
+    /// Another wish while nobody can add to the app that they use.
+    NotHere {
+        typed: &'a str,
+        why: NotHere,
     },
     NotSent {
         typed: &'a str,
@@ -91,6 +103,10 @@ pub enum Shows<'a> {
 pub enum NotSent {
     Empty,
     TooLong,
+    /// Characters that nobody sees were in it. The form has them no more, or nobody could ever send it.
+    Unseen,
+    /// The place that they showed us has no name on our list, for example since an update.
+    NoSuchPlace,
     /// The form is from another session.
     TooOld,
     /// We don't know if it arrived. The same form counts once, so it keeps its number.
@@ -123,12 +139,27 @@ const MAKE: &str = "Make a wish";
 const WHAT: &str = "What should your app do for you?";
 const NO_AI: &str = "You can't make a wish right now";
 const NEEDS_AI: &str = "<p>Wishes need an AI, and none is set up here. Everything else works.</p>";
+const NOT_HERE: &str = "You can't change this app yet";
+const CHOOSE: &str = "Choose another app";
+
+/// Below `NOT_HERE`. Markup.
+fn why_not_here(why: NotHere) -> &'static str {
+    match why {
+        NotHere::AnothersWish => {
+            "<p>Your app is made from the wish of somebody else, and we can't add to such an app yet.</p>"
+        }
+        NotHere::OldVersion => {
+            "<p>Your version is from before the last update of the app. The next update tries again to bring it along. \
+             In the normal app you can make a wish now.</p>"
+        }
+    }
+}
 
 /// How long a page that changes by itself stays. `first` says it, too.
 const SECONDS: Option<NonZeroU8> = NonZeroU8::new(10);
 
 /// What the pages differ in.
-struct Told {
+pub(super) struct Told {
     says: Says,
     /// The title, too: whoever has many tabs open sees nothing else of the page.
     heading: &'static str,
@@ -180,14 +211,16 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
         Shows::No {
             wish,
             words,
+            card,
             problem,
-        } => no(wish, words, problem, around),
+        } => no(wish, words, card, problem, around),
         Shows::NotSent { typed, why } => answers::not_sent(typed, why, around),
         Shows::OneAtATime { typed } => {
             let why = "Your first wish is not done yet, so this one was not sent.";
             let next = bright("See my first wish", "/");
             to_keep("One wish at a time", why, typed, next)
         }
+        Shows::NotHere { typed, why } => answers::not_here(typed, why, not_sent),
         Shows::SignedOut { typed } => {
             let next = bright("Sign in", around.app);
             to_keep("You are not signed in any more", not_sent, typed, next)
@@ -224,7 +257,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
 }
 
 /// How a page is answered that tells of this.
-fn says(problem: Option<&Problem>) -> Says {
+pub(super) fn says(problem: Option<&Problem>) -> Says {
     match problem {
         None => Says::Fine,
         Some(Problem::NoSuchWish) => Says::NotThere,

@@ -1,0 +1,295 @@
+/* The picture that every scene shares: sky above the ground line, earth below it.
+   Above: the tree, the wishes on their strips, the real app. Below: our server, the machine of each version as a root
+   under its branch, the doorman, the database. Colours and type come from index.html (vx-look's tokens). */
+.wt-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sky);
+  font-family: var(--words);
+  color: var(--on-sky);
+}
+.wt-earth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+}
+.wt-earth {
+  background: var(--earth);
+  color: var(--on-earth);
+  overflow: hidden;
+  z-index: 5;
+  /* the cut edge of the ground */
+  border-top: 8px solid var(--earth-3);
+}
+.wt-earth svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.wt-earth svg text {
+  font-family: var(--words);
+}
+/* what is said, for those who watch without sound */
+.wt-sub {
+  position: absolute;
+  left: 160px;
+  right: 160px;
+  top: 962px;
+  text-align: center;
+  font-family: var(--words);
+  font-size: 42px;
+  font-weight: 500;
+  color: var(--on-earth);
+  z-index: 8;
+}
+/* where the picture comes from: recorded, replay with its run, or drawing */
+.wt-origin {
+  position: absolute;
+  left: 56px;
+  top: 1030px;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--on-earth-quiet);
+  z-index: 9;
+}
+/* "What you see" outside the opening: the ground lies low, and only the words stand in it */
+.wt-floor {
+  top: 940px;
+}
+/* "Behind it" after the opening: the ground line is near the top, and the room fills the picture */
+.wt-room {
+  top: 90px;
+}
+/* a recording: one large window in the sky, scaled as a whole. Nothing of ours is ever drawn on it */
+.wt-take {
+  position: absolute;
+  left: 144px;
+  top: 10px;
+  width: 1632px;
+  height: 918px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111;
+  box-shadow: 0 0 0 3px var(--on-sky);
+}
+.wt-take video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* which of the two views this is, at the lower right of every shot */
+.wt-view {
+  position: absolute;
+  right: 56px;
+  top: 1030px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--on-earth);
+  z-index: 9;
+}
+.wt-view i {
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  margin-right: 10px;
+  border-top: 4px solid var(--on-earth);
+  vertical-align: middle;
+}
+.wt-view.behind i {
+  border-top: 0;
+  border-bottom: 4px solid var(--on-earth);
+}
+/* inside the room, things are placed in the picture's own coordinates */
+.wt-in {
+  position: absolute;
+  left: 0;
+  top: -98px;
+  width: 1920px;
+  height: 1080px;
+}
+.wt-in svg text {
+  font-family: var(--words);
+}
+/* the line of a shot inside the room: smaller than the opening's */
+.wt-say {
+  position: absolute;
+  font-size: 66px;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--on-earth);
+}
+.wt-say small {
+  display: block;
+  margin-top: 14px;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25;
+  color: var(--on-earth-quiet);
+}
+
+/* Where we are: the phases of a wish or of an update in one row, in the strip of sky above the ground of "Behind it".
+   The one that is on now is full and has a bar in the wish's colour under it (WT.phases). */
+.wt-phases {
+  position: absolute;
+  left: 56px;
+  top: 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 38px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--on-sky);
+  white-space: nowrap;
+  z-index: 9;
+}
+.wt-phases b {
+  font-weight: 500;
+  color: var(--on-sky-quiet);
+  margin-right: 6px;
+}
+.wt-phases span {
+  position: relative;
+  padding-bottom: 8px;
+}
+.wt-phases span i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--mira);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.wt-earth .wt-phases {
+  color: var(--on-earth);
+}
+.wt-earth .wt-phases b {
+  color: var(--on-earth-quiet);
+}
+/* the same row as a list, beside the one diagram: the phase that is on now is found at a glance */
+.wt-phases.column {
+  left: 1440px;
+  top: 318px;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  font-size: 46px;
+  color: var(--on-earth);
+}
+.wt-phases.column b {
+  margin: 0 0 6px;
+  font-size: 30px;
+  color: var(--on-earth-quiet);
+}
+
+/* The world of the one tree and the one diagram: one picture, 1920 wide and 1770 high, with its ground line at 940.
+   "What you see" looks at it from above the ground, as it is. "Behind it" looks from below (class down): the
+   ground line is then at 250, and of the tree only the foot of its trunk is left in the sky. The tree stands at
+   the right, the app's window at the left, and the diagram lies with its own ground line on the world's. */
+.wt-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1770px;
+}
+.wt-world.down {
+  transform: translateY(-690px);
+}
+.wt-ground {
+  position: absolute;
+  left: 0;
+  top: 940px;
+  width: 1920px;
+  height: 830px;
+  background: var(--earth);
+}
+/* the cut edge of the ground, over whatever crosses it */
+.wt-edge {
+  position: absolute;
+  left: 0;
+  top: 940px;
+  width: 1920px;
+  height: 8px;
+  background: var(--earth-3);
+  z-index: 4;
+}
+/* vx-look's one tree (assets/one-tree.js, 800 by 680), 1.4 times: its words are 28 px and more */
+.wt-tree {
+  position: absolute;
+  left: 800px;
+  top: -12px;
+  width: 1120px;
+  height: 952px;
+  z-index: 3;
+}
+/* vx-look's one diagram (assets/one-diagram.js, 900 by 640), 1.5 times: its words are 28 px and more */
+.wt-diagram {
+  position: absolute;
+  left: 0;
+  top: 688px;
+  width: 1350px;
+  height: 960px;
+  z-index: 1;
+}
+.wt-diagram.over {
+  z-index: 2;
+}
+.wt-tree text,
+.wt-diagram text {
+  font-family: var(--words);
+}
+/* the app's window beside the tree: a take's window, small */
+.wt-app {
+  position: absolute;
+  left: 40px;
+  top: 270px;
+  width: 740px;
+  height: 416px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f4f7f8;
+  box-shadow: 0 0 0 3px var(--on-sky);
+  z-index: 2;
+}
+.wt-app img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* a line of origin that needs two lines: it begins higher and is a little smaller, and ends before the view's name */
+.wt-origin.two {
+  top: 1014px;
+  width: 1560px;
+  font-size: 22px;
+  line-height: 1.24;
+}
+/* When the camera moves between the two views, the world is seen through this window, which ends at the lower
+   strip: nothing of the world passes behind the subtitle. The strip itself stands still. */
+.wt-look {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 948px;
+  overflow: hidden;
+}
+.wt-under {
+  position: absolute;
+  left: 0;
+  top: 948px;
+  width: 1920px;
+  height: 132px;
+  background: var(--earth);
+  z-index: 5;
+}

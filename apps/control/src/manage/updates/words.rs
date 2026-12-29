@@ -1,7 +1,7 @@
 //! What the owner reads. Every text that is not ours goes through `escape`.
 
 use super::look::link;
-use super::{RELEASE, UPDATES};
+use super::{RELEASE, SAID_YES_UNSEEN, UPDATES};
 use crate::frame::{Says, escape};
 use crate::updates::{NotStopped, Standing};
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ use yours_core::ids::VersionId;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
-use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{Doubt, MOST_TRIES, Refused, doubt};
 use yours_updates::run::{AfterFailure, Asks, NotBegun, NotDone, OldVersionCan, Question, Stands};
 
@@ -233,7 +233,9 @@ pub(super) fn going_on(
         | Standing::Works
         | Standing::Over { .. } => {}
     }
-    let open = open_questions(update, standing, versions.map_or(&[], |all| &all.stands));
+    let mut open = open_questions(update, standing, versions.map_or(&[], |all| &all.stands));
+    // They have a list of their own.
+    open.retain(|one| one.doubt(update) != Doubt::NobodySaw);
     if !open.is_empty() {
         text += &waits(update, &open, versions);
     }
@@ -245,6 +247,16 @@ pub(super) struct Open {
     pub question: Question,
     /// `None`: we can't read it now.
     old_version: Option<OldVersionCan>,
+}
+
+impl Open {
+    pub fn doubt(&self, update: &UpdateRecord) -> Doubt {
+        doubt_about(update, &self.question.version)
+    }
+
+    pub fn without_an_answer(&self) -> &'static str {
+        without_an_answer(self.old_version)
+    }
 }
 
 /// Also while something runs. If `stands` can't be read, only those that the run waits for are known.
@@ -327,9 +339,12 @@ fn waits(update: &UpdateRecord, open: &[Open], versions: Option<&Versions>) -> S
     let wishes = open.iter().map(|one| {
         let id = &one.question.version;
         let (wish, link) = (wish(id, versions), link(id));
-        let old_version = without_an_answer(one.old_version);
-        let (why, answer) = match doubt_about(update, id) {
-            Doubt::Page => (PAGE_DIFFERS.to_owned(), "Compare the two pages and answer"),
+        let old_version = one.without_an_answer();
+        let (why, answer) = match one.doubt(update) {
+            // `going_on` leaves the second one out.
+            Doubt::Page | Doubt::NobodySaw => {
+                (PAGE_DIFFERS.to_owned(), "Compare the two pages and answer")
+            }
             Doubt::Check => (PROVES_NOTHING.to_owned(), "Read more and answer"),
             Doubt::CheckAndPage => (
                 format!("{PROVES_NOTHING} And a page looks different."),
@@ -388,9 +403,10 @@ pub(super) fn list(update: &UpdateRecord, versions: Option<&Versions>) -> String
     }
     let rows = all.stands.iter().map(|one| {
         format!(
-            "<li><strong>{}</strong><br>{}{}{}</li>",
+            "<li><strong>{}</strong><br>{}{}{}{}</li>",
             wish(&one.version, versions),
             how_it_stands(one, update),
+            new_labels(update, &one.version, all),
             failures(&one.failures),
             not_seen(&one.not_seen)
         )
@@ -405,6 +421,9 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         None => "It is being built and tested.",
         Some(VersionResult::Passed) => match doubt {
             Doubt::Page => "It works with the new release.",
+            Doubt::NobodySaw => {
+                "It works with the new release in our tests, and the owner has read what nobody saw."
+            }
             // Nobody has shown that it works.
             Doubt::Check | Doubt::CheckAndPage => "It comes along, because the owner said yes.",
         },
@@ -418,22 +437,57 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         },
         Some(VersionResult::NeedsPerson) => match doubt {
             Doubt::Page => PAGE_DIFFERS,
+            Doubt::NobodySaw => {
+                "It works with the new release in our tests, but nobody has seen all of it with live data."
+            }
             Doubt::Check => "Its check does not show whether it works with the new release.",
             Doubt::CheckAndPage => {
                 "Its check does not show whether it works with the new release, and a page looks different."
             }
         },
-        Some(VersionResult::ParentFailed) => {
-            "The version that it is built on does not work with the new release."
-        }
+        Some(VersionResult::ParentFailed) => "The version that it is built on does not come along.",
         Some(VersionResult::Unsure) => {
             "The tests did not say whether it works, so it counts as not working."
         }
     };
+    let is_passed = one.result == Some(VersionResult::Passed);
+    let result = if is_passed && yes_was_also_to_unseen(update, &one.version) {
+        format!("{result} {SAID_YES_UNSEEN}")
+    } else {
+        result.to_owned()
+    };
     match one.tries {
-        0 => result.to_owned(),
+        0 => result,
         tries => format!("{result} Try {tries} of {MOST_TRIES}."),
     }
+}
+
+/// What was put into the check of its new build. Nobody has written the check like this, so the owner reads it.
+fn new_labels(update: &UpdateRecord, id: &VersionId, all: &Versions) -> String {
+    let tries = update.versions.get(id).and_then(|row| row.tries.as_ref());
+    let Some(Try::Built(new)) = tries.map(|tries| &tries.last) else {
+        return String::new();
+    };
+    let row = all.rows.iter().find(|row| row.id == new.version);
+    let build = row.and_then(|row| row.build.as_ref());
+    let labels = build.into_iter().flat_map(|build| build.check.labels());
+    let sentences = labels.map(|(before, now)| {
+        let [before, now] = [before, now].map(|label| escape(label.as_str()));
+        format!("<br>Its check looked for \"{now}\" in place of \"{before}\".")
+    });
+    sentences.collect()
+}
+
+fn yes_was_also_to_unseen(update: &UpdateRecord, version: &VersionId) -> bool {
+    let tries = update
+        .versions
+        .get(version)
+        .and_then(|row| row.tries.as_ref());
+    let owner = tries.and_then(|tries| match &tries.last {
+        Try::Built(new) => new.owner.as_ref(),
+        Try::Running | Try::NotUsable => None,
+    });
+    owner.is_some_and(|answer| answer.also_unseen)
 }
 
 /// After three tries, the first reason can be the one that helps.
@@ -445,7 +499,7 @@ fn failures(all: &BTreeMap<u8, LastFailure>) -> String {
     all.collect()
 }
 
-/// "It works" says nothing about these.
+/// "It works" says nothing about these. The step of its own check that nobody could do has a list of its own.
 fn not_seen(what: &NotSeen) -> String {
     let mut text = String::new();
     if !what.pages.is_empty() {

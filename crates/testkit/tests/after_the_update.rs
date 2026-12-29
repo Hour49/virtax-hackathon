@@ -27,6 +27,7 @@ fn passed() -> Candidate {
         how: None,
         found: ALL.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person("ana"), Verdict::Passed)].into(),
+        had_in_the_copy: [].into(),
         owner: None,
         not_seen: Default::default(),
     }
@@ -61,6 +62,8 @@ fn the_update(before: &PersonAccess, steps: Option<TestedVersion>) -> UpdateReco
             .collect(),
         used_before: [(person("ana"), used)].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: false,
     }
@@ -90,7 +93,9 @@ fn each_person_hears_what_the_switch_did_with_their_version() {
         let all = std::slice::from_ref(update);
         assert_eq!(told("ana", &after, "release-2", all), Some(notice));
         // A trial later on does not change where they are.
-        let tries = after.start_trial(version("next"), school_time()).unwrap();
+        let tries = after
+            .start_trial(version("next"), None, school_time().plus(60), school_time())
+            .unwrap();
         assert_eq!(told("ana", &tries, "release-2", all), Some(notice));
         // An older update, or a newer one that stopped, says nothing about it.
         let stopped = UpdateRecord {
@@ -183,7 +188,12 @@ fn put<Key: Ord + Clone>(
 
 fn says(is_fine: bool) -> Option<OwnerAnswer> {
     let by = person("owner-1");
-    Some(OwnerAnswer { by, is_fine })
+    let also_unseen = false;
+    Some(OwnerAnswer {
+        by,
+        is_fine,
+        also_unseen,
+    })
 }
 
 /// The reason follows from what the ledger has about the tests, so it is there after a restart too. If a

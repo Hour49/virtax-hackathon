@@ -68,6 +68,7 @@ impl Stage {
             disk: platform.disk(&old).unwrap(),
             network,
             last_used: school_time(),
+            sleeps: 0,
         };
         ledger.save_machine(&row).await.unwrap();
         let others = platform.everything().len() - 3;
@@ -250,6 +251,27 @@ fn again_until_done(stage: &Stage, name: &str) {
     stage.check(&program);
 }
 
+/// Somebody gave the first one up by hand, so nobody goes on with it. The regular tidying never touches the live
+/// database, so its old disk is still there.
+#[test]
+fn the_next_way_back_clears_up_after_one_that_nobody_finished() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let (call, fault) = (PlatformCall::Fork, PlatformFault::Refused);
+    stage.platform.faults.next(call, fault);
+    assert!(go_back(&stage, &program).is_err());
+    let old = stage.rows();
+    assert_eq!((old.len(), old[0].state), (1, MachineState::Retiring));
+    let next = tag("the-next-switch");
+    assert_eq!(run(program.database.go_back(&stage.point, &next)), Ok(()));
+    let rows = stage.rows();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(run(program.database.machine()), Ok(rows[0].id.clone()));
+    let there = stage.platform.everything();
+    let old_disk = old[0].disk.as_str();
+    assert!(!there.iter().any(|one| one == old_disk), "{there:?}");
+}
+
 /// Without a clear answer from the ledger, nobody may guess which machine is the live one.
 #[test]
 fn no_machine_or_two_is_an_error() {
@@ -275,4 +297,41 @@ fn no_machine_or_two_is_an_error() {
         run(stage.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
     }
     assert!(run(program.database.machine()).is_err());
+}
+
+/// Which machine it is follows from the ledger, also after a way back.
+#[test]
+fn it_stands_still_and_goes_on() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let still = |machine: &MachineId| stage.platform.stands_still(machine).unwrap();
+    // The way back calls it when the machine never stood still too.
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    assert_eq!(run(program.database.stand_still()), Ok(()));
+    assert!(still(&stage.old));
+    // The next program finds it like that.
+    let program = stage.start(Places::default());
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    assert!(!still(&stage.old));
+
+    go_back(&stage, &program).unwrap();
+    let new = run(program.database.machine()).unwrap();
+    assert_eq!(run(program.database.stand_still()), Ok(()));
+    assert!(still(&new));
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    stage.check(&program);
+}
+
+/// Without a clear answer from the ledger, it stops nobody's machine.
+#[test]
+fn without_a_live_database_nothing_stands_still() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let row = stage.rows().remove(0);
+    let state = MachineState::Retiring;
+    run(stage.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
+    let refused = run(program.database.machine()).unwrap_err();
+    assert_eq!(run(program.database.stand_still()), Err(refused.clone()));
+    assert_eq!(run(program.database.go_on()), Err(refused));
+    assert!(!stage.platform.stands_still(&stage.old).unwrap());
 }

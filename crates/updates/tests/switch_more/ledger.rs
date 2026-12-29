@@ -4,12 +4,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 use yours_core::Answer;
-use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{
+    BuildHash, FamilyId, MachineId, OperationId, PersonId, ReleaseId, UpdateId, VersionId,
+};
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::ledger::FakeLedger;
 
 pub struct SlowLedger {
@@ -42,6 +45,13 @@ impl Ledger for SlowLedger {
         approve(approval: &'a Approval) -> ();
         take_back(build: &'a BuildHash, at: Time) -> ();
         approval(build: &'a BuildHash) -> Option<Approval>;
+        set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> ();
+        add_shared_wish(wish: &'a SharedWish) -> ();
+        shared_wish(family: &'a FamilyId) -> Option<SharedWish>;
+        shared_wishes() -> Vec<SharedWish>;
+        set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> ();
+        add_joined(family: &'a FamilyId, person: &'a PersonId) -> ();
+        change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> ();
         save_update(update: &'a UpdateRecord) -> ();
         replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> ();
         update(id: &'a UpdateId) -> Option<UpdateRecord>;

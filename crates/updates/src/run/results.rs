@@ -1,12 +1,15 @@
 //! How each version stands, for the owner. It only reads.
 
 use super::{NotDone, Question, Updates, question};
-use crate::plan::{MOST_TRIES, Versions, needs_old_version, no_is_final, old_version, result};
+use crate::plan::{
+    InUse, MOST_TRIES, Versions, last_has_failed, last_try, needs_old_version, no_is_final,
+    old_version, result,
+};
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    NotSeen, OldVersionSafety, Try, UpdateRecord, UpdateState, VersionResult,
+    NotSeen, OldVersionSafety, TestedVersion, Try, UpdateRecord, UpdateState, VersionResult,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,7 +20,8 @@ pub struct Stands {
     pub result: Option<VersionResult>,
     /// The number of the last try. 0: none has begun.
     pub tries: u8,
-    /// Why each try did not pass, by its number. It can have text that a hostile page showed.
+    /// Why each try did not pass, by its number, without a try that passed in the end. It can have text that a hostile
+    /// page showed.
     pub failures: BTreeMap<u8, LastFailure>,
     /// What the comparison of the new build says nothing about.
     pub not_seen: NotSeen,
@@ -46,6 +50,7 @@ pub enum OldVersionCan {
 /// What comes after a try that has failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AfterFailure {
+    /// It can also be on its way already.
     AnotherTry,
     /// There were as many as there may be.
     NoTryLeft,
@@ -57,17 +62,28 @@ impl Stands {
     /// For a version whose result is `Failed`. `update` is the one that it stands in.
     pub fn after_failure(&self, update: &UpdateRecord) -> AfterFailure {
         let row = update.versions.get(&self.version);
-        if row
-            .and_then(|row| row.tries.as_ref())
-            .is_some_and(no_is_final)
-        {
+        let tries = row.and_then(|row| row.tries.as_ref());
+        let is_on_its_way = tries.is_some_and(|tries| !last_has_failed(tries));
+        if tries.is_some_and(no_is_final) {
             AfterFailure::OwnerSaidNo
-        } else if self.tries < MOST_TRIES {
+        } else if self.tries < MOST_TRIES || is_on_its_way {
             AfterFailure::AnotherTry
         } else {
             AfterFailure::NoTryLeft
         }
     }
+}
+
+/// The record keeps each reason, but the last try can still pass: the owner says yes after a no, or somebody whose
+/// records were lost goes to another version.
+fn failures(row: &TestedVersion, info: &InUse) -> BTreeMap<u8, LastFailure> {
+    let mut all = row.failures.clone();
+    if let Some(tries) = &row.tries
+        && last_try(tries, info) != Some(VersionResult::Failed)
+    {
+        all.remove(&tries.number);
+    }
+    all
 }
 
 impl Updates {
@@ -108,8 +124,9 @@ impl Updates {
             };
             let result = result(update, &versions, id);
             // After that, everybody's place is fixed.
-            let is_asked =
-                update.state == UpdateState::Migrated && result == Some(VersionResult::NeedsPerson);
+            let is_asked = update.state == UpdateState::Migrated
+                && result == Some(VersionResult::NeedsPerson)
+                && !update.without_the_owner;
             let asks = match question(update, id).filter(|_| is_asked) {
                 Some(question) => Some(Asks {
                     question,
@@ -121,7 +138,10 @@ impl Updates {
                 version: id.clone(),
                 result,
                 tries: tries.map_or(0, |tries| tries.number),
-                failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
+                failures: row
+                    .zip(versions.get(id))
+                    .map(|(row, info)| failures(row, info))
+                    .unwrap_or_default(),
                 not_seen,
                 asks,
             });

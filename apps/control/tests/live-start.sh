@@ -57,7 +57,7 @@ use_our_vm
 nobody_uses_the_vm
 
 part "build, and the images"
-build -p control --bins --example live-start
+build_control live-start
 bin=$(target_folder)/debug
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null
 database_image=$(push postgres:start)
@@ -165,6 +165,7 @@ expect "one machine, and two points" "1 2" "$(count machine "$RUN") $(count poin
 part "a person in a real browser"
 somebody saves "signs in, opens pages of the app and saves a message"
 before="$(our_ids machine "$RUN") $(our_ids point "$RUN")"
+expect "virtax names the machine and the two points that are compared later" yes "$(listed 3 "$before")"
 stop_control
 
 part "the point of the school (point 10 of the copy's list)"

@@ -1,7 +1,7 @@
 //! What goes through between the browser and the app, and what we add (spec 03, "Browser
 //! protection").
 
-use crate::stage::{ANA, BEN, Plan, Stage, all, enter, hello, html, play, text};
+use crate::stage::{ANA, BEN, OURS, Plan, Stage, all, enter, hello, html, play, text};
 use control::router::{OurPage, Show};
 use http::Response;
 use std::collections::BTreeMap;
@@ -34,7 +34,13 @@ pub fn assert_protected(answer: &Response<Vec<u8>>) {
     assert_safe_policy(&only("content-security-policy"));
     for name in answer.headers().keys() {
         let is_cookie = name == "set-cookie" && answer.status() == 303;
-        assert!(is_cookie || KNOWN.contains(&name.as_str()), "{name}");
+        // Only two pages of ours load themselves again, slow data and a machine that starts. The header names no address.
+        let is_again = name == "refresh"
+            && answer.status() == 503
+            && text(answer).starts_with(OURS)
+            && ["2", "5"].contains(&all(answer, "refresh").join(" ").as_str());
+        let is_known = is_cookie || is_again || KNOWN.contains(&name.as_str());
+        assert!(is_known, "{name}");
     }
 }
 
@@ -73,6 +79,8 @@ fn assert_safe_policy(policy: &str) {
     for name in ["default-src", "form-action", "base-uri", "frame-ancestors"] {
         assert!(directives.contains_key(name), "no {name} in {policy}");
     }
+    // The class app has no scripts, so whatever runs there came from what somebody typed.
+    assert_eq!(directives["script-src"], ["'none'"]);
     // Service workers would stay, and a page of a version opens nothing inside itself.
     for name in ["worker-src", "frame-src", "object-src"] {
         let sources = directives.get(name).unwrap();
@@ -83,6 +91,24 @@ fn assert_safe_policy(policy: &str) {
 pub fn ancestors(answer: &Response<Vec<u8>>) -> String {
     let policy = all(answer, "content-security-policy")[0];
     directives(policy)["frame-ancestors"].join(" ")
+}
+
+/// Only for an app that says so, and then also what is written into its pages.
+#[test]
+fn an_app_with_scripts_gets_its_own_and_no_others() {
+    play(async {
+        let mut stage = Stage::new().await;
+        stage
+            .restart_with(|settings, _| settings.app_has_scripts = true)
+            .await;
+        let key = stage.signs_in(ANA, "the session of Ana").await;
+        let view = stage.router.view(&key, Show::Current).await.unwrap();
+        let answer = stage.router.answer(enter(&view)).await;
+        let policy = all(&answer, "content-security-policy")[0];
+        let directives = directives(policy);
+        assert_eq!(directives["script-src"], ["'self'", "'unsafe-inline'"]);
+        assert_eq!(directives["worker-src"], ["'none'"]);
+    });
 }
 
 /// Only our own page can show a view: `app`, or `try` for a trial. Also our pages inside the frame.

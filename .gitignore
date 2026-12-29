@@ -8,6 +8,8 @@ target/
 data/
 logs/
 *.log
+# Python makes them beside each file that is imported, and then a result says "with changes that are not committed"
+__pycache__/
 # agent scratch: briefs, reports
 .agents/
 # source code: many people ignore build/ on their own computer

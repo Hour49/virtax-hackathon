@@ -3,7 +3,8 @@
 use super::settle::is_accepted;
 use super::steps::Asked;
 use super::{Ports, Problem};
-use yours_core::access::{AccessError, PersonAccess};
+use crate::kind::HasKind;
+use yours_core::access::{AccessError, PersonAccess, Role};
 use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::ports::ledger::{Change, change_version};
@@ -11,9 +12,17 @@ use yours_core::ports::live::{AccessChange, ChangeError, StoreError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 
-pub(super) fn later(why: impl ToString) -> Problem {
-    let why = why.to_string();
-    Problem::Later { why }
+pub(super) fn later(error: impl HasKind + ToString) -> Problem {
+    let (kind, why) = (error.kind(), error.to_string());
+    Problem::Later { kind, why }
+}
+
+/// The record of a wish says something else than what has to be written now.
+pub(super) fn moved_on(now: &VersionRecord) -> Problem {
+    Problem::Later {
+        kind: "the wish has another state by now",
+        why: format!("the wish is {:?} by now", now.state),
+    }
 }
 
 /// Why the row did not change.
@@ -22,6 +31,8 @@ pub(super) fn refused(error: ChangeError) -> Problem {
         // Nothing was stored. A copy for an update takes up to 5 seconds, and a switch a little longer.
         ChangeError::GateClosed => Problem::Updating,
         ChangeError::TooManyRecords => Problem::TooManyRecords,
+        // Perhaps of a shared version, which another part of the program has started.
+        ChangeError::NotAllowed(AccessError::OtherTrial) => Problem::OtherTrial,
         ChangeError::NoSuchPerson | ChangeError::NotAllowed(_) | ChangeError::Store(_) => {
             later(error)
         }
@@ -34,6 +45,11 @@ impl Ports {
         let row = self.store.access(&World::Live, person).await;
         row.map_err(later)?
             .ok_or_else(|| later("we don't know this person"))
+    }
+
+    /// From the live database. `None`: it has no such person.
+    pub(super) async fn role(&self, person: &PersonId) -> Result<Option<Role>, Problem> {
+        self.store.role(&World::Live, person).await.map_err(later)
     }
 
     pub(super) async fn record(&self, wish: &VersionId) -> Result<VersionRecord, Problem> {
@@ -51,7 +67,7 @@ impl Ports {
         let saved = change_version(&*self.ledger, record, decide).await;
         match saved.map_err(later)? {
             Change::Stored => Ok(()),
-            Change::NotNeeded(now) => Err(later(format!("the wish is {:?} by now", now.state))),
+            Change::NotNeeded(now) => Err(moved_on(&now)),
         }
     }
 

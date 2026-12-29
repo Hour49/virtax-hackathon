@@ -1,0 +1,74 @@
+command:  evidence/everybody-home/live.sh 
+commit:   961dfc8d31e5c961e526addb291a351e58ba51fb
+date:     2026-12-25T07:42:45Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 11.01 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 334, load 11.01 15.75 20.66
+
+== can the memory be read (after 0 s)
+            memory, nothing of ours is there, look 1: held 0, used 2430496768, stored 0 bytes
+            memory, nothing of ours is there, look 2: held 0, used 2425614336, stored 0 bytes
+            memory, nothing of ours is there, look 3: held 0, used 2420576256, stored 0 bytes
+            memory, nothing of ours is there, look 4: held 0, used 2418724864, stored 0 bytes
+            memory, nothing of ours is there, look 5: held 0, used 2415337472, stored 0 bytes
+== build, the images, the doorman, and the first start of control (after 5 s)
+      3 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== four people have a version, and people save (after 57 s)
+    ok  parent-1 puts the last message of pupil-1 away: wanted and got 'put away'
+    ok  parent-1 finds their wish and their save: wanted and got 'wish and save'
+    ok  parent-2 finds their wish and their save: wanted and got 'wish and save'
+    ok  pupil-3 finds their wish and their save: wanted and got 'wish and save'
+    ok  teacher-1 finds their wish and their save: wanted and got 'wish and save'
+    ok  each of the four has one machine: wanted and got 'parent-1 parent-2 pupil-3 teacher-1'
+            their machines: parent-1=mch_f4c82bc4424f0147b7f4 parent-2=mch_8b23f8b9c39feca3ac1f pupil-3=mch_a7352493f579812dc6d6 teacher-1=mch_089a0b182628fdbad58b
+            memory, all four are awake, look 1: held 382939136, used 3127435264, stored 3422552064 bytes
+            memory, all four are awake, look 2: held 383229952, used 3132055552, stored 3422552064 bytes
+            memory, all four are awake, look 3: held 383320064, used 3132243968, stored 3422552064 bytes
+            memory, all four are awake, look 4: held 383373312, used 3133001728, stored 3422552064 bytes
+            memory, all four are awake, look 5: held 383467520, used 3132469248, stored 3422552064 bytes
+    ok  the memory was read five times, all four are awake: wanted and got 'yes'
+    ok  virtax's list, after that: wanted and got 'parent-1=running parent-2=running pupil-3=running teacher-1=running'
+== nobody asks for a page (after 71 s)
+    ok  virtax's list: wanted and got 'parent-1=hibernated parent-2=hibernated pupil-3=hibernated teacher-1=hibernated'
+    ok  our own records say so too: wanted and got 'parent-1=sleeping parent-2=sleeping pupil-3=sleeping teacher-1=sleeping'
+            memory, all four sleep, look 1: held 338006016, used 2880262144, stored 4227858432 bytes
+            memory, all four sleep, look 2: held 338010112, used 2874109952, stored 4227858432 bytes
+            memory, all four sleep, look 3: held 338010112, used 2854895616, stored 4227858432 bytes
+            memory, all four sleep, look 4: held 338010112, used 2850861056, stored 4227858432 bytes
+            memory, all four sleep, look 5: held 338010112, used 2847707136, stored 4227858432 bytes
+    ok  the memory was read five times, all four sleep: wanted and got 'yes'
+    ok  virtax's list, after that: wanted and got 'parent-1=hibernated parent-2=hibernated pupil-3=hibernated teacher-1=hibernated'
+== one after the other comes back (after 489 s)
+            parent-2 had their pages after 719 ms
+    ok  parent-2 finds their wish and their save, back again: wanted and got 'wish and save'
+    ok  after the visit of parent-2, virtax's list: wanted and got 'parent-1=hibernated parent-2=running pupil-3=hibernated teacher-1=hibernated'
+            parent-1 had their pages after 553 ms
+    ok  parent-1 finds their wish and their save, back again: wanted and got 'wish and save'
+    ok  after the visit of parent-1, virtax's list: wanted and got 'parent-1=running parent-2=running pupil-3=hibernated teacher-1=hibernated'
+            pupil-3 had their pages after 461 ms
+    ok  pupil-3 finds their wish and their save, back again: wanted and got 'wish and save'
+    ok  after the visit of pupil-3, virtax's list: wanted and got 'parent-1=running parent-2=running pupil-3=running teacher-1=hibernated'
+            teacher-1 had their pages after 471 ms
+    ok  teacher-1 finds their wish and their save, back again: wanted and got 'wish and save'
+    ok  after the visit of teacher-1, virtax's list: wanted and got 'parent-1=running parent-2=running pupil-3=running teacher-1=running'
+            memory, all four are back, look 1: held 422170624, used 2944745472, stored 4227858432 bytes
+            memory, all four are back, look 2: held 422170624, used 2954035200, stored 4227858432 bytes
+            memory, all four are back, look 3: held 422174720, used 2956087296, stored 4227858432 bytes
+            memory, all four are back, look 4: held 422187008, used 2957119488, stored 4227858432 bytes
+            memory, all four are back, look 5: held 422199296, used 2957574144, stored 4227858432 bytes
+    ok  the memory was read five times, all four are back: wanted and got 'yes'
+== what is left (after 537 s)
+    ok  everybody has the machine from before: wanted and got 'parent-1=mch_f4c82bc4424f0147b7f4 parent-2=mch_8b23f8b9c39feca3ac1f pupil-3=mch_a7352493f579812dc6d6 teacher-1=mch_089a0b182628fdbad58b'
+    ok  at the end: every line of the people can be read: wanted and got '0'
+    ok  at the end: each of 6 answered saves is there once: wanted and got '0'
+    ok  at the end: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            held by machines and points: 365 MiB awake (365 to 365), 322 MiB asleep (322 to 322), 402 MiB back (402 to 402). It fell while they slept
+            used on the whole server: 2987 MiB awake (2982 to 2987), 2722 MiB asleep (2715 to 2746), 2819 MiB back (2808 to 2820). It fell while they slept
+            virtax's storage: 3264 MiB awake (3264 to 3264), 4032 MiB asleep (4032 to 4032), 4032 MiB back (4032 to 4032). It rose while they slept
+26 checks, 0 failed, 537 s
+all checks passed, everything removed
+
+ended with: 0

@@ -1,7 +1,7 @@
 //! The whole of `control` on the fakes, with a browser that only does what we tell it.
 
 use crate::http1::{Got, ask, between};
-use crate::room::{ANA, BEN, DOORMAN, doorman_limits, limits};
+use crate::room::{ANA, BEN, DOORMAN, TEACHER, doorman_limits, limits};
 use control::frame::SESSION_COOKIE;
 use control::router;
 use control::shell::data::DataEndpoint;
@@ -24,6 +24,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::version::{Approval, Sharing};
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -34,14 +35,14 @@ use yours_testkit::system::{FakeClock, FakeIds};
 
 /// `guests/hostile/full/pages/hostile.php` once more, for the fake machines, which run no PHP: `keep`
 /// keeps what it shows, and `kept` shows all that it has kept.
-struct Keeper {
+pub struct Keeper {
     doorman: SocketAddr,
     kept: Mutex<BTreeMap<MachineId, String>>,
 }
 
 /// The fake platform gives out 10.x.y.z. A program can call from 127.x.y.z, so that is what the doorman
 /// sees here.
-fn with_first(address: IpAddr, first: u8) -> Ipv4Addr {
+pub fn with_first(address: IpAddr, first: u8) -> Ipv4Addr {
     let IpAddr::V4(address) = address else {
         panic!("{address} is not an old address");
     };
@@ -120,20 +121,18 @@ async fn door() -> (TcpListener, SocketAddr) {
     (door, address)
 }
 
-/// Ana and Ben use the same hostile version. If it is shared, they also use the same machine.
-async fn version_for_both(
+/// Ana, Ben and their teacher use the same hostile version. If it is shared, they also use the same machine.
+async fn version_for_all(
     fleet: &FakeFleet,
     ledger: &FakeLedger,
     live: &FakeLive,
-    app: Keeper,
+    app: Arc<dyn GuestApp>,
     shared: bool,
 ) {
     let image = format!("class-app@sha256:{}", "a".repeat(64));
     let reference = ImageRef::new(image).unwrap();
     let source = AppSource::Image { reference };
-    fleet
-        .add_app(&source, Arc::new(app), Inside::default())
-        .unwrap();
+    fleet.add_app(&source, app, Inside::default()).unwrap();
     let release = release("release-1");
     let school = fleet.capture_school(&release).await.unwrap();
     let parent = fleet.build_base(&release, &source, &school).await.unwrap();
@@ -157,7 +156,7 @@ async fn version_for_both(
     } else {
         ledger.save_version(&record).await.unwrap();
     }
-    for name in [ANA, BEN] {
+    for name in [ANA, BEN, TEACHER] {
         let (person, now) = (person(name), school_time());
         let change = AccessChange::MoveTo(wish("hostile"));
         let changed = live.change_access(&World::Live, &person, &change, now);
@@ -174,6 +173,22 @@ async fn version_for_both(
 impl Town {
     /// `in_front` may put something in front of our own pages. It gets the host that a browser sees.
     pub async fn new(shared: bool, in_front: impl FnOnce(&mut Sites, &str)) -> Self {
+        let keeper = |doorman| -> Arc<dyn GuestApp> {
+            Arc::new(Keeper {
+                doorman,
+                kept: Mutex::default(),
+            })
+        };
+        Self::with(keeper, |_| {}, shared, in_front).await
+    }
+
+    /// `app` gets the address of the doorman.
+    pub async fn with(
+        app: impl FnOnce(SocketAddr) -> Arc<dyn GuestApp>,
+        change: impl FnOnce(&mut router::Settings),
+        shared: bool,
+        in_front: impl FnOnce(&mut Sites, &str),
+    ) -> Self {
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -181,11 +196,7 @@ impl Town {
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
         let ((public, public_at), (data, control), (doorman, doorman_at)) =
             (door().await, door().await, door().await);
-        let app = Keeper {
-            doorman: doorman_at,
-            kept: Mutex::default(),
-        };
-        version_for_both(&fleet, &ledger, &live, app, shared).await;
+        version_for_all(&fleet, &ledger, &live, app(doorman_at), shared).await;
         let key = Secret::new(DOORMAN.to_owned());
         let config = doorman::Config {
             control,
@@ -200,15 +211,19 @@ impl Town {
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(fleet),
+            connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
             workspace: platform.clone(),
             dialer: platform,
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock,
             ids: Arc::new(FakeIds::default()),
             ai: None,
         };
         let host = format!("localhost:{}", public_at.port());
-        let mounted = mount(ports, router::Settings::new("http", &host), vec![], [3; 32]).await;
+        let mut settings = router::Settings::new("http", &host);
+        change(&mut settings);
+        let mounted = mount(ports, settings, vec![], [3; 32]).await;
         let mut mounted = mounted.unwrap();
         in_front(&mut mounted.sites, &host);
         let public = Entrance {
@@ -217,7 +232,7 @@ impl Town {
         };
         let data = Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(key, mounted.access)),
+            site: Arc::new(DataEndpoint::new(key, mounted.access, None)),
         };
         Self {
             public: public_at,
@@ -258,6 +273,18 @@ impl Town {
         let page = self.get(&frame.address, path, &frame.cookie).await;
         assert_eq!(page.status, 200, "{}", page.body);
         page.body
+    }
+
+    /// Sends a form of the page in this frame, as the browser does.
+    pub async fn submits(&self, frame: &Frame, path: &str, body: &str) -> String {
+        let (host, cookie) = (&frame.address, &frame.cookie);
+        let request = format!(
+            "POST {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nOrigin: http://{host}\r\n\
+             Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n\
+             Content-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        self.sends(&request).await.body
     }
 
     pub async fn closes(self) {

@@ -1,0 +1,7 @@
+[
+  {
+    "from": "Deadline",
+    "to": "Due date and time",
+    "why": "It is the same field of the same form: until when the work has to be handed in. A day and a time are typed into it in the same way, in UTC, and both releases refuse one that is over already. Only its text is another one, so that it says that a time is needed too."
+  }
+]

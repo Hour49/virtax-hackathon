@@ -1,0 +1,39 @@
+<!-- "What you see": the real kill. One piece of the filmed take, 15 seconds, without a cut and with nothing of ours on it:
+     seconds 124.5 to 139.5 of kill.mp4 of the run kill-switch-2026-12-25-051828 (docs/DEMO.md has what is in it).
+     For its first 5.6 s the take is enlarged 1.9 times, to the part where the browser's page meets the terminal, so
+     that `kill -9` can be read on a small screen: Enter comes 2.4 s into the shot. From then on it stands whole.
+     The browser in it is not Mira's: it is the one of a parent who kept the old version, and the line of origin says so. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    /* the point of the take that stays where it is while the take is enlarged: its part from (480, 96) fills the window */
+    #kl-zoom {
+      width: 100%;
+      height: 100%;
+      transform-origin: 52.8% 18.8%;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="kill" data-width="1920" data-height="1080">
+    <div class="wt-take" id="kl-window">
+      <div id="kl-zoom">
+        <video id="kl-take" class="clip" src="assets/takes/kill.mp4" data-start="0" data-duration="15" data-media-start="124.5" data-track-index="1" muted playsinline></video>
+      </div>
+    </div>
+    <div class="wt-earth wt-floor"></div>
+    <div class="wt-origin">recorded · one piece of 15 seconds, nothing added, enlarged at first · run kill-switch-2026-12-25-051828 · the browser is another person’s</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      // The recording plays as it is. It begins close to the terminal, where the command is typed and sent 2.4 s into
+      // the shot, and goes back to the whole picture while the browser's error page stands (4.1 to 7.4 s).
+      tl.fromTo("#kl-zoom", { scale: 1.9 }, { scale: 1, duration: 1.3, ease: "power2.inOut" }, 4.3);
+      tl.set({}, {}, WT.length("kill"));
+      window.__timelines["kill"] = tl;
+    })();
+  </script>
+</template>

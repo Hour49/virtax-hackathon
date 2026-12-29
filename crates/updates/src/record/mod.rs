@@ -1,6 +1,7 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod counts;
 mod facts;
 mod kept;
 mod said;
@@ -13,20 +14,22 @@ pub use said::{compared, itself};
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
+use std::iter::zip;
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
-use world::{Request, World};
+use world::{Request, Side, World};
 use yours_core::Answer;
 use yours_core::formats::Route;
-use yours_core::formats::check::{Action, Check, Scene, Step};
+use yours_core::formats::check::{Action, Check, Scene, Step, Submit};
 use yours_core::formats::journey::{Journey, JourneyId, Source};
 use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::live::StoreError;
+use yours_core::ports::live::{Names, StoreError};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_core::serves;
 use yours_core::version::Verdict as Said;
 
 /// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
@@ -55,6 +58,8 @@ pub const FORM_ID: &str = "the-form-id-of-this-page";
 
 pub struct Outside {
     pub observations: Arc<dyn Observations>,
+    /// Whose name is whose in the school that the test worlds are copies of.
+    pub names: Arc<dyn Names>,
     pub clock: Arc<dyn Clock>,
     /// `compare::compare`. It has no input or output, so it is no port.
     pub compare: fn(&CompareInput) -> Comparison,
@@ -69,17 +74,25 @@ pub struct AppFacts {
     pub shared_parts: Vec<String>,
     /// As in `CompareInput`.
     pub known_pages: BTreeSet<String>,
+    /// As in `NewRelease`. Some of the known pages.
+    pub endless_pages: BTreeSet<String>,
 }
 
-/// So that a hostile version can't keep an update busy.
+/// So that a hostile version can't keep an update busy. Only the two `of_the_owner` are about no version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
-    /// In all journeys together.
+    /// In all journeys together, for the comparison of one version.
     pub steps: usize,
+    /// The same for the plain new app next to itself. There the checks of the owner and the journeys of everybody are
+    /// played, once for each update, and no version has a say in it.
+    pub steps_of_the_owner: usize,
     /// No request begins after it.
     pub time: Duration,
     /// Pages and style files, for each world.
     pub bytes: usize,
+    /// The same for the plain new app next to itself. Pages grow with what people save, and an app that is over it can't
+    /// be updated any more.
+    pub bytes_of_the_owner: usize,
     /// Style files of one page, with the imported ones.
     pub styles: usize,
 }
@@ -89,8 +102,10 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             steps: 400,
+            steps_of_the_owner: 2_000,
             time: Duration::from_mins(10),
             bytes: 32 * 1024 * 1024,
+            bytes_of_the_owner: 64 * 1024 * 1024,
             styles: 20,
         }
     }
@@ -113,6 +128,40 @@ pub struct Recorder {
     outside: Outside,
     app: AppFacts,
     limits: Limits,
+}
+
+impl AppFacts {
+    /// Could the plain new app be played next to itself, with these checks of its release? If not, no update can go to
+    /// it, and that is known before the update begins.
+    pub fn can_be_played(&self, checks: &[Check], limits: &Limits) -> Result<(), CheckError> {
+        self.steps_of_the_owner(checks, limits).map(|_| ())
+    }
+
+    /// The owner's checks and then all journeys: everybody uses the plain new app.
+    fn steps_of_the_owner<'a>(
+        &'a self,
+        checks: &'a [Check],
+        limits: &Limits,
+    ) -> Result<Vec<Planned<'a>>, CheckError> {
+        let mut steps = Vec::new();
+        for (number, check) in (1..).zip(checks) {
+            plan_check(
+                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
+                check,
+                &mut steps,
+            )?;
+        }
+        for journey in &self.journeys {
+            plan_journey(journey, &mut steps);
+        }
+        let (count, most) = (steps.len(), limits.steps_of_the_owner);
+        if count > most {
+            return Err(bad(&format!(
+                "the owner's checks and journeys have {count} steps together, and an update plays at most {most}"
+            )));
+        }
+        Ok(steps)
+    }
 }
 
 fn check_journeys(journeys: &[Journey]) -> Result<(), BadJourney> {
@@ -148,26 +197,28 @@ impl Recorder {
     /// fault.
     pub async fn record(&self, worlds: &Worlds<'_>) -> Result<CompareInput, CheckError> {
         let five = [
-            worlds.old,
-            worlds.old_again,
-            worlds.old_with_wish,
-            worlds.new,
-            worlds.new_with_wish,
+            (worlds.old, Side::Old),
+            (worlds.old_again, Side::Old),
+            (worlds.old_with_wish, Side::Old),
+            (worlds.new, Side::New),
+            (worlds.new_with_wish, Side::New),
         ];
-        if share_a_machine(&five) {
+        if share_a_machine(&five.map(|(world, _)| world)) {
             return Err(VisitError::NotATest.into());
         }
-        let mut steps = Vec::new();
-        plan_check(FROM_THE_CHECK, worlds.check, &mut steps)?;
-        let scenes = worlds.check.scenes.as_slice();
+        let mut steps = plan_both(worlds)?;
+        let scenes = worlds.old_check.scenes.as_slice();
         let not_in_it = |person: &&PersonId| scenes.iter().all(|scene| scene.person != **person);
         let others: Vec<_> = worlds.people.iter().filter(not_in_it).collect();
         let journeys = self.journeys_of(worlds.people);
         // Every step of the check can end at another page.
         self.if_not_too_many(steps.len() * (1 + others.len()) + journeys.len())?;
+        let people = self.people_of(worlds.old).await?;
 
         let begin = self.outside.clock.now();
-        let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        let mut five = five.map(|(world, side)| {
+            World::new(&self.outside, &self.limits, begin, (&world.app, side))
+        });
         let mut pages = Vec::new();
         for step in &steps {
             if let Some(page) = play(&mut five, step).await?.map(Action::Open)
@@ -186,7 +237,10 @@ impl Recorder {
         for step in &after {
             play(&mut five, step).await?;
         }
+        let by_the_check = typed(&steps).into_values().flatten().collect();
         steps.extend(after);
+        let mut typed = typed(&steps);
+        typed.insert(id, by_the_check);
         let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
             a,
@@ -200,6 +254,8 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people,
+            typed,
         })
     }
 
@@ -210,11 +266,34 @@ impl Recorder {
         if share_a_machine(&two) {
             return Err(VisitError::NotATest.into());
         }
-        let steps = self.steps_of_the_owner(&twice.release.owner_checks)?;
+        let checks = &twice.release.owner_checks;
+        let steps = self.app.steps_of_the_owner(checks, &self.limits)?;
         let begin = self.outside.clock.now();
-        let mut two = two.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        let limits = Limits {
+            bytes: self.limits.bytes_of_the_owner,
+            ..self.limits.clone()
+        };
+        let mut two =
+            two.map(|world| World::new(&self.outside, &limits, begin, (&world.app, Side::New)));
         for step in &steps {
             play(&mut two, step).await?;
+        }
+        // How near it came to its limits. The pages are the owner's own app on a copy, and only their size is said.
+        let seconds = self.outside.clock.now().since(begin);
+        tracing::info!(
+            steps = steps.len(),
+            seconds,
+            bytes = ?two.each_ref().map(World::bytes),
+            "the plain new app was recorded twice"
+        );
+        // A second time would take as long again, for ever, and nobody has lost anything by a stop here.
+        let done = two.iter().map(World::done).min().unwrap_or_default();
+        if done < steps.len() && seconds > limits.time.as_secs() {
+            return Err(bad(&format!(
+                "after {} minutes, only {done} of {} steps were done, and there is no more time",
+                limits.time.as_secs() / 60,
+                steps.len()
+            )));
         }
         let [first, second] = two.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
@@ -229,7 +308,45 @@ impl Recorder {
             // The new app has passed all of them, or nobody would look at it here.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people: BTreeMap::new(),
+            typed: BTreeMap::new(),
         })
+    }
+
+    /// All that is left to do with what `record` gives: the comparison, and the pages that the owner will see. It asks
+    /// nobody and stores nothing, and with large pages it takes a while. So call it where that blocks nobody.
+    pub fn judges(
+        &self,
+        input: &CompareInput,
+        people: &[PersonId],
+    ) -> Result<Compared, CheckError> {
+        let comparison = (self.outside.compare)(input);
+        counts::logs_a_failure(input, &comparison);
+        let mut compared = compared(input, &comparison)?;
+        if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
+            let journeys = self.app.journeys.iter();
+            let left = journeys.filter(|journey| !is_played(journey, people));
+            compared.not_seen.journeys = left.map(|journey| journey.id.clone()).collect();
+        }
+        Ok(compared)
+    }
+
+    /// The same for what `record_twice` gives.
+    pub fn judges_itself(&self, input: &CompareInput) -> Result<Itself, CheckError> {
+        itself(input, &(self.outside.compare)(input))
+    }
+
+    /// Everybody in the school that this world is a copy of. Without them the comparison would find no name that
+    /// is too much, and nobody would hear of it.
+    async fn people_of(&self, world: &TestWorld) -> Result<BTreeMap<PersonId, String>, CheckError> {
+        let world = serves::World::Test(world.id.clone());
+        let people = self.outside.names.names(&world).await;
+        let people = people.map_err(CheckError::NotBegun)?;
+        if people.is_empty() {
+            let why = "there is nobody in the school".to_owned();
+            return Err(CheckError::NotBegun(StoreError::Damaged { why }));
+        }
+        Ok(people)
     }
 
     /// Every step of the owner's journeys that these people can play alone, in order. Each scene begins with
@@ -244,29 +361,13 @@ impl Recorder {
         steps
     }
 
-    /// The same for the plain new app. Everybody uses it, so all journeys are played.
-    fn steps_of_the_owner<'a>(
-        &'a self,
-        checks: &'a [Check],
-    ) -> Result<Vec<Planned<'a>>, CheckError> {
-        let mut steps = Vec::new();
-        for (number, check) in (1..).zip(checks) {
-            plan_check(
-                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
-                check,
-                &mut steps,
-            )?;
-        }
-        for journey in &self.app.journeys {
-            plan_journey(journey, &mut steps);
-        }
-        self.if_not_too_many(steps.len())?;
-        Ok(steps)
-    }
-
-    fn if_not_too_many(&self, steps: usize) -> Result<(), CheckError> {
-        if steps > self.limits.steps {
-            return Err(bad("the journeys have too many steps"));
+    fn if_not_too_many(&self, count: usize) -> Result<(), CheckError> {
+        let most = self.limits.steps;
+        if count > most {
+            return Err(bad(&format!(
+                "the check of the wish and the journeys have {count} steps together, and at most {most} are played for a \
+                 version"
+            )));
         }
         Ok(())
     }
@@ -276,13 +377,7 @@ impl FourWay for Recorder {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let input = self.record(worlds).await?;
-            let mut compared = compared(&input, &(self.outside.compare)(&input))?;
-            if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
-                let journeys = self.app.journeys.iter();
-                let left = journeys.filter(|journey| !is_played(journey, worlds.people));
-                compared.not_seen.journeys = left.map(|journey| journey.id.clone()).collect();
-            }
-            Ok(compared)
+            self.judges(&input, worlds.people)
         })
     }
 
@@ -297,7 +392,7 @@ impl FourWay for Recorder {
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
         Box::pin(async move {
             let input = self.record_twice(twice).await?;
-            itself(&input, &(self.outside.compare)(&input))
+            self.judges_itself(&input)
         })
     }
 }
@@ -317,14 +412,68 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
     !all.into_iter().all(|machine| machines.insert(machine))
 }
 
+/// It is one step, also if the two releases call a label by two names. All else in it is the same.
 struct Planned<'a> {
     key: StepKey,
-    action: &'a Action,
+    old: &'a Action,
+    new: &'a Action,
+}
+
+impl Planned<'_> {
+    fn action(&self, side: Side) -> &Action {
+        match side {
+            Side::Old => self.old,
+            Side::New => self.new,
+        }
+    }
+}
+
+fn values(submit: &Submit) -> impl Iterator<Item = &String> {
+    submit.fields.as_slice().iter().map(|field| &field.value)
+}
+
+/// What we planned, and never what a version saved: it could save all names and then show them.
+fn typed(steps: &[Planned]) -> BTreeMap<JourneyId, Vec<String>> {
+    let mut typed = BTreeMap::<_, Vec<_>>::new();
+    for step in steps {
+        // Both releases get the same.
+        if let Action::Submit(submit) = step.new {
+            let words = typed.entry(step.key.journey.clone()).or_default();
+            words.extend(values(submit).cloned());
+        }
+    }
+    typed
 }
 
 fn bad(why: &str) -> CheckError {
     let why = why.to_owned();
     CheckError::BadCheck { why }
+}
+
+/// The check of the wish, as the old build has it and as the new one has it.
+fn plan_both<'a>(worlds: &Worlds<'a>) -> Result<Vec<Planned<'a>>, CheckError> {
+    let (mut steps, mut in_new) = (Vec::new(), Vec::new());
+    plan_check(FROM_THE_CHECK, worlds.old_check, &mut steps)?;
+    plan_check(FROM_THE_CHECK, worlds.new_check, &mut in_new)?;
+    // Otherwise one key would stand for two steps, and nobody could compare what they did.
+    if steps.len() != in_new.len() || !zip(&steps, &in_new).all(|(old, new)| is_one_step(old, new))
+    {
+        return Err(bad(
+            "the old build and the new one have checks with different steps",
+        ));
+    }
+    for (step, Planned { new, .. }) in zip(&mut steps, in_new) {
+        step.new = new;
+    }
+    Ok(steps)
+}
+
+fn is_one_step(old: &Planned, new: &Planned) -> bool {
+    let does_the_same = match (old.old, new.new) {
+        (Action::Submit(old), Action::Submit(new)) => values(old).eq(values(new)),
+        (old, new) => old == new,
+    };
+    old.key == new.key && does_the_same
 }
 
 /// What a check does. What it expects was looked at before, in a world of its own.
@@ -373,7 +522,11 @@ fn plan<'a>(
                 step,
                 person: person.clone(),
             };
-            steps.push(Planned { key, action });
+            steps.push(Planned {
+                key,
+                old: action,
+                new: action,
+            });
         }
     }
 }

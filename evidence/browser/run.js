@@ -12,8 +12,8 @@ const here = (path) => new URL(path, import.meta.url).pathname;
 const PARTS = { chromium: 2, firefox: 4 };
 /** These get out of no browser of ours even without protection, so they say nothing. */
 const SAY_NOTHING = { chromium: ["preconnect", "dns prefetch"], firefox: ["webrtc", "preconnect", "dns prefetch"] };
-// This only ends a run that hangs, and then as a failure. Nothing passes because time went by.
-const GIVE_UP_AFTER = 55_000;
+// This only ends a run that hangs, and then as a failure. Nothing passes because time went by. On a busy computer: PATIENCE=200.
+const GIVE_UP_AFTER = Number(process.env.PATIENCE ?? 55) * 1000;
 
 function expect(name, { ways, addresses }) {
   const wrong = [];
@@ -31,7 +31,7 @@ function expect(name, { ways, addresses }) {
     same(saves[`${host}, as the router sends them`], arrives, `a save on ${host}`);
     same(saves[`${host}, with no-referrer`], { opens: "200 app", origin: "null", arrived: 0 }, `no-referrer on ${host}`);
   }
-  same(saves["localhost, with SameSite=Strict"], { opens: "403 Refused" }, "Strict on localhost");
+  same(saves["localhost, with SameSite=Strict"], { opens: "403 NotOpen" }, "Strict on localhost");
   same(cookies.localhost, { kept: 0, "the next address": "200 app" }, "cookies for localhost");
   check(cookies["v.localhost"].kept > 100_000 && cookies["v.localhost"]["the next address"] === "431", "cookies for v.localhost lock nobody out");
   for (const [where, places] of Object.entries(storage)) {
@@ -51,7 +51,7 @@ const states = {};
 
 async function tryBrowser(name) {
   const parts = Array.from({ length: PARTS[name] }, (_, part) => WAYS.filter((_, i) => i % PARTS[name] === part));
-  const windows = await Promise.all([...parts, null].map(BROWSERS[name]));
+  const windows = await Promise.all([...parts, null].map(() => BROWSERS[name]()));
   const last = windows.at(-1);
   const others = async () => {
     const addresses = await tryAddresses(last);

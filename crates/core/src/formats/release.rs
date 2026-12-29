@@ -1,6 +1,8 @@
 //! What the owner hands in for a new release (`contracts/release`).
 
-use super::FormatOne;
+use super::check::{Check, not_null};
+use super::{FormatOne, Label};
+use crate::app::AppWord;
 use crate::ids::{Hash, PersonId, ReleaseId};
 use crate::text::{Few, checked_number, checked_text};
 use crate::time::TextTime;
@@ -43,10 +45,12 @@ checked_text! {
     MigrationId, "migration ID", |text| PersonId::new(text).is_ok();
     /// Which set of privacy rules a release uses.
     PolicyRevision, "policy revision", |text| PersonId::new(text).is_ok();
-    /// A version of the data contract, such as `class-app-v2`.
+    /// A version of the data contract of an app, such as `class-app-v2`.
     ContractName, "contract name", |text| {
-        text.strip_prefix("class-app-v").is_some_and(|number| {
-            !number.starts_with('0') && number.parse::<u16>().is_ok_and(|n| n > 0)
+        text.rsplit_once("-v").is_some_and(|(app, number)| {
+            AppWord::new(app).is_ok()
+                && number.starts_with(|c: char| matches!(c, '1'..='9'))
+                && number.parse::<u16>().is_ok()
         })
     };
     /// A field of a request, such as `about_pupil`.
@@ -102,6 +106,14 @@ pub struct Release {
     pub policy_revision: PolicyRevision,
     pub owner_checks: Few<Asset, 1, 100>,
     pub operation_renames: Few<Rename, 0, 100>,
+    /// `None`, and never an empty list. So there is one way to write a release without one, and its hash stays.
+    /// Only `Release::label_renames` hands them out.
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    label_renames: Option<Few<LabelRename, 1, 100>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,17 +141,11 @@ pub struct Asset {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DataContract {
-    pub name: AppName,
+    pub name: AppWord,
     pub version: ContractVersion,
     pub schema: Asset,
     /// Older contracts that old versions of the app may still use.
     pub keeps: Few<ContractVersion, 0, 20>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AppName {
-    #[serde(rename = "class-app")]
-    ClassApp,
 }
 
 /// An operation that has a new name in the new contract, or new names for its fields. Then the operation
@@ -159,6 +165,47 @@ pub struct Rename {
     /// value is a difference.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub new_fields: BTreeMap<FieldName, Value>,
+    pub reviewed_by: PersonId,
+    pub reviewed_at: TextTime,
+}
+
+/// What a `Rename` says, for the comparison. In an app package the contract says it itself (`was`), and nobody writes it
+/// into the release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenamedOperation {
+    pub from_contract: ContractName,
+    pub to_contract: ContractName,
+    pub from: OperationName,
+    pub to: OperationName,
+    pub kind: OperationKind,
+    /// As in `Rename`, and so are the new fields.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed_fields: BTreeMap<FieldName, FieldName>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub new_fields: BTreeMap<FieldName, Value>,
+}
+
+impl From<Rename> for RenamedOperation {
+    fn from(rename: Rename) -> Self {
+        Self {
+            from_contract: rename.from_contract,
+            to_contract: rename.to_contract,
+            from: rename.from,
+            to: rename.to,
+            kind: rename.kind,
+            renamed_fields: rename.renamed_fields,
+            new_fields: rename.new_fields,
+        }
+    }
+}
+
+/// A label that has another text than in the release before, such as the name of a field or the caption of a
+/// button. A person has read each one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LabelRename {
+    pub from: Label,
+    pub to: Label,
     pub reviewed_by: PersonId,
     pub reviewed_at: TextTime,
 }
@@ -274,6 +321,30 @@ pub enum ReleaseError {
         to: OperationName,
         why: RenameError,
     },
+    /// The owner reads this.
+    #[error("the label \"{from}\" is now \"{to}\", {why}")]
+    Label {
+        from: Label,
+        to: Label,
+        why: LabelError,
+    },
+}
+
+/// Why a renamed label can't be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum LabelError {
+    #[error("and another entry has one of these two texts")]
+    TextTwice,
+    #[error("but the app before has no label with the old text")]
+    UnknownLabel,
+    #[error("and the app has that label already")]
+    NotNew,
+    /// The owner's checks pass on the new app, so the label is still there.
+    #[error("but a check of the owner still looks for a label with the old text")]
+    StillLookedFor,
+    /// A wrong word in the new text would show only in the wishes, and look like their fault.
+    #[error("but no check of the owner needs a label with the new text")]
+    NotLookedFor,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -321,6 +392,46 @@ impl Release {
             })?;
         }
         Ok(release)
+    }
+}
+
+impl Release {
+    /// The labels that have another text now, if all of them can be used. There is no other way to them.
+    ///
+    /// `app` are the labels of the app in the release before (`contracts/check/app-names.json`), and
+    /// `owner_checks` are the documents that this manifest names.
+    pub fn label_renames(
+        &self,
+        app: &BTreeSet<Label>,
+        owner_checks: &[Check],
+    ) -> Result<&[LabelRename], ReleaseError> {
+        let Some(renames) = &self.label_renames else {
+            return Ok(&[]);
+        };
+        // The walk over the labels can change them, so it gets a copy.
+        let mut checks = owner_checks.to_vec();
+        let looked_for = checks.iter_mut().flat_map(Check::labels_looked_for);
+        let looked_for: BTreeSet<&Label> = looked_for.map(|label| &*label).collect();
+        let mut texts = BTreeSet::new();
+        for LabelRename { from, to, .. } in renames.as_slice() {
+            let why = if !app.contains(from) {
+                LabelError::UnknownLabel
+            } else if app.contains(to) {
+                LabelError::NotNew
+            } else if !(texts.insert(from) && texts.insert(to)) {
+                // A text on both sides was found above: the app has every old one, and no new one.
+                LabelError::TextTwice
+            } else if looked_for.contains(from) {
+                LabelError::StillLookedFor
+            } else if !looked_for.contains(to) {
+                LabelError::NotLookedFor
+            } else {
+                continue;
+            };
+            let (from, to) = (from.clone(), to.clone());
+            return Err(ReleaseError::Label { from, to, why });
+        }
+        Ok(renames.as_slice())
     }
 }
 

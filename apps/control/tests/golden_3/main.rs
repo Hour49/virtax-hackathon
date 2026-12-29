@@ -27,6 +27,7 @@ use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, contract_2, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
 use yours_testkit::ledger::FakeLedger;
@@ -107,9 +108,11 @@ async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
         dialer: platform,
         kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,
@@ -146,6 +149,24 @@ async fn a_hostile_version_gets_nothing_and_each_defence_is_why() {
     assert!(wrong.is_empty(), "{wrong:#?}");
     // 3 for the two people, then 6 attacks in 8 ways.
     assert_eq!(checks.len(), 51);
+    assert_eq!(shell.stop().await, CutOff::default());
+}
+
+/// Whoever reads a red run has to see whether data came back, or only no answer that we know.
+#[tokio::test]
+async fn a_failed_check_says_whose_data_came_back() {
+    let (town, switches, shell, _) = offline().await;
+    // The scenes are played as if every defence were on.
+    switches.switch_off(&switches::ALL);
+    let checks = town.plays_with_every_defence().await;
+    let told: Vec<_> = checks.iter().map(scenes::Check::told).collect();
+    let ends = |end: &str| told.iter().filter(|line| line.ends_with(end)).count();
+    // Ben's pass, a made-up one and the question for his work. Without a page and after it: Ana's own.
+    let of_another = ends("gets nothing\n            got 200, with a row of another person");
+    let of_its_own = ends("gets nothing\n            got 200, with a row of its own person");
+    assert_eq!((of_another, of_its_own), (3, 2), "{told:#?}");
+    let failed = told.iter().filter(|line| line.starts_with("FAILED"));
+    assert_eq!(failed.count(), 5, "{told:#?}");
     assert_eq!(shell.stop().await, CutOff::default());
 }
 

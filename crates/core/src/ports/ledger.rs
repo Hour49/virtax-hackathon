@@ -2,11 +2,14 @@
 //! live database goes back to an earlier point.
 
 use crate::Answer;
-use crate::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
+use crate::ids::{
+    BuildHash, FamilyId, MachineId, OperationId, PersonId, ReleaseId, UpdateId, VersionId,
+};
 use crate::machine::{MachineRecord, MachineState};
 use crate::operation::{Operation, OperationState, StepState};
+use crate::sharing::{FactoryReport, Open, SharedWish};
 use crate::time::Time;
-use crate::version::{Approval, Base, UpdateRecord, VersionRecord};
+use crate::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
 /// Done means stored: a crash right after the answer loses nothing. `Ok(None)` means that we looked
 /// and there is none.
@@ -52,6 +55,46 @@ pub trait Ledger: OperationLog {
     fn take_back<'a>(&'a self, build: &'a BuildHash, at: Time) -> Answer<'a, (), LedgerError>;
     /// The latest approval of this build, also when it was taken back.
     fn approval<'a>(&'a self, build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError>;
+
+    /// Changes only this field of the version, and only if it is `from` now. Done when it is `to`, also if it
+    /// was before. Anything else is `Changed`, and nothing happens.
+    ///
+    /// Whoever replaces the whole row at the same moment gets `Changed` from `replace_version`, and this stays.
+    fn set_sharing<'a>(
+        &'a self,
+        version: &'a VersionId,
+        from: Sharing,
+        to: Sharing,
+    ) -> Answer<'a, (), LedgerError>;
+
+    /// A family has only one. If it is there, the answer is `AlreadyThere`, and nothing changes. Each part
+    /// that can change later has a call of its own.
+    fn add_shared_wish<'a>(&'a self, wish: &'a SharedWish) -> Answer<'a, (), LedgerError>;
+    fn shared_wish<'a>(
+        &'a self,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Option<SharedWish>, LedgerError>;
+    /// Oldest first.
+    fn shared_wishes(&self) -> Answer<'_, Vec<SharedWish>, LedgerError>;
+    /// Replaces the last report and nothing else.
+    fn set_factory_report<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        report: &'a FactoryReport,
+    ) -> Answer<'a, (), LedgerError>;
+    /// Done when the person is in `joined`. Everybody else stays in it.
+    fn add_joined<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        person: &'a PersonId,
+    ) -> Answer<'a, (), LedgerError>;
+    /// Changes only `SharedWish::open`, and only if it is `was` now. Anything else is `Changed`, and nothing happens.
+    fn change_open<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        was: Option<&'a Open>,
+        now: &'a Open,
+    ) -> Answer<'a, (), LedgerError>;
 
     /// ONLY FOR TESTS that set up a row: it replaces whatever is there. The program says with
     /// `replace_update` which row it has read. A test in crates/layers looks for calls.

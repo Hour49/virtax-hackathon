@@ -1,5 +1,7 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
+mod ended;
+mod have_read;
 mod look;
 pub mod shown;
 mod words;
@@ -34,11 +36,29 @@ pub const GO_ON: &str = "/updates/go-on";
 pub const LOOK: &str = "/updates/look";
 /// `POST` with the field `VERSION`: the new page is fine.
 pub const FINE: &str = "/updates/fine";
+/// The same, and in place of it if something of the question could not be shown: the yes is to that too.
+pub const FINE_UNSEEN: &str = "/updates/fine-unseen";
 /// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left. Not if its check
 /// proves nothing: another build has the same one.
 pub const NOT_FINE: &str = "/updates/not-fine";
+/// `POST`: the owner has read which wishes nobody has seen with live data (`NotSeen::check_step`). One button for the whole
+/// list that was shown.
+pub const HAVE_READ: &str = "/updates/have-read";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// The button of `FINE_UNSEEN`.
+pub const YES_UNSEEN: &str = "Yes, also to what I have not seen";
+/// In the list, after such a yes.
+pub const SAID_YES_UNSEEN: &str = "The owner said yes, also to pages that could not be shown.";
+/// What they read there if the question is only about the check of the wish.
+pub const NO_PAGE: &str = "The comparison found no page that looks different.";
+/// At each pair with a step that reads a list in smaller pieces, because no page shows that.
+pub const IN_PIECES: &str = "The two pages can look the same. This version reads a list in smaller pieces now, so please look \
+                             if anything is missing.";
+/// At the top, after "it looks different": also if nobody knows which of the two it is.
+pub const OR_IN_PIECES: &str = ", or it reads a list in smaller pieces";
+/// Over the places of what could not be shown. If a list is read in smaller pieces there, that page can look the same.
+pub const WHAT_ELSE: &str = "What else is different";
 /// The field with the ID of the version that people use now.
 pub const VERSION: &str = "version";
 /// The field with the ID of the release.
@@ -110,12 +130,14 @@ impl UpdatePages {
         };
         let Some(update) = rows.open() else {
             let begin = button(BEGIN, "Begin");
-            let main = words::nothing_open(&rows.all, &begin);
+            let mut main = words::nothing_open(&rows.all, &begin);
+            main += &ended::list(&*self.outside.ledger).await;
             return self.says(session, Says::Fine, "Updates", &main, None);
         };
         let versions = self.versions(update).await;
         let now = self.outside.clock.now();
         let mut main = words::going_on(update, &standing, versions.as_ref(), now);
+        main += &self.to_read(session, update, &standing, versions.as_ref());
         if update.state == UpdateState::Migrated
             && matches!(standing, Standing::WaitsForOwner { .. })
         {
@@ -218,7 +240,10 @@ impl Site for UpdatePages {
             let path = request.uri().path();
             let button = match (request.method(), path) {
                 (&Method::GET, UPDATES | LOOK) => None,
-                (&Method::POST, BEGIN | STOP | GO_ON | FINE | NOT_FINE) => Some(path),
+                (
+                    &Method::POST,
+                    BEGIN | STOP | GO_ON | FINE | FINE_UNSEEN | NOT_FINE | HAVE_READ,
+                ) => Some(path),
                 _ => return frame.manage_has_no_such_page(),
             };
             // Before anything is read, so nobody else can tell that there is such a page.
@@ -232,9 +257,10 @@ impl Site for UpdatePages {
             match button {
                 None if path == LOOK => self.look(&request, &session, &rows).await,
                 None => self.page(&session, &rows).await,
-                Some(button @ (FINE | NOT_FINE)) => {
+                Some(button @ (FINE | FINE_UNSEEN | NOT_FINE)) => {
                     self.answers(&request, &session, &rows, button).await
                 }
+                Some(HAVE_READ) => self.have_read(&request, &session, &rows).await,
                 Some(button) => self.press(&request, &session, &rows, button).await,
             }
         })

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::kept_pages::KeptPages;
 use yours_testkit::build::{release, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
@@ -30,6 +31,7 @@ async fn program() -> Mounted {
     let pages = Arc::new(FakeKeptPages::default());
     pages.keep(&kept(1)).await.unwrap();
     let ports = Ports {
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         live: live.clone(),
         release: live,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
@@ -38,6 +40,7 @@ async fn program() -> Mounted {
         workspace: platform.clone(),
         dialer: platform,
         kept: pages,
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,

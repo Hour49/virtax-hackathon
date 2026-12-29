@@ -1,0 +1,23 @@
+1798484435142 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798484435148 app.localhost:18180 POST /sign-in: HTTP/1.1 303 See Other
+1798484435161 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798484435161 manage.localhost:18180 GET /updates: HTTP/1.1 303 See Other
+1798484435163 app.localhost:18180 GET /_hand-over?to=manage&ask=8e6b522a6166f1ea048f48dd61616afcddc3b8ffbe0af11112438b413525a9ab: HTTP/1.1 303 See Other
+1798484435163 manage.localhost:18180 GET /_session?: HTTP/1.1 303 See Other
+1798484435166 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798484435179 manage.localhost:18180 POST /updates/begin: HTTP/1.1 303 See Other
+1798484435182 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798484539546 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798484539550 app.localhost:18180 POST /sign-in: HTTP/1.1 303 See Other
+1798484539562 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798484539562 manage.localhost:18180 GET /updates: HTTP/1.1 303 See Other
+1798484539565 app.localhost:18180 GET /_hand-over?to=manage&ask=2350d622cf2314894e5868ec80af01829b66ee10a347160306f345dd842055cf: HTTP/1.1 303 See Other
+1798484539565 manage.localhost:18180 GET /_session?: HTTP/1.1 303 See Other
+1798484539571 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798484539577 manage.localhost:18180 GET /updates/look?version=36b28a95b55f2fa59115badc01b657f6: HTTP/1.1 200 OK
+1798484539577 6146f0d8a97a840f3c8e8ab983c6e2eb.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798484539578 6146f0d8a97a840f3c8e8ab983c6e2eb.localhost:18180 GET /missed-deadlines: HTTP/1.1 200 OK
+1798484539578 144c187be09a2c7984a1545f8288317c.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798484539578 144c187be09a2c7984a1545f8288317c.localhost:18180 GET /missed-deadlines: HTTP/1.1 200 OK
+1798484539588 manage.localhost:18180 POST /updates/fine: HTTP/1.1 303 See Other
+1798484539594 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK

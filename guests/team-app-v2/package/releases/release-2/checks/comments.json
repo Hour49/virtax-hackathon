@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/task?id=24"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send comment"
+            },
+            "fields": [
+              {
+                "label": "Your comment",
+                "value": "We measured it again at noon."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Comments"
+            },
+            "contains": "We measured it again at noon."
+          }
+        }
+      ]
+    },
+    {
+      "as": "gustav-brandt-olsen",
+      "steps": [
+        {
+          "open": "/task?id=24"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Comments"
+            },
+            "contains": "We measured it again at noon."
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save state"
+            },
+            "fields": [
+              {
+                "label": "State",
+                "value": "Done"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Done"
+            },
+            "contains": "Measure the north gate again"
+          }
+        }
+      ]
+    },
+    {
+      "as": "vera-lockridge",
+      "steps": [
+        {
+          "open": "/task?id=24"
+        },
+        {
+          "expect_status": 404
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "We measured it again at noon."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 //! answer depends on stay as they are until the save has ended.
 
 use super::pool::{Param, Tx, damaged, get, number};
+use std::collections::BTreeMap;
 use yours_core::access::{Refusal, Role};
 use yours_core::formats::class_app_v1::{NewMessage, Write};
 use yours_core::ids::PersonId;
@@ -21,6 +22,20 @@ pub async fn look(tx: &Tx, person: &PersonId) -> Result<Option<Role>, StoreError
     let sql = "SELECT role FROM people WHERE id = $1";
     let row = tx.row("role", sql, &[&person.as_str()]).await?;
     row.map(|row| role(get(&row, "role")?)).transpose()
+}
+
+/// Everybody in the school. An error says nothing about whom it is about, because it ends up in the log.
+pub async fn names(tx: &Tx) -> Result<BTreeMap<PersonId, String>, StoreError> {
+    let rows = tx.rows("names", "SELECT id, name FROM people", &[]).await?;
+    if rows.is_empty() {
+        return Err(damaged("there is nobody in the school"));
+    }
+    let names = rows.iter().map(|row| {
+        let id = PersonId::new(get::<String>(row, "id")?);
+        let id = id.map_err(|_| damaged("a person has an ID that is none"))?;
+        Ok((id, get(row, "name")?))
+    });
+    names.collect()
 }
 
 /// Is there such a row? The SQL locks what it finds.
@@ -76,7 +91,7 @@ async fn may_send(tx: &Tx, who: &str, role: Role, new: &NewMessage) -> Result<bo
             Ok(teaches(tx, who, about).await?
                 && (to == about || holds(tx, sql, &[&to, &about]).await?))
         }
-        Role::Parent => Ok(false),
+        Role::Parent | Role::Of(_) => Ok(false),
     }
 }
 

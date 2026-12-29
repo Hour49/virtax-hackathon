@@ -6,22 +6,30 @@ pub mod facts;
 mod installation;
 pub mod kept_pages;
 pub mod live;
+#[cfg(feature = "offline")]
 mod offline;
+pub mod offline_command;
+pub mod package;
 mod passes;
-mod people;
 pub mod recovering;
 pub mod releases;
+pub mod school;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, StartSteps};
+use self::package::{AppPackage, Hosted, check_runner};
+use self::releases::NamesOfToday;
+use crate::frame::{self, Frame, Pages, Place, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
+use crate::manage::shared::SharedPages;
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
 use crate::manage::wishes::no_ai::NoAi;
+use crate::manage::wishes::panel::AroundTheApp;
 use crate::manage::wishes::work::{self, Settling, Wishing};
 use crate::manage::wishes::{self, Wishes};
 use crate::router::{self, Router};
+use crate::shell::data::DataEndpoint;
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
@@ -29,14 +37,14 @@ use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Method, Request, Response};
-use people::invented_people;
 use std::fmt::Display;
 use std::path::PathBuf;
 use std::sync::Arc;
 use yours_access::Access;
-use yours_checks::run::Runner as CheckRunner;
+use yours_core::app::Contracts;
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::kept_pages::KeptPages;
@@ -46,10 +54,12 @@ use yours_core::ports::model::Model;
 use yours_core::ports::platform::Capacity;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
-use yours_core::ports::updates::OpenYeses;
+use yours_core::ports::updates::{OpenYeses, Releases};
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
-use yours_testkit::school::School;
+use yours_core::time::Time;
+use yours_sharing::joins;
+use yours_sharing::openings::Openings;
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
 use yours_wishes::accept::{self, Trials};
@@ -61,10 +71,14 @@ pub struct Ports {
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
     pub fleet: Arc<dyn Fleet>,
+    /// Which machine's database `live` and `release` use for each world.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
     pub kept: Arc<dyn KeptPages>,
+    /// The owner's checks of the live release also run on each new wish.
+    pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
     /// The one of the whole program, or two could work on the same operation.
@@ -95,6 +109,9 @@ impl Ai {
 pub struct Mounted {
     pub access: Arc<Access>,
     pub sites: Sites,
+    /// Our page around the app. Whoever answers something before a site does, learns here who asks, and answers in the look of
+    /// all our pages.
+    pub frame: Arc<Frame>,
     /// The router's gate, for the switch of an update.
     pub gate: Arc<dyn PageGate>,
     pub work: Vec<Arc<dyn Work>>,
@@ -111,11 +128,13 @@ pub struct Mounted {
     for_owner: ForOwner,
 }
 
-/// What the owner's pages work with. They open in `connect_updates`.
+/// What our pages work with. Those of the owner open in `connect_updates`.
 struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    openings: Arc<Openings>,
+    live: Arc<dyn LiveStore>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
     kept: Arc<dyn KeptPages>,
@@ -124,10 +143,24 @@ struct ForOwner {
 }
 
 impl ForOwner {
+    /// `app.<host>` or `try.<host>`, with the widget.
+    fn around_the_app(&self, place: Place) -> Arc<AroundTheApp> {
+        Arc::new(AroundTheApp {
+            frame: self.frame.clone(),
+            wishes: self.wishes.clone(),
+            place,
+        })
+    }
+
     fn site(&self, owners: Option<OwnersPages>) -> Arc<ManagePages> {
         Arc::new(ManagePages {
             frame: self.frame.clone(),
             wishes: self.wishes.clone(),
+            shared: SharedPages {
+                frame: self.frame.clone(),
+                openings: self.openings.clone(),
+                wishes: self.wishes.clone(),
+            },
             owners,
         })
     }
@@ -152,6 +185,7 @@ impl Mounted {
             ledger: its.ledger.clone(),
             release: its.release.clone(),
             capacity,
+            people: Arc::new(map::InUse(its.live.clone())),
             results: Some(updates.clone()),
             clock: its.clock.clone(),
         };
@@ -181,7 +215,18 @@ pub async fn mount(
     owners: Vec<PersonId>,
     pass_key: [u8; 32],
 ) -> Result<Mounted, WiringError> {
-    mount_with(ports, router, owners, pass_key, None).await
+    mounted(ports, router, owners, pass_key, None, None).await
+}
+
+/// The same for the app of a package. `None`: the class app.
+pub async fn mount_app(
+    ports: Ports,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+    pass_key: [u8; 32],
+    app: Option<Hosted>,
+) -> Result<Mounted, WiringError> {
+    mounted(ports, router, owners, pass_key, None, app).await
 }
 
 /// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
@@ -192,19 +237,28 @@ pub async fn mount_with(
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
-    let access = access(&ports, pass_key);
-    let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
-    pages.owners.clone_from(&owners);
-    pages.sentence = sentence;
-    pages.has_ai = ports.ai.is_some();
-    let observations = visits_to_test_worlds(&ports, access.clone());
+    mounted(ports, router, owners, pass_key, sentence, None).await
+}
+
+async fn mounted(
+    ports: Ports,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+    app: Option<Hosted>,
+) -> Result<Mounted, WiringError> {
+    let access = access(&ports, pass_key, app.as_ref());
+    let package = app.map(|app| app.package);
+    let (people, now) = invented(package.as_deref())?;
+    let mut pages = of_the_frame(&router, people, &owners);
+    (pages.sentence, pages.has_ai) = (sentence, ports.ai.is_some());
+    let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
-    let made = Made::new(&ports, observations.clone())?;
+    let made = Made::new(&ports, observations.clone(), package)?;
     made.write_down_yeses().await;
-    let (kept, shown_at) = (
-        ports.kept.clone(),
-        shown::Settings::new(&router.scheme, &router.host),
-    );
+    let kept = ports.kept.clone();
+    let shown_at = shown::Settings::new(&router.scheme, &router.host);
     let outside = around_the_router(ports, access.clone());
     let release = outside.release.clone();
     let router = Arc::new(Router::start(outside.clone(), router).await);
@@ -217,10 +271,13 @@ pub async fn mount_with(
         ids: outside.ids,
     };
     let frame = Arc::new(Frame::new(outside.clone(), pages));
+    let openings = openings(&outside, release.clone(), owners.clone());
     let for_owner = ForOwner {
         owners,
-        wishes: Arc::new(made.pages(frame.clone(), &outside)),
+        wishes: Arc::new(made.pages(frame.clone(), &outside, openings.clone())),
+        openings,
         frame: frame.clone(),
+        live: outside.live,
         ledger: outside.ledger,
         release,
         kept,
@@ -230,11 +287,12 @@ pub async fn mount_with(
     Ok(Mounted {
         access,
         sites: Sites {
-            app: frame.clone(),
-            trial: frame,
+            app: for_owner.around_the_app(Place::App),
+            trial: for_owner.around_the_app(Place::Try),
             manage: for_owner.site(None),
             views: shown.clone(),
         },
+        frame: for_owner.frame.clone(),
         gate: router,
         work: vec![
             Arc::new(jobs),
@@ -248,6 +306,40 @@ pub async fn mount_with(
         trials: made.trials,
         for_owner,
     })
+}
+
+fn of_the_frame(
+    router: &router::Settings,
+    people: Vec<TestPerson>,
+    owners: &[PersonId],
+) -> frame::Settings {
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
+    pages.owners = owners.to_vec();
+    pages
+}
+
+/// Others use a change that one person has kept (spec 13).
+fn openings(
+    outside: &frame::Outside,
+    release: Arc<dyn ReleaseState>,
+    owners: Vec<PersonId>,
+) -> Arc<Openings> {
+    let ports = joins::Ports {
+        store: outside.live.clone(),
+        release,
+        ledger: outside.ledger.clone(),
+        clock: outside.clock.clone(),
+    };
+    Arc::new(Openings::new(ports, owners))
+}
+
+/// Whom a visitor can choose, and the time of the test worlds.
+fn invented(package: Option<&AppPackage>) -> Result<(Vec<TestPerson>, Time), WiringError> {
+    if let Some(package) = package {
+        return Ok((package.people(), package.now()));
+    }
+    let school = school::invented().map_err(|why| WiringError::School(why.to_string()))?;
+    Ok((school.people, school.now))
 }
 
 fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
@@ -264,18 +356,23 @@ fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
     }
 }
 
-fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
-    Arc::new(Access::new(
+fn access(ports: &Ports, pass_key: [u8; 32], app: Option<&Hosted>) -> Arc<Access> {
+    let access = Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
         ports.ledger.clone(),
         ports.live.clone(),
         vec![],
-    ))
+    );
+    Arc::new(match app {
+        Some(app) => access.with_app(app.store.clone()),
+        None => access,
+    })
 }
 
-/// `access` is the one of the data endpoint, or every page would be refused.
-fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
+/// `access` is the one of the data endpoint, or every page would be refused. Every test world has the time of the
+/// invented data.
+fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>, fixed_time: Time) -> Arc<Visits> {
     let outside = visits::Outside {
         live: ports.live.clone(),
         release: ports.release.clone(),
@@ -285,8 +382,6 @@ fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
         clock: ports.clock.clone(),
         ids: ports.ids.clone(),
     };
-    // Every test world has the time of the invented school.
-    let fixed_time = School::invented().now.0;
     Arc::new(Visits::new(outside, visits::Settings::new(fixed_time)))
 }
 
@@ -296,14 +391,35 @@ struct Made {
     rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
+    names: Arc<NamesOfToday>,
     has_ai: bool,
     note: Option<String>,
 }
 
+fn builder(
+    ports: build::Ports,
+    settings: build::Settings,
+    package: Option<&AppPackage>,
+) -> Result<Builder, WiringError> {
+    let builder = match package {
+        Some(package) => {
+            let (first, next) = package.for_questions();
+            Builder::for_package(ports, settings, first, next)
+        }
+        None => Builder::new(ports, settings),
+    };
+    builder.map_err(|error| not_connected("the wish builder")(&error))
+}
+
 impl Made {
-    fn new(ports: &Ports, observations: Arc<dyn Observations>) -> Result<Self, WiringError> {
-        let checks = CheckRunner::new(observations);
-        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+    fn new(
+        ports: &Ports,
+        observations: Arc<dyn Observations>,
+        package: Option<Arc<AppPackage>>,
+    ) -> Result<Self, WiringError> {
+        let names = Arc::new(NamesOfToday::new(ports, package.clone()));
+        let package = package.as_deref();
+        let checks = check_runner(package, observations)?;
         let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {
             Some(ai) => (ai.model.clone(), ai.settings.clone(), ai.at_once),
             None => {
@@ -318,17 +434,17 @@ impl Made {
             model,
             checks: Arc::new(checks),
             fleet: ports.fleet.clone(),
+            connections: ports.connections.clone(),
             workspace: ports.workspace.clone(),
             dialer: ports.dialer.clone(),
             store: ports.live.clone(),
             release: ports.release.clone(),
             ledger: ports.ledger.clone(),
+            releases: ports.releases.clone(),
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };
-        let builder = Builder::new(of_builder, settings);
-        let builder = builder.map_err(|error| not_connected("the wish builder")(&error))?;
-        let builder = Arc::new(builder);
+        let builder = Arc::new(builder(of_builder, settings, package)?);
         let of_trials = accept::Ports {
             fleet: ports.fleet.clone(),
             workspace: ports.workspace.clone(),
@@ -354,6 +470,7 @@ impl Made {
             rebuild,
             trials,
             wishing: Arc::new(wishing),
+            names,
             has_ai: ports.ai.is_some(),
             note: ports.ai.as_ref().and_then(|ai| ai.note.clone()),
         })
@@ -367,7 +484,12 @@ impl Made {
         }
     }
 
-    fn pages(&self, frame: Arc<Frame>, outside: &frame::Outside) -> Wishes {
+    fn pages(
+        &self,
+        frame: Arc<Frame>,
+        outside: &frame::Outside,
+        openings: Arc<Openings>,
+    ) -> Wishes {
         Wishes::new(wishes::Parts {
             frame,
             live: outside.live.clone(),
@@ -376,7 +498,9 @@ impl Made {
             ids: outside.ids.clone(),
             builder: self.builder.clone(),
             trials: self.trials.clone(),
+            openings,
             wishing: self.wishing.clone(),
+            names: self.names.clone(),
             has_ai: self.has_ai,
             note: self.note.clone(),
         })
@@ -418,7 +542,24 @@ pub struct Parts {
     pub owners_update: Option<Arc<OwnersUpdate>>,
     /// The program's own connection, only to read through it, so that nobody opens the file a second time.
     pub ledger: Arc<dyn Ledger>,
-    pub doorman_key: Secret<String>,
+    /// These two only through `data_endpoint`, so that no program can forget the second one.
+    doorman_key: Secret<String>,
+    /// What the data endpoint speaks. `None`: the class app.
+    contracts: Option<Contracts>,
+}
+
+impl Parts {
+    /// Where the doorman brings the questions of the apps. The product, the programs of the live runs and their
+    /// rehearsals all take this one.
+    pub fn data_endpoint(&self) -> DataEndpoint {
+        let (key, access) = (self.doorman_key.clone(), self.access.clone());
+        DataEndpoint::new(key, access, self.contracts.clone())
+    }
+
+    /// What the doorman has to say.
+    pub fn doorman_key(&self) -> &Secret<String> {
+        &self.doorman_key
+    }
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
@@ -438,6 +579,13 @@ pub enum WiringError {
         file.display(), lock.display()
     )]
     LedgerInUse { file: PathBuf, lock: PathBuf },
+    #[error(
+        "the ledger {} is from an older control, and so are its databases. This one can't read them, and has changed \
+         nothing. Go on with the older control, or begin again without the old data: name a new file in \
+         `ledger_file` and start first-database.",
+        file.display()
+    )]
+    OldLedger { file: PathBuf },
     #[error("cannot lock the ledger {}: {why}", file.display())]
     LedgerNotLocked { file: PathBuf, why: String },
     /// Only the image of the first release is in the settings.
@@ -453,6 +601,23 @@ pub enum WiringError {
     Randomness,
     #[error("invalid offline seed")]
     OfflineSeed,
+    #[error("contracts/seed.json can't be read: {0}")]
+    School(String),
+    #[error("the app package (setting `package`) can't be used: {}: {why}", file.display())]
+    Package { file: PathBuf, why: String },
+    #[error(
+        "the live database has the tables of a contract.json that isn't in the app package any more (setting `package`). Put \
+         the old file back. The next contract of an app comes in a folder of its own, behind the others."
+    )]
+    OtherContract,
+    #[error(
+        "{release} is live and has a later contract than the first one, and the folder of the releases (setting `releases`) \
+         doesn't have it. Put it back."
+    )]
+    ReleaseGone { release: ReleaseId },
+    /// It was built without the feature `offline`.
+    #[error("this program has no fakes in it, so it can't run the offline profile")]
+    NoFakes,
 }
 
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
@@ -463,9 +628,13 @@ pub async fn connect(
     steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
     match &settings.outside {
+        #[cfg(not(feature = "offline"))]
+        Outside::Fakes => Err(WiringError::NoFakes),
+        #[cfg(feature = "offline")]
         Outside::Fakes => {
             let owners = settings.owners.clone();
-            offline::connect(visitors(settings, port), owners, settings.school).await
+            let package = AppPackage::read_all(&settings.package)?.map(Arc::new);
+            offline::connect(visitors(settings, port), owners, settings.school, package).await
         }
         Outside::Real(real) => {
             let owners = settings.owners.clone();
@@ -482,6 +651,7 @@ fn random() -> Result<[u8; 32], WiringError> {
 struct ManagePages {
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    shared: SharedPages,
     owners: Option<OwnersPages>,
 }
 
@@ -511,6 +681,11 @@ impl Site for ManagePages {
                     Err(answer) => Err(answer),
                 };
                 return signed_out.unwrap_or_else(|answer| *answer);
+            }
+            if let Ok(session) = &session
+                && let Some(answer) = self.shared.answer(&request, session).await
+            {
+                return answer;
             }
             self.wishes.answer(&request, session).await
         })

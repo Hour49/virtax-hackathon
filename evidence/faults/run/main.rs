@@ -4,6 +4,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[allow(dead_code)]
+#[path = "../../../crates/updates/tests/past_us/kept.rs"]
+mod kept;
+#[allow(dead_code)]
 #[path = "../../../crates/updates/tests/run/outside.rs"]
 mod outside;
 mod says;
@@ -16,6 +19,7 @@ use serde::Deserialize;
 use stage::Stage;
 use std::path::PathBuf;
 use yours_core::formats::check::Check;
+use yours_core::formats::release::LabelRename;
 use yours_core::ids::PersonId;
 use yours_testkit::school::Extra;
 
@@ -24,8 +28,10 @@ use yours_testkit::school::Extra;
 pub struct Line {
     pub id: String,
     pub wish: u8,
-    /// `None`: the wish has none.
+    /// The frozen one. `None`: the wish has none.
     pub check: Option<Check>,
+    /// The labels that have a new text in release 2. Whose entries these are, `versions.py` decides.
+    pub label_renames: Vec<LabelRename>,
     /// Whoever made the wish, by the rule in `versions.py`.
     pub author: PersonId,
     pub old: String,

@@ -7,18 +7,22 @@
     clippy::indexing_slicing
 )]
 
+mod doors;
 mod failures;
 #[path = "../run/held.rs"]
 mod held;
 #[path = "../run/held_fleet.rs"]
 mod held_fleet;
 mod itself;
+mod nobody_there;
 #[path = "../run/outside.rs"]
 mod outside;
 mod page_text;
 mod proves;
+mod results;
 mod returns;
 mod silent;
+mod since;
 #[path = "../run/stage.rs"]
 mod stage;
 #[path = "../run/turnstile.rs"]
@@ -91,7 +95,10 @@ fn the_comparison_gets_the_release_that_is_tested() {
     let example = std::fs::read(example).unwrap();
     let example: Release = serde_json::from_slice(&example).unwrap();
     let new = NewRelease {
-        renames: example.operation_renames.as_slice().to_vec(),
+        renames: Vec::from(example.operation_renames.clone())
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         ..run(stage.releases.release(&release(NEW))).unwrap()
     };
     assert!(!new.renames.is_empty());

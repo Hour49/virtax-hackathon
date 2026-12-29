@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod files;
+mod labels;
 mod stage;
 
 use control::wiring::releases::ReleaseFolder;
@@ -29,7 +30,14 @@ async fn a_release_comes_whole_and_in_order() {
     assert_eq!(json!(read.owner_checks), json!(checks));
     assert_eq!(json!(read.contract), json!(2));
     assert_eq!(json!(read.keeps), json!([1]));
-    assert_eq!(json!(read.renames), draft.manifest["operation_renames"]);
+    // Who has read them stays in the release: the comparison asks nobody.
+    let mut renames = draft.manifest["operation_renames"].clone();
+    for rename in renames.as_array_mut().unwrap() {
+        let rename = rename.as_object_mut().unwrap();
+        let review = ["reviewed_by", "reviewed_at"].map(|field| rename.remove(field));
+        assert!(review.iter().all(Option::is_some));
+    }
+    assert_eq!(json!(read.renames), renames);
 }
 
 /// It has no release before it and no database change, and its app is an image.

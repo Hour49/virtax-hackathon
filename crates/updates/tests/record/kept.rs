@@ -1,5 +1,7 @@
 //! What the owner gets to look at, and what they hear about the rest.
 
+mod in_pieces;
+
 use crate::site::*;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -247,6 +249,7 @@ fn it_says_which_journeys_were_not_played() {
     let expected = NotSeen {
         pages: BTreeSet::new(),
         journeys: journeys.into(),
+        check_step: None,
     };
     assert_eq!(of(stage.compares().unwrap()), (Said::Passed, expected));
 

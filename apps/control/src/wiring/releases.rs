@@ -1,17 +1,24 @@
 //! Reads the owner's releases from a folder on our server (spec 05, "Where a release comes from").
 
+use super::Ports;
+use super::package::AppPackage;
+use crate::manage::wishes::place::KnownNames;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, BufReader, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use yours_core::Answer;
+use yours_core::formats::Label;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{
-    AppSource, AssetPath, Catalog, ContractName, Release, ReleaseError as Refused,
+    AppSource, AssetPath, Catalog, ContractName, LabelRename, Release, ReleaseError as Refused,
 };
 use yours_core::ids::{Hash, ReleaseId};
+use yours_core::ports::live::ReleaseState;
 use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
+use yours_core::serves::World;
 
 /// We read no more of a file than this. The source of an app is read piece by piece, whatever its size is.
 pub const MOST_BYTES: u64 = 1024 * 1024;
@@ -21,7 +28,9 @@ const MOST_NAME: usize = 240;
 
 const MANIFEST: &str = "release.json";
 
-/// A data contract that our data service speaks.
+const CLASS_APP: &str = "class-app";
+
+/// A data contract of the class app that our data service speaks.
 struct Contract {
     version: u64,
     operations: &'static str,
@@ -41,24 +50,48 @@ const OURS: [Contract; 2] = [
     },
 ];
 
+/// What our app calls things before any wish.
+const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
+/// More texts of our app that somebody can point at. **They are not in that file, because it is part of the questions to the AI,**
+/// and each stored answer belongs to a question to the letter. Both releases have them word for word.
+const ONLY_TO_POINT_AT: [&str; 4] = [
+    "Assignments to view",
+    "Messages to read",
+    "Status",
+    "Your classes",
+];
+
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
 pub struct ReleaseFolder {
     pub(super) folder: PathBuf,
+    package: Option<Arc<AppPackage>>,
 }
 
 impl ReleaseFolder {
+    /// The releases of the class app.
     pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+        Self {
+            folder,
+            package: None,
+        }
+    }
+
+    /// The releases of this app instead. Each has one of the contracts of the package. `None`: still those of the class
+    /// app.
+    pub fn of(self, package: Option<Arc<AppPackage>>) -> Self {
+        Self { package, ..self }
     }
 }
 
 impl Releases for ReleaseFolder {
     fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
-        let (releases, id) = (self.folder.clone(), id.clone());
+        let (releases, id, package) = (self.folder.clone(), id.clone(), self.package.clone());
         Box::pin(async move {
             // It hashes a whole app, and people use the same threads.
-            let reading = tokio::task::spawn_blocking(move || Found::new(&releases, &id)?.read());
+            let reading = tokio::task::spawn_blocking(move || {
+                Found::new(&releases, &id)?.read(package.as_deref())
+            });
             let read = reading.await;
             read.unwrap_or_else(|error| Err(failed("the reading", &error)))
         })
@@ -114,7 +147,7 @@ impl Found {
         found.ok_or(unreadable.unwrap_or(ReleaseError::Missing))
     }
 
-    fn read(&self) -> Result<NewRelease, ReleaseError> {
+    fn read(&self, package: Option<&AppPackage>) -> Result<NewRelease, ReleaseError> {
         let name = Hash::of(&self.manifest).to_string();
         if self.folder.file_name() != Some(name.as_ref()) {
             return Err(damaged(format!(
@@ -123,12 +156,17 @@ impl Found {
         }
         let text = std::str::from_utf8(&self.manifest);
         let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
-        let release = Release::read(text, &catalogs()?).map_err(|error| match error {
+        // The contract of a package says itself what has another name. So a release of one can't say it, and is refused.
+        let catalogs = match package {
+            Some(_) => Vec::new(),
+            None => catalogs()?,
+        };
+        let release = Release::read(text, &catalogs).map_err(|error| match error {
             Refused::NotReadable(error) => not_the_format(MANIFEST, &error),
-            Refused::Rename { .. } => damaged(error.to_string()),
+            Refused::Rename { .. } | Refused::Label { .. } => damaged(error.to_string()),
         })?;
         fits_together(&release)?;
-        self.has_our_contract(&release)?;
+        self.has_our_contract(&release, package)?;
         if let AppSource::Source { path, sha256 } = &release.app {
             self.has_app(path, sha256)?;
         }
@@ -140,25 +178,63 @@ impl Found {
             serde_json::from_slice::<Check>(&text)
                 .map_err(|error| not_the_format(one.path.as_str(), &error))
         });
+        let checks = checks.collect::<Result<Vec<_>, _>>()?;
+        // A list that can't be used is refused here, before anything begins.
+        let label_renames = release
+            .label_renames(
+                &our_labels(
+                    package.map_or(NAMES, |its| its.names_before(release.data_contract.version)),
+                )?,
+                &checks,
+            )
+            .map_err(|error| damaged(error.to_string()))?
+            .to_vec();
+        let renames = match package {
+            Some(package) => package.renames_to(release.data_contract.version),
+            None => {
+                let renames = Vec::from(release.operation_renames).into_iter();
+                Ok(renames.map(Into::into).collect())
+            }
+        };
         Ok(NewRelease {
-            owner_checks: checks.collect::<Result<_, _>>()?,
+            owner_checks: checks,
             id: release.id,
             previous: release.previous,
             app: release.app,
             migrations: release.migrations.into(),
             contract: release.data_contract.version,
             keeps: release.data_contract.keeps.into(),
-            renames: release.operation_renames.into(),
+            renames: renames.map_err(|error| failed("the names in the contracts", &error))?,
+            label_renames,
+            endless_pages: [].into(),
         })
     }
 
-    fn has_our_contract(&self, release: &Release) -> Result<(), ReleaseError> {
+    fn has_our_contract(
+        &self,
+        release: &Release,
+        package: Option<&AppPackage>,
+    ) -> Result<(), ReleaseError> {
         let contract = &release.data_contract;
         let version = u64::from(contract.version);
-        let ours = OURS.iter().find(|ours| ours.version == version);
-        let ours = ours.ok_or_else(|| damaged(format!("we have no data contract {version}")))?;
+        let app = package.map_or(CLASS_APP, |package| package.contracts.first().app.as_str());
+        if contract.name.as_str() != app {
+            return Err(damaged(format!("it is not a release of {app}")));
+        }
+        let schema = match package {
+            Some(package) => {
+                let ours = package.contracts.numbered(contract.version);
+                ours.map(|ours| ours.text())
+            }
+            None => {
+                let ours = OURS.iter().find(|ours| ours.version == version);
+                ours.map(|ours| ours.schema)
+            }
+        };
+        let schema =
+            schema.ok_or_else(|| damaged(format!("we have no data contract {version}")))?;
         let path = &contract.schema.path;
-        if self.file(path, &contract.schema.sha256)? != ours.schema.as_bytes() {
+        if self.file(path, &contract.schema.sha256)? != schema.as_bytes() {
             return Err(damaged(format!(
                 "{path} is not our schema of data contract {version}"
             )));
@@ -329,7 +405,7 @@ pub(super) fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
 fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     let all = OURS.iter().map(|ours| {
         let what = format!("our data contract {}", ours.version);
-        let name = ContractName::new(format!("class-app-v{}", ours.version));
+        let name = ContractName::new(format!("{CLASS_APP}-v{}", ours.version));
         let name = name.map_err(|error| failed(&what, &error))?;
         let catalog = Catalog::parse(name, ours.operations, ours.schema);
         catalog.map_err(|error| failed(&what, &error))
@@ -337,8 +413,86 @@ fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     all.collect()
 }
 
+fn our_labels(names: &str) -> Result<BTreeSet<Label>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct Names {
+        labels: BTreeSet<Label>,
+    }
+    let names = serde_json::from_str(names);
+    let Names { labels } = names.map_err(|error| failed("the names of our app", &error))?;
+    Ok(labels)
+}
+
+/// What the app says today, for somebody who points at a place in it: the names of its links, headings and labels, with the
+/// renames of the live release.
+pub(super) struct NamesOfToday {
+    releases: Arc<dyn Releases>,
+    release: Arc<dyn ReleaseState>,
+    package: Option<Arc<AppPackage>>,
+}
+
+impl NamesOfToday {
+    pub fn new(ports: &Ports, package: Option<Arc<AppPackage>>) -> Self {
+        Self {
+            releases: ports.releases.clone(),
+            release: ports.release.clone(),
+            package,
+        }
+    }
+}
+
+impl KnownNames for NamesOfToday {
+    fn today(&self) -> Answer<'_, BTreeSet<String>, ReleaseError> {
+        Box::pin(async move {
+            let live = self.release.live(&World::Live).await;
+            let live = live.map_err(|error| failed("the live release", &error))?;
+            let (contract, renames) = match self.releases.release(&live.release).await {
+                Ok(release) => (Some(release.contract), release.label_renames),
+                // The first release can come from the settings, and nobody has written it down then.
+                Err(ReleaseError::Missing) => (None, vec![]),
+                Err(error) => return Err(error),
+            };
+            let names = match self.package.as_deref() {
+                Some(package) => all_names(package.names_of(contract))?,
+                None => {
+                    let mut names = all_names(NAMES)?;
+                    names.extend(ONLY_TO_POINT_AT.map(str::to_owned));
+                    names
+                }
+            };
+            Ok(names_today(&names, &renames))
+        })
+    }
+}
+
+fn names_today(names: &BTreeSet<String>, renames: &[LabelRename]) -> BTreeSet<String> {
+    let today = names.iter().map(|name| {
+        let renamed = renames.iter().find(|one| one.from.as_str() == name);
+        renamed
+            .map_or(name.as_str(), |one| one.to.as_str())
+            .to_owned()
+    });
+    today.collect()
+}
+
+fn all_names(names: &str) -> Result<BTreeSet<String>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct Names {
+        links: Vec<String>,
+        headings: Vec<String>,
+        labels: Vec<String>,
+    }
+    let names = serde_json::from_str(names);
+    let Names {
+        links,
+        headings,
+        labels,
+    } = names.map_err(|error| failed("the names of our app", &error))?;
+    Ok(links.into_iter().chain(headings).chain(labels).collect())
+}
+
 /// The rules of `contracts/release/README.md` that look at more than one field. Those of the renames are
-/// in `Release::read`.
+/// in `Release::read` and `Release::label_renames`.
 fn fits_together(release: &Release) -> Result<(), ReleaseError> {
     let migrations = release.migrations.as_slice().iter();
     let checks = release.owner_checks.as_slice().iter();

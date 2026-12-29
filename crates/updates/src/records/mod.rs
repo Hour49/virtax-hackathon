@@ -1,7 +1,7 @@
 //! Does a new version still find what its people saved with the old one (spec 05, "Extras of real
 //! people")?
 
-use crate::crawl::{Look, Shows, look_around};
+use crate::crawl::{Look, Shows, look_twice};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -39,7 +39,10 @@ impl Records {
 
         let old = self.look(one, one.old_with_wish).await?;
         let before = found(&old, one.family, &old_keys);
-        if before.is_empty() && old.saw_all {
+        // A page of the old version that breaks, or that we did not open, could have shown the others. If it has shown
+        // all of them, there are no others. That says nothing about the new version: what it doesn't show is missing.
+        let saw_old = before.len() == old_keys.len() || (old.saw_all && old.errors.is_empty());
+        if before.is_empty() && saw_old {
             tracing::info!(
                 records = old_keys.len(),
                 "the old version shows none of somebody's records any more"
@@ -49,7 +52,7 @@ impl Records {
         let new = self.look(one, one.new_with_wish).await?;
         let after = found(&new, one.family, &new_keys);
         Ok(match before.is_subset(&after) {
-            true if old.saw_all => Verdict::Passed,
+            true if saw_old => Verdict::Passed,
             false if new.saw_all => Verdict::Failed,
             true | false => Verdict::Unsure,
         })
@@ -66,7 +69,15 @@ impl Records {
     }
 
     async fn look(&self, one: &OnePerson<'_>, world: &TestWorld) -> Result<Look, VisitError> {
-        look_around(&*self.observations, &*self.clock, &world.app, one.person).await
+        let (observations, clock) = (&*self.observations, &*self.clock);
+        look_twice(
+            observations,
+            clock,
+            &world.app,
+            one.person,
+            one.endless_pages,
+        )
+        .await
     }
 }
 

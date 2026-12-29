@@ -1,0 +1,133 @@
+{
+  "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence (longer after the sentence that begins a phase, so that the eye finds the new place), 'pause' the least silence between any two sentences of the film, 'length' a scene's seconds when its picture sets them (a recording). 'phase' is the phase that begins with a sentence: its name is lit on the screen from then on. 'with' holds the two settings of the film, and a sentence with 'if' is in the film only when 'with' says the same: 'okay' is true once the wish itself is checked before anything is built (spec 11) and that is in next; 'shared' is 'real' once others can use a branch, and 'next' until then.",
+  "with": {"okay": true, "shared": "real"},
+  "voice": "af_heart",
+  "speed": 0.9,
+  "gap": 0.45,
+  "pause": 0.3,
+  "lead": 0.4,
+  "tail": 0.7,
+  "longest": 178,
+  "signs_a_second": 17,
+  "sfx": {"impact": {"file": "impact.mp3", "length": 2.12, "peak": 0.073, "volume": 0.4}, "whoosh": {"file": "whoosh.mp3", "length": 0.57, "peak": 0.161, "volume": 0.16}, "click": {"file": "click.mp3", "length": 0.37, "peak": 0.051, "volume": 0.3}, "pop": {"file": "pop.mp3", "length": 0.72, "peak": 0.119, "volume": 0.22}},
+  "scenes": [
+    {
+      "id": "app",
+      "length": 11,
+      "take": "the wish in the panel: film-2026-12-28-203254.mp4, three pieces: from second 0, 5.6 s; from 77.49, 2.15 s; from 83.71, 3.25 s. In them: Send 4.89 s into the shot, Try it 5.8, her new page 7.3, Keep it 8.0, her own app 9.6",
+      "lines": [
+        {"id": "a1", "say": "This is a school's app, and Mira is a teacher.", "sub": "This is a school’s app, and Mira is a teacher."},
+        {"id": "a2", "sub": "She writes one wish, in one sentence."},
+        {"id": "a3", "sub": "Then her app has that page."},
+        {"id": "a4", "at": 8.5, "sub": "Only hers. This is Wishtree."}
+      ]
+    },
+    {
+      "id": "twig",
+      "lines": [
+        {"id": "t1", "sub": "This tree is the normal app, which everybody uses."},
+        {"id": "t2", "sub": "Her wish grows out of it as a thin twig."},
+        {"id": "t3", "sub": "An AI writes the change, and nobody reads its code."},
+        {"id": "t4", "say": "So every version runs locked in, in a virtual machine of its own, with Virtax.", "sub": "So every version runs locked in, | in a virtual machine of its own, with virtax."},
+        {"id": "t5", "say": "Virtax runs whole virtual machines, and can copy one while it runs.", "sub": "virtax runs whole virtual machines, | and can copy one while it runs."}
+      ]
+    },
+    {
+      "id": "wish",
+      "lines": [
+        {"id": "w1", "phase": "Ask", "sub": "She asks, and her sentence goes to our server."},
+        {"id": "o1", "if": {"okay": true}, "phase": "Checking your wish", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
+        {"id": "w2", "phase": "The test first", "gap": 1.0, "sub": "The test comes first: an AI turns her words into a test."},
+        {"id": "w3", "gap": 0.8, "sub": "It has to fail on the normal app, or it proves nothing."},
+        {"id": "w4", "phase": "Build", "gap": 1.0, "sub": "Then the AI builds the change."},
+        {"id": "w5", "gap": 0.8, "say": "It isn't told what the test expects.", "sub": "It isn’t told what the test expects."},
+        {"id": "w6", "sub": "Its virtual machine has no internet, | and no way to the database."},
+        {"id": "w7", "sub": "Data comes through one door: only what Mira may see."},
+        {"id": "w8", "phase": "Try", "gap": 2.2, "sub": "She tries her own copy, with her real data."},
+        {"id": "w9", "gap": 0.8, "sub": "A no leaves nothing behind."},
+        {"id": "w10", "phase": "Keep", "gap": 1.0, "sub": "She keeps it: her yes changes her app only."}
+      ]
+    },
+    {
+      "id": "own",
+      "lines": [
+        {"id": "b1", "sub": "The twig is now a branch of her own."},
+        {"id": "b2", "if": {"shared": "next"}, "sub": "Next, others can use her branch. That is not open yet."},
+        {"id": "b2r", "if": {"shared": "real"}, "sub": "Others can use her branch too, | each in a machine of their own."},
+        {"id": "b3", "gap": 0.9, "sub": "Then the app gets an update."}
+      ]
+    },
+    {
+      "id": "update",
+      "lines": [
+        {"id": "u1", "say": "Virtax takes a copy of the running database, with its memory.", "phase": "Copy", "sub": "virtax takes a copy of the running database, with its memory."},
+        {"id": "u2", "phase": "Move", "gap": 1.0, "sub": "Her wish moves to the new app."},
+        {"id": "u3", "gap": 0.8, "sub": "Put together with the new app, it broke a page, | and its own test caught that."},
+        {"id": "u4", "sub": "So the AI wrote it again."},
+        {"id": "u5", "phase": "Compare", "gap": 1.0, "sub": "We compare the old app and the new, | with her wish and without it."},
+        {"id": "u6", "phase": "Decide", "gap": 1.0, "sub": "Her page looks different now."},
+        {"id": "u7", "gap": 0.8, "sub": "The owner sees both pages and decides: yes."}
+      ]
+    },
+    {
+      "id": "switch",
+      "length": 17.8,
+      "take": "the update: run.9O1n77/takes/update.mp4 from second 295.1, 17.8 s in one piece",
+      "lines": [
+        {"id": "x1", "phase": "Switch", "sub": "Then the switch: everybody moves at one moment, or nobody."},
+        {"id": "x2", "at": 10.5, "sub": "Mira has the new app, with her wish."},
+        {"id": "x3", "sub": "One parent keeps the old version: | the test for that wish failed."}
+      ]
+    },
+    {
+      "id": "kill",
+      "length": 15,
+      "take": "the kill: run.oSve7Y/takes/kill.mp4 from second 124.5, 15 s in one piece. Enter comes 2.4 s into it, the browser's error page stands from 4.1 to 7.4 s",
+      "lines": [
+        {"id": "c1", "at": 0.2, "sub": "This is our own server, in the middle of an update."},
+        {"id": "c2", "at": 3.3, "sub": "We kill it."},
+        {"id": "c3", "at": 7.8, "sub": "Our script chose the moment and started the server again."},
+        {"id": "c4", "at": 11.2, "sub": "Each save that was answered is there once."}
+      ]
+    },
+    {
+      "id": "mark",
+      "length": 5.3,
+      "sounds": [{"play": "whoosh", "at": 0.4}, {"play": "click", "at": "m1", "plus": 0.45}, {"play": "click", "at": "m2", "plus": 0.3}],
+      "lines": [
+        {"id": "m1", "sub": "Killed before that moment, it went back."},
+        {"id": "m2", "sub": "After it, forward."}
+      ]
+    },
+    {
+      "id": "along",
+      "lines": [
+        {"id": "l1", "sub": "The app grew, and her branch grew along."}
+      ]
+    },
+    {
+      "id": "package",
+      "length": 5.1,
+      "lines": [
+        {"id": "p1", "sub": "Another app comes as a package, through the same phases."}
+      ]
+    },
+    {
+      "id": "against",
+      "length": 12.9,
+      "lines": [
+        {"id": "g1", "sub": "Against us: six of ten wishes survived our first update test, | and we wanted nine."},
+        {"id": "g2", "sub": "The comparison stopped seven of twenty harmless changes by mistake."},
+        {"id": "g3", "sub": "Two attacks still work."}
+      ]
+    },
+    {
+      "id": "end",
+      "length": 5.2,
+      "lines": [
+        {"id": "z1", "sub": "The raw results are in the repository."},
+        {"id": "z2", "sub": "Failed runs, too."}
+      ]
+    }
+  ]
+}

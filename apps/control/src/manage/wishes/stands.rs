@@ -11,7 +11,7 @@ use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState, WishWords};
 use yours_wishes::accept::{Problem, Stands, Trying};
-use yours_wishes::build::{Doing, End, Look, No, NotYet};
+use yours_wishes::build::{Card, Doing, End, Look, No, NotYet};
 
 /// What the stores say about one person, read for one page.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +36,8 @@ pub struct Answers {
     pub waits: bool,
     /// How many wishes of other people come first.
     pub before: usize,
+    /// `false`: a wish from before that question, or nobody could say.
+    pub asks_if_okay: bool,
 }
 
 /// `Builder::look`, without what no page needs.
@@ -62,6 +64,7 @@ impl From<Result<Look, NotYet>> for Built {
                 since,
                 doing,
                 try_number,
+                asks_if_okay: _,
             }) => Self::Working {
                 since,
                 doing,
@@ -84,6 +87,18 @@ pub struct Page {
     pub apps: Vec<App>,
     /// Their other wishes that came to nothing, the newest first.
     pub earlier: Vec<Earlier>,
+    /// `Facts::not_here`: a wish would be refused, so the page asks for none.
+    pub not_here: Option<NotHere>,
+}
+
+/// Why nobody can add to the app that this person uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotHere {
+    /// It is made from the wish of somebody else. **Nobody can build on one yet**: that is not decided, and it needs tests
+    /// of its own (spec 06, "Building on top").
+    AnothersWish,
+    /// They stayed on a version of theirs from before the last update.
+    OldVersion,
 }
 
 /// What the page is about. `words` are the person's own.
@@ -93,6 +108,8 @@ pub enum Now {
     /// They want to ask for an earlier wish again.
     Again {
         words: WishWords,
+        /// They said "Not like this" to it, so it stands below their words.
+        card: Option<Card>,
     },
     /// Nobody has begun with it.
     InLine {
@@ -105,6 +122,8 @@ pub enum Now {
         since: Option<Time>,
         at: At,
         try_number: u8,
+        /// `false`: nobody has judged the words, so the page doesn't say so.
+        asks_if_okay: bool,
     },
     /// Our own side is in trouble, and we go on by ourselves.
     Waits {
@@ -156,6 +175,7 @@ impl Now {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum At {
+    AsksIfOkay,
     WritesTest,
     WritesCode,
     RunsTest,
@@ -255,12 +275,14 @@ impl Facts {
     }
 
     /// `/?again=<wish>`: `page` with the words of an earlier wish in the form. It stays as it is while a wish
-    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two.
+    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two. No row has a card, so
+    /// that comes later (`Wishes::not_like_this`).
     pub fn again(&self, page: Page, wish: &str) -> Page {
         match self.mine().find(|version| version.id.as_str() == wish) {
             Some(found) if !page.now.is_open() => Page {
                 now: Now::Again {
                     words: found.words.clone(),
+                    card: None,
                 },
                 earlier: self.earlier(Some(&found.family)),
                 ..page
@@ -283,6 +305,7 @@ impl Facts {
             now,
             apps: self.apps(),
             earlier: self.earlier(about),
+            not_here: self.not_here(),
         }
     }
 
@@ -290,6 +313,32 @@ impl Facts {
     pub fn mine(&self) -> impl DoubleEndedIterator<Item = &VersionRecord> {
         let all = self.versions.iter();
         all.filter(|version| version.author == self.person)
+    }
+
+    /// Why a wish for the app that they use would be refused. `None`: it would be taken. A version that the ledger
+    /// doesn't know is not theirs.
+    pub fn not_here(&self) -> Option<NotHere> {
+        let AppVersion::Wish(id) = self.access.version() else {
+            return None;
+        };
+        let Some(own) = self.mine().find(|version| version.id == *id) else {
+            return Some(NotHere::AnothersWish);
+        };
+        self.is_old(own).then_some(NotHere::OldVersion)
+    }
+
+    /// A finished update has replaced the release that it is made for. The builder ends every wish for such a version
+    /// (`No::WaitsForUpdate`), also if it is safe with the new data. So `works_with` is not the question here.
+    ///
+    /// "It isn't made for the release of the last finished update" would be wrong for a moment: people come to the newest
+    /// one in the live database first, and only then the ledger says that the update is done.
+    fn is_old(&self, version: &VersionRecord) -> bool {
+        let mut done = self
+            .updates
+            .iter()
+            .filter(|update| update.state == UpdateState::Done);
+        let build = version.build.as_ref();
+        build.is_some_and(|build| done.any(|update| update.from == build.release))
     }
 
     /// The oldest first.
@@ -419,7 +468,8 @@ impl Facts {
         }
         let mut is = Choice::LeftBehind;
         for version in wish.versions.iter().rev() {
-            match may_return(&self.person, version, &self.updates) {
+            // These are their own wishes. Shared versions of others have no place on this page yet.
+            match may_return(&self.person, version, None, &self.updates) {
                 Ok(()) if self.works_now(version) => {
                     return line(version, Choice::Possible);
                 }
@@ -432,7 +482,7 @@ impl Facts {
 
     /// Does it work with the live release? `Trials::go_to` refuses every other one, and `may_return` doesn't
     /// look at it: an old version keeps its build as long as another app is built on it.
-    fn works_now(&self, version: &VersionRecord) -> bool {
+    pub(super) fn works_now(&self, version: &VersionRecord) -> bool {
         let mut updates = self.updates.iter().rev();
         let last = updates.find(|update| update.state == UpdateState::Done);
         // Before the first update there is only one release.
@@ -500,8 +550,9 @@ fn ended(words: &WishWords, answers: &Answers) -> Option<Now> {
             words,
             no: no.clone(),
         }),
-        (_, Err(Problem::Owner { why })) => {
-            let no = No::Owner { why: why.clone() };
+        (_, Err(Problem::Owner { reason, why })) => {
+            let (reason, why) = (*reason, why.clone());
+            let no = No::Owner { reason, why };
             Some(Now::NotBuilt { words, no })
         }
         (_, Err(Problem::Changed)) => Some(Now::OutOfDate { words }),
@@ -521,6 +572,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
                     let before = answers.before;
                     return Ok(Now::InLine { words, before });
                 }
+                Doing::AsksIfOkay => At::AsksIfOkay,
                 Doing::WritesTest => At::WritesTest,
                 Doing::WritesCode => At::WritesCode,
                 Doing::RunsTest => At::RunsTest,
@@ -537,6 +589,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
         since,
         at,
         try_number,
+        asks_if_okay: answers.asks_if_okay,
     })
 }
 

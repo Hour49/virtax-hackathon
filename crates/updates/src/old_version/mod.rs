@@ -5,8 +5,8 @@ mod side_by_side;
 mod texts;
 
 use crate::copy::{Copier, WorldFailed};
-use crate::crawl::{Shows, look_around};
-use crate::run::asking::{Question, Says, says};
+use crate::crawl::{Seen, Shows, can_be_our_silence, look_around, page_of};
+use crate::run::asking::{Question, Says, in_time, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
 use futures_util::{StreamExt, TryStreamExt, stream};
@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use texts::{Shown, typed};
 use yours_core::Answer;
-use yours_core::ids::{MachineId, OperationId, PersonId, PointId, UpdateId, VersionId};
+use yours_core::ids::{FamilyId, MachineId, OperationId, PersonId, PointId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, FleetError, SecondApp, SecondMachine, TestWorld};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{
@@ -71,7 +71,11 @@ impl OldWithNew for Mixed {
         Box::pin(async move {
             match self.both_halves(update, old, release).await {
                 Ok(()) => Ok(Some(OldVersionSafety::Safe)),
-                Err(Stop::Unsafe) => Ok(Some(OldVersionSafety::Unsafe)),
+                Err(Stop::Unsafe(why)) => {
+                    let version = &old.id;
+                    tracing::info!(%version, why, "an old version is not safe with the new data");
+                    Ok(Some(OldVersionSafety::Unsafe))
+                }
                 Err(Stop::Unknown) => Ok(None),
                 Err(Stop::Failed(error)) => Err(error.into()),
             }
@@ -81,11 +85,16 @@ impl OldWithNew for Mixed {
 
 /// Why the test ends before its end.
 enum Stop {
-    Unsafe,
+    /// Why, for the log. It has no text of a page or of a check.
+    Unsafe(String),
     /// Nobody knows whose fault it is.
     Unknown,
     /// Passed on as it is. The run knows what a machine that is gone means.
     Failed(VisitError),
+}
+
+fn not_safe(why: impl Into<String>) -> Stop {
+    Stop::Unsafe(why.into())
 }
 
 fn ours(why: impl ToString) -> Stop {
@@ -174,14 +183,14 @@ impl Mixed {
         let build = build_of(old)?;
         let its_release = match self.parts.releases.release(&build.release).await {
             Ok(its_release) => its_release,
-            Err(ReleaseError::Missing) => return Err(Stop::Unsafe),
+            Err(ReleaseError::Missing) => return Err(not_safe("its release is gone")),
             Err(error @ (ReleaseError::Damaged { .. } | ReleaseError::Failed { .. })) => {
                 return Err(ours(error));
             }
         };
         let contract = its_release.contract;
         if release.contract != contract && !release.keeps.contains(&contract) {
-            return Err(Stop::Unsafe);
+            return Err(not_safe("the new release does not keep its data contract"));
         }
 
         let mut of_wishes = vec![question(old, build)];
@@ -319,8 +328,14 @@ impl Mixed {
         // The main app does not know what a wish saves, so the texts of a wish can't prove anything.
         let has_to_prove = of_first.iter().all(|one| one.wish.is_none());
         let proves_nothing = has_to_prove && by_first.to_anybody().next().is_none();
-        if by_first != by_second || proves_nothing {
-            return Err(Stop::Unsafe);
+        if by_first != by_second {
+            let why = format!("not everything that the {first:?} app saved is in both apps");
+            return Err(not_safe(why));
+        }
+        if proves_nothing {
+            return Err(not_safe(format!(
+                "no app shows what the {first:?} app saved"
+            )));
         }
         self.ask(world, second, of_second, false).await
     }
@@ -345,21 +360,32 @@ impl Mixed {
         questions: &[Question],
         blames_nobody: bool,
     ) -> Result<(), Stop> {
-        let failed = || match blames_nobody {
+        let failed = |wish: Option<&FamilyId>, why: &str| match blames_nobody {
             true => Stop::Unknown,
-            false => Stop::Unsafe,
+            false => {
+                let whose = if wish.is_some() { "wish" } else { "owner" };
+                not_safe(format!("the {whose}'s checks in the {app:?} app: {why}"))
+            }
         };
         for (number, Question { check, wish }) in (1..).zip(questions) {
             let run = self.parts.checks.run(check, wish.as_ref(), world.of(app));
-            let run = run.await.map_err(|error| match error {
-                CheckError::NotTyped { .. } => failed(),
+            // On a slow server, or in an app that takes its time: nobody knows how it would have ended.
+            let run = in_time(&*self.parts.clock, run).await;
+            let run = run.ok_or(Stop::Unknown)?.map_err(|error| match error {
+                CheckError::NotTyped { .. } => {
+                    failed(wish.as_ref(), "a field is something else there")
+                }
                 CheckError::BadCheck { .. } => Stop::Unknown,
+                CheckError::NotBegun(error) => Stop::Failed(error.into()),
                 CheckError::Visit(error) => Stop::Failed(error),
             })?;
             match says(run, check, number) {
                 Says::Passed => {}
-                Says::Failed(_) => return Err(failed()),
-                Says::Silent(_) | Says::Unsure { .. } => return Err(Stop::Unknown),
+                // Without the list, it names no page.
+                Says::Failed(at) => return Err(failed(wish.as_ref(), &at.told(&[]))),
+                Says::Silent(_) | Says::TooSlow | Says::NoCheck { .. } | Says::Unsure { .. } => {
+                    return Err(Stop::Unknown);
+                }
             }
         }
         Ok(())
@@ -390,8 +416,9 @@ impl Mixed {
     ) -> Result<Shown, Stop> {
         let machine: &MachineId = &world.of(app).app;
         let (observations, clock) = (&*self.parts.observations, &*self.parts.clock);
+        let endless = &plan.release.endless_pages;
         let looks = plan.people.iter().map(|person| async move {
-            let look = look_around(observations, clock, machine, person).await;
+            let look = look_around(observations, clock, machine, person, endless).await;
             (person, look)
         });
         // Nothing of it runs before it is its turn.
@@ -402,8 +429,18 @@ impl Mixed {
             let look = look.map_err(Stop::Failed)?;
             let mut pages = look.pages.iter();
             // Its people would open it, too. The new app has passed its own tests before.
-            if app == App::Old && pages.any(|page| matches!(page.shows, Shows::NotShown)) {
-                return Err(Stop::Unsafe);
+            let breaks = |page: &Seen| match page.shows {
+                Shows::NotShown => true,
+                // We turn an endless page only once, so an error there says that the others are broken, too.
+                Shows::Page { status, .. } => {
+                    status >= 500
+                        && !can_be_our_silence(status)
+                        && endless.contains(page_of(&page.address))
+                }
+                Shows::TooMuch => false,
+            };
+            if app == App::Old && pages.any(breaks) {
+                return Err(not_safe("a page is broken, or nobody would see it"));
             }
             if !look.saw_all {
                 return Err(Stop::Unknown);
@@ -421,7 +458,8 @@ fn build_of(row: &VersionRecord) -> Result<&Build, Stop> {
 
 fn question(row: &VersionRecord, build: &Build) -> Question {
     Question {
-        check: build.check.clone(),
+        // Its app is still the one of its own release.
+        check: build.check.to_run().clone(),
         wish: Some(row.family.clone()),
     }
 }

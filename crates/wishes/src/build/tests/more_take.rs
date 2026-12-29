@@ -6,6 +6,7 @@ use super::support::{app, settings};
 use super::trouble::At;
 use crate::accept::tests::outside::{Outside, Through};
 use crate::build::{Builder, Doing, End, Look, NewWish, No, NotYet, Ports};
+use crate::owner::ForOwner;
 use std::sync::{Arc, Mutex, OnceLock};
 use yours_core::operation::{Go, Hook, Moment, NoHook};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
@@ -68,7 +69,7 @@ impl Hook for Page {
 }
 
 /// What a page shows of a wish, without repeating, and how the wish ends. `None`: the page says that end.
-fn shown(setup: &Setup) -> (Vec<Option<(Doing, u8)>>, End) {
+fn shown(setup: &Setup) -> (Vec<Option<(String, u8)>>, End) {
     let page = Arc::<Page>::default();
     let program = Arc::new(setup.builder_with(page.clone(), settings()));
     assert!(page.program.set(program.clone()).is_ok());
@@ -78,7 +79,7 @@ fn shown(setup: &Setup) -> (Vec<Option<(Doing, u8)>>, End) {
     let place = |look: &Look| match look {
         Look::Working {
             doing, try_number, ..
-        } => Some((*doing, *try_number)),
+        } => Some((format!("{doing:?}"), *try_number)),
         Look::Ended(this) => {
             assert_eq!(*this, end);
             None
@@ -93,11 +94,21 @@ fn shown(setup: &Setup) -> (Vec<Option<(Doing, u8)>>, End) {
 /// then it says the end.
 #[test]
 fn a_wish_that_comes_to_nothing_never_goes_back() {
-    use Doing::{Nothing, RunsTest, WritesCode, WritesTest};
+    use Doing::{RunsTest, WritesCode};
     let bad = "Sorry.";
-    let begins = [(Nothing, 1), (WritesTest, 1), (WritesTest, 2)];
+    // Texts, so that this can be built before the program has the step in the middle (spec 11).
+    let begins = [
+        ("Nothing", 1),
+        ("AsksIfOkay", 1),
+        ("WritesTest", 1),
+        ("WritesTest", 2),
+    ];
+    let begins = begins.map(|(doing, number)| (doing.to_owned(), number));
     let is_shown = |setup: &Setup, code: &[(Doing, u8)], no: No| {
-        let mut places: Vec<_> = begins.iter().chain(code).copied().map(Some).collect();
+        let code = code
+            .iter()
+            .map(|(doing, number)| (format!("{doing:?}"), *number));
+        let mut places: Vec<_> = begins.iter().cloned().chain(code).map(Some).collect();
         places.push(None);
         assert_eq!(shown(setup), (places, End::No(no)));
     };
@@ -117,7 +128,8 @@ fn a_wish_that_comes_to_nothing_never_goes_back() {
         _ => Err(CheckError::BadCheck { why: why() }),
     });
     let code = [(WritesCode, 1), (WritesCode, 2), (RunsTest, 2)];
-    is_shown(&setup, &code, No::Owner { why: why() });
+    let reason = ForOwner::CheckNotUsable;
+    is_shown(&setup, &code, No::Owner { reason, why: why() });
 
     // The answers are cut off, so nobody tests them.
     let setup = Setup::new(app(), with_code(bad), honest);
@@ -127,7 +139,7 @@ fn a_wish_that_comes_to_nothing_never_goes_back() {
         }
     });
     let code = [(WritesCode, 1), (WritesCode, 2), (WritesCode, 3)];
-    is_shown(&setup, &code, No::NoCode);
+    is_shown(&setup, &code, No::NoAnswer);
 }
 
 /// A wish can come to its end between the two reads of a page. The steps from before that would name another reason,

@@ -6,6 +6,7 @@ mod ledger;
 #[allow(dead_code)]
 #[path = "../switch/outside.rs"]
 mod outside;
+mod room;
 #[allow(dead_code)]
 #[path = "../switch/stage.rs"]
 mod stage;
@@ -183,6 +184,7 @@ fn clearing_up_later_leaves_what_people_use_by_then() {
     let try_it = AccessChange::StartTrial {
         version: version("draft"),
         until: school_time().plus(3600),
+        copies: None,
     };
     stage.change("pupil-5", try_it).unwrap();
     let access = stage.access();

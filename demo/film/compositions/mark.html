@@ -1,0 +1,85 @@
+<!-- "Behind it": the two kills of the kill run (evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), on
+     the line of the switch with its one moment. That run killed the real control twice with kill -9: once before
+     the moment, with the database changed already (afterwards: 'release-1 t 0 1', the update had gone back: the old
+     app stayed live), and once after it, before the saves were let in (afterwards: 'release-2 t 1 0': the new app
+     is live). The second kill is the one in the take before this shot. A drawing: where the two kills stand on the
+     line says only on which side of the moment they came.
+     For its first 0.8 s the take's last frame (assets/pages/kill-last.jpg: second 139.45 of kill.mp4) still stands in
+     the sky, and the ground rises over it. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    .mk-word {
+      position: absolute;
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--on-earth);
+      white-space: nowrap;
+    }
+    .mk-word span {
+      display: block;
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--on-earth-quiet);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="mark" data-width="1920" data-height="1080">
+    <div class="wt-take" id="mk-was"><img src="assets/pages/kill-last.jpg" alt="" style="display: block; width: 100%" /></div>
+    <div id="mk-phases" class="wt-phases"></div>
+    <div id="mk-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg id="mk-under" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M200 560 H1720" stroke="#383d6b" stroke-width="14" />
+          <path d="M960 478 V642" stroke="#eceffa" stroke-width="7" />
+          <path id="mk-back" d="M700 530 C 700 350 200 350 200 522" stroke="#eceffa" stroke-width="6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+          <path id="mk-back-tip" d="M184 516 L216 516 L200 544 Z" fill="#eceffa" />
+          <path id="mk-on" d="M1220 590 C 1220 770 1720 770 1720 598" stroke="#eceffa" stroke-width="6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+          <path id="mk-on-tip" d="M1704 604 L1736 604 L1720 576 Z" fill="#eceffa" />
+          <g id="mk-kill-a">
+            <circle r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
+            <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#1e2140" stroke-width="7" />
+          </g>
+          <g id="mk-kill-b">
+            <circle r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
+            <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#1e2140" stroke-width="7" />
+          </g>
+        </svg>
+        <div class="mk-word" style="left: 860px; top: 420px">the one moment</div>
+        <div class="mk-word" id="mk-word-a" style="left: 300px; top: 262px">went back<span>the old app stayed live</span></div>
+        <div class="mk-word" id="mk-word-b" style="left: 1310px; top: 760px">went forward<span>the new app is live</span></div>
+      </div>
+    </div>
+    <div id="mk-origin" class="wt-origin">drawing · from the kill run’s output, 25 December 2026: release-1 after the first kill, release-2 after the second</div>
+    <div id="mk-view" class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("mark");
+      WT.phases(tl, document.getElementById("mk-phases"), "update", "mark", "Switch");
+      tl.fromTo("#mk-earth", { y: 850 }, { y: 0, duration: 0.8, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#mk-origin, #mk-view, #mk-phases", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.8);
+      // the take goes under the ground
+      tl.set("#mk-was", { visibility: "hidden" }, 0.8);
+      const kill = (which, x, y, at) => {
+        tl.set(which, { x, y }, 0);
+        tl.fromTo(which, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, at);
+      };
+      // "Killed before that moment, it went back."
+      kill("#mk-kill-a", 700, 560, S.m1.at + 0.25);
+      tl.to("#mk-back", { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }, S.m1.at + 0.9);
+      tl.fromTo("#mk-back-tip, #mk-word-a", { opacity: 0 }, { opacity: 1, duration: 0.2 }, S.m1.at + 1.5);
+      // "After it, forward."
+      kill("#mk-kill-b", 1220, 560, S.m2.at + 0.1);
+      tl.to("#mk-on", { strokeDashoffset: 0, duration: 0.45, ease: "power2.inOut" }, S.m2.at + 0.4);
+      tl.fromTo("#mk-on-tip, #mk-word-b", { opacity: 0 }, { opacity: 1, duration: 0.2 }, S.m2.at + 0.8);
+      tl.set({}, {}, WT.length("mark"));
+      window.__timelines["mark"] = tl;
+    })();
+  </script>
+</template>

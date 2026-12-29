@@ -83,6 +83,7 @@ impl Disks for NoDiskGoes {
 
 fn real(ledger: &str) -> Real {
     Real {
+        package: Vec::new(),
         ledger_file: PathBuf::from(setting("RECOVERY_FOLDER")).join(ledger),
         doorman_key: Secret::new(String::new()),
         database_password: Secret::new(String::new()),
@@ -171,6 +172,7 @@ impl Program {
             disk: disks.into_iter().next().unwrap().id,
             network,
             last_used: SystemClock.now(),
+            sleeps: 0,
         };
         (row, point)
     }

@@ -1,0 +1,13 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="daa34815303f" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28641 output_tokens=2309 cost_micro_dollars=160744 spent_micro_dollars=160744
+ INFO yours_adapter_llm: asked the AI question="b1232dced4d4" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27724 output_tokens=2264 cost_micro_dollars=156176 spent_micro_dollars=316920
+ INFO yours_wishes::build::code: a test ran with the change wish=eb9cda9d2c3d0b08e1d3a4041d3972ff try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=eb9cda9d2c3d0b08e1d3a4041d3972ff try_number=1 own=true steps=18 passed=true
+ INFO yours_adapter_llm: asked the AI question="9e4582deed0f" prompt="wish-cards" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28200 output_tokens=2206 cost_micro_dollars=156920 spent_micro_dollars=473840
+ INFO yours_wishes::build::cards: the cards of a wish wish=eb9cda9d2c3d0b08e1d3a4041d3972ff shown=3 missing=[]
+ INFO yours_adapter_llm: asked the AI question="daa34815303f" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=473840
+ INFO yours_adapter_llm: asked the AI question="9cd1f28dd403" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27685 output_tokens=2398 cost_micro_dollars=158700 spent_micro_dollars=632540
+ INFO yours_wishes::build::code: a test ran with the change wish=c43e228455d3592cdc525f566cc711e8 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=c43e228455d3592cdc525f566cc711e8 try_number=1 own=true steps=18 passed=true
+ INFO yours_adapter_llm: asked the AI question="a039342b00dd" prompt="wish-cards" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28248 output_tokens=2043 cost_micro_dollars=153852 spent_micro_dollars=786392
+ INFO yours_wishes::build::cards: the cards of a wish wish=c43e228455d3592cdc525f566cc711e8 shown=3 missing=[]

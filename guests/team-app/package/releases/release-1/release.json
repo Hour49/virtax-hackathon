@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "release-1",
+  "previous": null,
+  "app": {
+    "kind": "source",
+    "path": "app.tar",
+    "sha256": "c72341038bb2d129faf76142e5f5844d7699656f8b68cfc98bbc8f9d3a4b59b1"
+  },
+  "migrations": [],
+  "data_contract": {
+    "name": "team-app",
+    "version": 1,
+    "schema": {
+      "path": "contracts/contract.json",
+      "sha256": "9fdcdb4b672f865bf217576c67434f0352838e24ffb50e5374045189314ea10e"
+    },
+    "keeps": []
+  },
+  "policy_revision": "policy-1",
+  "owner_checks": [
+    {
+      "path": "checks/pages.json",
+      "sha256": "8b533710ab055a89afebd3735b6c8592758e8d11cc3a6dd28d817b97516bbd32"
+    },
+    {
+      "path": "checks/tasks.json",
+      "sha256": "43b817a30709566a85a250f2ba86bbf908505b9fdb95b4ce9a5de5b2289a6aed"
+    },
+    {
+      "path": "checks/comments.json",
+      "sha256": "56b232025e5e02edef336db2bf1cf9ba6387e99d0161fcb4d40995278df3c7b2"
+    }
+  ],
+  "operation_renames": []
+}

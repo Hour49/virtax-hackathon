@@ -2,7 +2,8 @@
 
 use super::cases;
 use crate::build::{
-    Visitor, asked, at, built, epoch, operation, person, point, release, update, version,
+    Visitor, asked, at, built, epoch, family, looks_for, operation, person, point, release,
+    renamed, update, version,
 };
 use serde_json::json;
 use std::pin::Pin;
@@ -14,6 +15,10 @@ use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
+use yours_core::sharing::{
+    FactoryPart, FactoryReport, NamedWish, Open as OpenToOthers, Outcome, OwnersNo, OwnersYes,
+    SharedWish,
+};
 use yours_core::version::{
     Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
     Sharing, Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict,
@@ -46,12 +51,20 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         all_rows_survive_a_restart
         a_row_from_before_we_wrote_down_how_is_still_read
         a_row_from_before_we_counted_lost_switches_is_still_read
+        a_row_from_before_there_was_a_second_copy_is_still_read
+        a_check_with_a_new_label_comes_back_as_it_was
+        a_build_from_before_a_label_could_change_is_read_as_it_is
         two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
         a_plan_is_added_once
         a_step_changes_alone
         open_work_is_listed_oldest_first
         versions_are_listed_oldest_first
+        where_a_version_stands_changes_alone_and_only_from_what_we_saw
+        a_change_of_sharing_is_not_lost_to_an_older_row
+        a_family_has_one_shared_wish
+        a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone
+        who_may_use_a_wish_changes_alone_and_only_from_what_we_saw
         updates_are_listed_oldest_first
     }
 }
@@ -85,13 +98,16 @@ fn a_candidate() -> Candidate {
         how: Some(How::Rebuilt),
         found: found.into(),
         records_of: [(person("pupil-1"), Verdict::Unsure)].into(),
+        had_in_the_copy: [(person("pupil-1"), Hash::of(b"their records"))].into(),
         owner: Some(OwnerAnswer {
             by: person("owner-1"),
             is_fine: true,
+            also_unseen: true,
         }),
         not_seen: NotSeen {
             pages: ["/messages".to_owned()].into(),
             journeys: [JourneyId::new("teacher").unwrap()].into(),
+            check_step: Some("journey check, step 2, on /messages".to_owned()),
         },
     }
 }
@@ -150,6 +166,8 @@ fn an_update() -> UpdateRecord {
         )]
         .into(),
         lost_switches: 2,
+        later_copies: 1,
+        without_the_owner: true,
         why_stopped: Some("the owner called it off".to_owned()),
         cleared_up: true,
     }
@@ -356,6 +374,72 @@ async fn a_row_from_before_we_counted_lost_switches_is_still_read(setup: Setup) 
     assert_eq!(json!(read), old);
 }
 
+/// It is stored as it was, letter for letter. What people had in the copy is unknown then.
+async fn a_row_from_before_there_was_a_second_copy_is_still_read(setup: Setup) {
+    let mut old = json!(an_update());
+    let update = old.as_object_mut().unwrap();
+    assert!(update.remove("later_copies").is_some());
+    assert!(update.remove("without_the_owner").is_some());
+    let built = &mut old["versions"]["steps"]["tries"]["last"]["built"];
+    let had = built.as_object_mut().unwrap().remove("had_in_the_copy");
+    assert!(had.is_some());
+    let row: UpdateRecord = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!((row.later_copies, row.without_the_owner), (0, false));
+    let ledger = (setup.open)().await;
+    ledger.save_update(&row).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let read = ledger.update(&row.id).await.unwrap().unwrap();
+    assert_eq!(json!(read), old);
+}
+
+/// Without the new text, the version would be tested from then on with a label that its app does not have.
+async fn a_check_with_a_new_label_comes_back_as_it_was(setup: Setup) {
+    let mut row = built("steps");
+    let build = row.build.as_mut().unwrap();
+    build.check = renamed(&looks_for(&build.check, "Colour"), "Colour", "Shade");
+    let ledger = (setup.open)().await;
+    ledger.save_version(&row).await.unwrap();
+    drop(ledger);
+
+    let ledger = (setup.open)().await;
+    let read = ledger.version(&row.id).await.unwrap().unwrap();
+    assert_eq!(read, row);
+    let labels = json!(read.build.unwrap().check.labels());
+    assert_eq!(labels, json!({ "Colour": "Shade" }));
+}
+
+/// As such a row was written, without a word about labels. It gets none by being read, so its hash stays right too.
+async fn a_build_from_before_a_label_could_change_is_read_as_it_is(setup: Setup) {
+    let mut old = json!(asked("steps"));
+    old["build"] = json!({
+        "hash": Hash::of(b"steps"),
+        "release": "release-1",
+        "change": [{ "kind": "new", "file": "pages/steps.php", "content": "Steps\n" }],
+        "files": { "pages/steps.php": Hash::of(b"Steps\n") },
+        "check": {
+            "version": 1,
+            "names": { "links": ["Steps"], "headings": [], "labels": ["Done"], "records": [] },
+            "scenes": [{ "as": "pupil-1", "steps": [
+                { "open": "/steps" },
+                { "expect_field": { "label": "Colour", "value": "" } },
+            ] }],
+        },
+        "clean_point": "point-1",
+        "made_by": { "model": "a-model", "prompt_version": "1" },
+    });
+    let row: VersionRecord = serde_json::from_value(old.clone()).unwrap();
+    let ledger = (setup.open)().await;
+    ledger.save_version(&row).await.unwrap();
+    drop(ledger);
+
+    let ledger = (setup.open)().await;
+    let read = ledger.version(&row.id).await.unwrap().unwrap();
+    assert_eq!(json!(read), old);
+    let check = read.build.unwrap().check;
+    assert_eq!(json!(check.to_run()), old["build"]["check"]);
+}
+
 fn a_base(id: &str, letter: &str) -> Base {
     let image = format!("class-app@sha256:{}", letter.repeat(64));
     let reference = ImageRef::new(image).unwrap();
@@ -469,6 +553,175 @@ async fn versions_are_listed_oldest_first(setup: Setup) {
     let ledger = (setup.open)().await;
     let versions = Ok(vec![built("c"), asked("b"), asked("a")]);
     assert_eq!(ledger.versions().await, versions);
+}
+
+async fn where_a_version_stands_changes_alone_and_only_from_what_we_saw(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let id = version("steps");
+    let (waits, shared) = (Sharing::WaitingForOwner, Sharing::Shared);
+    let no_row = ledger.set_sharing(&id, waits, shared).await;
+    assert_eq!(no_row, Err(LedgerError::Missing));
+
+    let mut row = built("steps");
+    row.cannot_start = true;
+    row.sharing = waits;
+    ledger.save_version(&row).await.unwrap();
+    ledger.save_version(&built("plan")).await.unwrap();
+    let changed = ledger
+        .set_sharing(&id, Sharing::Candidate, Sharing::InFactory)
+        .await;
+    assert_eq!(changed, Err(LedgerError::Changed));
+    assert_eq!(ledger.version(&id).await, Ok(Some(row.clone())));
+    // The second time, nobody has heard the first answer.
+    for _ in 0..2 {
+        ledger.set_sharing(&id, waits, shared).await.unwrap();
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    row.sharing = shared;
+    assert_eq!(ledger.versions().await, Ok(vec![row, built("plan")]));
+}
+
+/// The row is read, `set_sharing` comes in between, and then the whole row is replaced.
+async fn a_change_of_sharing_is_not_lost_to_an_older_row(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut row = built("steps");
+    row.sharing = Sharing::WaitingForOwner;
+    ledger.replace_version(None, &row).await.unwrap();
+    let read = row.clone();
+    let answer = ledger.set_sharing(&row.id, row.sharing, Sharing::Shared);
+    answer.await.unwrap();
+    row.sharing = Sharing::Shared;
+
+    let marked = |now: &VersionRecord| {
+        let mut now = now.clone();
+        now.cannot_start = true;
+        Some(now)
+    };
+    let old = marked(&read).unwrap();
+    let answer = ledger.replace_version(Some(&read), &old).await;
+    assert_eq!(answer, Err(LedgerError::Changed));
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row.clone())));
+
+    let changed = change_version(&*ledger, read, marked).await;
+    assert_eq!(changed, Ok(Change::Stored));
+    row.cannot_start = true;
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row)));
+}
+
+fn a_shared_wish(id: &str) -> SharedWish {
+    let named = |id: &str, author: &str| NamedWish {
+        version: version(id),
+        family: family(id),
+        build: BuildHash(Hash::of(id.as_bytes())),
+        author: person(author),
+    };
+    SharedWish {
+        family: family(id),
+        wishes: vec![named("another", "pupil-2"), named(id, "pupil-1")],
+        joined: [person("pupil-3")].into(),
+        factory: None,
+        open: None,
+    }
+}
+
+async fn a_family_has_one_shared_wish(setup: Setup) {
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![]));
+    assert_eq!(ledger.shared_wish(&family("steps")).await, Ok(None));
+    // The names sort the other way round.
+    let (first, second) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    ledger.add_shared_wish(&first).await.unwrap();
+    ledger.add_shared_wish(&second).await.unwrap();
+    let other = SharedWish {
+        joined: [].into(),
+        ..first.clone()
+    };
+    let again = ledger.add_shared_wish(&other).await;
+    assert_eq!(again, Err(LedgerError::AlreadyThere));
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let one = ledger.shared_wish(&family("steps")).await;
+    assert_eq!(one, Ok(Some(first.clone())));
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![first, second]));
+}
+
+async fn a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (mut wish, other) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    let report = |outcome| FactoryReport {
+        build: BuildHash(Hash::of(b"steps")),
+        found: [(FactoryPart::Marker, outcome)].into(),
+    };
+    let nobody = ledger.add_joined(&wish.family, &person("ana")).await;
+    assert_eq!(nobody, Err(LedgerError::Missing));
+    let nothing = report(Outcome::Passed);
+    let nothing = ledger.set_factory_report(&wish.family, &nothing).await;
+    assert_eq!(nothing, Err(LedgerError::Missing));
+
+    ledger.add_shared_wish(&wish).await.unwrap();
+    ledger.add_shared_wish(&other).await.unwrap();
+    for outcome in [Outcome::Unsure, Outcome::Passed] {
+        let report = report(outcome);
+        let set = ledger.set_factory_report(&wish.family, &report).await;
+        set.unwrap();
+        wish.factory = Some(report);
+        for _ in 0..2 {
+            let name = person(&format!("{outcome:?}").to_lowercase());
+            ledger.add_joined(&wish.family, &name).await.unwrap();
+            wish.joined.insert(name);
+        }
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![wish, other]));
+}
+
+/// Two people press at the same moment. The second one has not seen what the first one did, so nothing happens.
+async fn who_may_use_a_wish_changes_alone_and_only_from_what_we_saw(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (mut wish, other) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    let offered = OpenToOthers {
+        offered: Some(at(1)),
+        ..OpenToOthers::default()
+    };
+    let nobody = ledger.change_open(&wish.family, None, &offered).await;
+    assert_eq!(nobody, Err(LedgerError::Missing));
+    ledger.add_shared_wish(&wish).await.unwrap();
+    ledger.add_shared_wish(&other).await.unwrap();
+
+    let opened = OpenToOthers {
+        approved: Some(OwnersYes {
+            build: BuildHash(Hash::of(b"steps")),
+            by: person("teacher-1"),
+            at: at(2),
+        }),
+        ..offered.clone()
+    };
+    let taken_back = OpenToOthers {
+        taken_back: Some(OwnersNo {
+            by: person("teacher-2"),
+            at: at(3),
+        }),
+        ..opened.clone()
+    };
+    let (mut was, never) = (None, OpenToOthers::default());
+    for now in [&offered, &opened, &taken_back] {
+        let late = ledger.change_open(&wish.family, Some(&never), now).await;
+        assert_eq!(late, Err(LedgerError::Changed));
+        ledger.change_open(&wish.family, was, now).await.unwrap();
+        // The same click again has read what isn't there any more.
+        let again = ledger.change_open(&wish.family, was, now).await;
+        assert_eq!(again, Err(LedgerError::Changed));
+        was = Some(now);
+        wish.open = Some(now.clone());
+        let name = person("somebody");
+        ledger.add_joined(&wish.family, &name).await.unwrap();
+        wish.joined.insert(name);
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![wish, other]));
 }
 
 /// The last one that is done has made its release live.

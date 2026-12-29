@@ -15,13 +15,22 @@ use yours_updates::crawl::{Look, MOST_ADDRESSES, Shows, look_around};
 
 type Answer = Result<Observation, VisitError>;
 
+/// What the owner calls endless in all of these tests. No other page of them goes on without an end in this way.
+const ENDLESS: [&str; 1] = ["/calendar"];
+
 fn who() -> (MachineId, PersonId) {
     (machine("app-1"), person("pupil-1"))
 }
 
 fn look(app: &FakeApp, clock: &FakeClock) -> Result<Look, VisitError> {
     let (machine, person) = who();
-    run(look_around(app, clock, &machine, &person))
+    run(look_around(
+        app,
+        clock,
+        &machine,
+        &person,
+        &ENDLESS.map(str::to_owned).into(),
+    ))
 }
 
 /// An app with these pages. Every other address has a page that says so.
@@ -225,6 +234,63 @@ fn an_app_without_an_end_is_left_after_so_many_addresses() {
     assert_eq!(app.asked().len(), MOST_ADDRESSES);
 }
 
+/// Each month links to the one before and the one after, and to a page of its own. This page links to another month.
+fn a_calendar(path: &'static str) -> FakeApp {
+    FakeApp::new(move |asked| {
+        let address = asked.request.path.clone();
+        let (page, query) = address.split_once('?').unwrap_or((&address, "month=0"));
+        let number = |text: &str| text.split_once('=').unwrap().1.parse::<i32>().unwrap();
+        if page == path {
+            let month = number(query);
+            let turns = [month - 1, month + 1].map(|month| format!("{path}?month={month}"));
+            let day = format!("/day?of={month}");
+            links(&[&turns[0], &turns[1], &day])
+        } else if page == "/" {
+            links(&[path, "/project"])
+        } else if page == "/project" {
+            links(&[&format!("{path}?month=40")])
+        } else {
+            links(&[])
+        }
+    })
+}
+
+#[test]
+fn an_endless_page_is_turned_once_and_no_further() {
+    let app = a_calendar("/calendar");
+    let look = sees(&app);
+    assert!(look.saw_all);
+    let mut opened = paths(&app);
+    opened.sort();
+    let expected = [
+        "/",
+        "/calendar",
+        "/calendar?month=-1",
+        "/calendar?month=1",
+        // Another page names this month, so it is no turning.
+        "/calendar?month=39",
+        "/calendar?month=40",
+        "/calendar?month=41",
+        // All other links on these pages are followed as always.
+        "/day?of=-1",
+        "/day?of=0",
+        "/day?of=1",
+        "/day?of=39",
+        "/day?of=40",
+        "/day?of=41",
+        "/project",
+    ];
+    assert_eq!(opened, expected);
+}
+
+/// Nobody takes a version's word for it: only the owner says which page goes on without an end.
+#[test]
+fn an_endless_page_that_the_owner_did_not_name_is_never_all_seen() {
+    let app = a_calendar("/weeks");
+    assert!(!sees(&app).saw_all);
+    assert_eq!(app.asked().len(), MOST_ADDRESSES);
+}
+
 /// Links that all stand on one page count, too.
 #[test]
 fn a_page_with_too_many_links_is_not_all_seen() {
@@ -320,4 +386,73 @@ fn our_own_failure_is_an_error_and_never_the_end_of_the_app() {
             assert_eq!(paths(&app).last().unwrap(), path, "it goes on");
         }
     }
+}
+
+/// The app says so when our doorman gave up. The page says nothing then about what the app has there, and the
+/// others still do.
+#[test]
+fn an_error_page_that_can_be_our_silence_is_not_all_seen() {
+    for (status, saw_all) in [
+        (500, true),
+        (501, true),
+        (502, false),
+        (503, false),
+        (504, false),
+        (505, true),
+    ] {
+        let app = app([
+            ("/", links(&["/error", "/b"])),
+            ("/error", Ok(html(status, "<p>Sorry</p>"))),
+        ]);
+        let look = sees(&app);
+        assert_eq!(look.saw_all, saw_all, "{status}");
+        assert_eq!(paths(&app), ["/", "/error", "/b"], "{status}");
+        assert_eq!(look.pages.len(), 3, "{status}");
+    }
+}
+
+fn months(menu: [&'static str; 2]) -> FakeApp {
+    FakeApp::new(move |asked| {
+        let address = asked.request.path.clone();
+        let (page, query) = address.split_once('?').unwrap_or((&address, "month=0"));
+        let month = query.split_once('=').unwrap().1.parse::<i32>().unwrap();
+        match page {
+            "/calendar" => links(&[&format!("/calendar?month={}", month + 1)]),
+            "/" => links(&menu),
+            "/project" => links(&["/calendar?month=1"]),
+            _ => links(&[]),
+        }
+    })
+}
+
+/// Another version can have another menu.
+#[test]
+fn the_order_of_the_menu_does_not_matter() {
+    let opened = |menu| {
+        let app = months(menu);
+        assert!(sees(&app).saw_all);
+        let mut opened = paths(&app);
+        opened.sort();
+        opened
+    };
+    assert_eq!(
+        opened(["/project", "/calendar"]),
+        opened(["/calendar", "/project"])
+    );
+}
+
+/// No link goes from one month to the next one there. The way over the day counts, too.
+#[test]
+fn a_day_that_links_to_the_next_month_has_an_end() {
+    let app = FakeApp::new(move |asked| {
+        let address = asked.request.path.clone();
+        let (page, query) = address.split_once('?').unwrap_or((&address, "month=0"));
+        let month = query.split_once('=').unwrap().1.parse::<i32>().unwrap();
+        match page {
+            "/calendar" => links(&[&format!("/day?of={month}")]),
+            "/day" => links(&[&format!("/calendar?month={}", month + 1)]),
+            _ => links(&["/calendar"]),
+        }
+    });
+    assert!(sees(&app).saw_all);
 }

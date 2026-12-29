@@ -2,7 +2,7 @@
 
 use super::support::{FAMILY, Fakes, live_only, settings};
 use crate::build::{Builder, End, NewWish, NotYet, Settings};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -42,6 +42,11 @@ pub const CHECK: &str = r#"{"says":"The test opens My notes and looks for Hello.
 /// The answer to a question about the check.
 pub fn check_says(try_number: u8, reply: &str) -> Recording {
     Recording::new("wish-check", reply).on_try(try_number)
+}
+
+/// The answer to "Is it okay?" (spec 11).
+pub fn okay_says(try_number: u8, reply: &str) -> Recording {
+    Recording::new("wish-okay", reply).on_try(try_number)
 }
 
 pub fn wish() -> NewWish {
@@ -115,10 +120,18 @@ pub fn honest(_: usize, run: &Run) -> Result<Fails, CheckError> {
     Ok(fails)
 }
 
+/// How the next apps with the files of a wish below answer `/health`, one after the other: with this status, or not at all.
+/// After them, each one is fine.
+type Health = Arc<Mutex<VecDeque<Result<u16, DialError>>>>;
+
+/// The first wish of `on_two_wishes` has put it into a file. The main app has it in none.
+const BELOW: &str = "first";
+
 /// `PlainApp`, with more ways to be broken: each is a word in one of the files.
 #[derive(Default)]
 struct App {
     was_unplugged: AtomicBool,
+    health: Health,
 }
 
 impl GuestApp for App {
@@ -139,7 +152,11 @@ impl GuestApp for App {
                 body,
             })
         };
-        let answer = if visit.request.path == "/files" {
+        let is_below = visit.request.path == "/health" && has(BELOW);
+        let planned = is_below.then(|| self.health.lock().unwrap().pop_front());
+        let answer = if let Some(planned) = planned.flatten() {
+            planned.and_then(|status| page(status, vec![]))
+        } else if visit.request.path == "/files" {
             page(200, serde_json::to_vec(&files).unwrap())
         } else if has("HANGS") {
             Err(DialError::NoAnswer {
@@ -179,8 +196,8 @@ struct Seen {
     runs: Vec<Run>,
     /// What happens at the end of a run, by its number.
     acts: BTreeMap<usize, Vec<Act>>,
-    /// So many of the next runs end because our own side fails.
-    broken: usize,
+    /// How the next runs end, whatever is in their worlds.
+    ends: VecDeque<CheckError>,
 }
 
 /// One wish and its surroundings. A clone is the same one.
@@ -189,18 +206,25 @@ pub struct Setup {
     pub fakes: Fakes,
     /// What a step that fails shows, in place of the usual text.
     pub page: Arc<Mutex<Option<String>>>,
+    health: Health,
     judge: Arc<Judge>,
     seen: Arc<Mutex<Seen>>,
 }
 
 impl Setup {
+    /// The wish is okay if no answer says something else about that.
     pub fn new(
         files: Vec<SourceFile>,
-        answers: Vec<Recording>,
+        mut answers: Vec<Recording>,
         judge: impl Fn(usize, &Run) -> Result<Fails, CheckError> + Send + Sync + 'static,
     ) -> Self {
+        if !answers.iter().any(|one| one.prompt == "wish-okay") {
+            answers.push(Recording::okay());
+        }
+        let app = App::default();
         Self {
-            fakes: Fakes::new(Arc::new(App::default()), files, answers),
+            health: app.health.clone(),
+            fakes: Fakes::new(Arc::new(app), files, answers),
             page: Arc::default(),
             judge: Arc::new(judge),
             seen: Arc::default(),
@@ -224,7 +248,22 @@ impl Setup {
 
     /// The next runs cannot reach the app, and that is our own fault.
     pub fn break_runs(&self, how_many: usize) {
-        self.seen().broken = how_many;
+        self.end_runs((0..how_many).map(|_| VisitError::NotATest.into()));
+    }
+
+    /// The next runs end like this, whatever is in their worlds.
+    pub fn end_runs(&self, with: impl IntoIterator<Item = CheckError>) {
+        self.seen().ends = with.into_iter().collect();
+    }
+
+    /// How the next apps with the files of a wish below answer `/health`.
+    pub fn next_health(&self, next: impl IntoIterator<Item = Result<u16, DialError>>) {
+        self.health.lock().unwrap().extend(next);
+    }
+
+    /// How many of those nobody has asked for yet.
+    pub fn health_left(&self) -> usize {
+        self.health.lock().unwrap().len()
     }
 
     pub fn runs(&self) -> Vec<Run> {
@@ -245,17 +284,16 @@ impl Setup {
         world: &TestWorld,
     ) -> Result<CheckRun, CheckError> {
         let found = self.look(check, family, world);
-        let (number, acts, is_broken) = {
+        let (number, acts, ends) = {
             let mut seen = self.seen();
             seen.runs.push(found.clone());
             let number = seen.runs.len();
-            let is_broken = seen.broken > 0;
-            seen.broken = seen.broken.saturating_sub(1);
-            (number, seen.acts.remove(&number), is_broken)
+            let ends = seen.ends.pop_front();
+            (number, seen.acts.remove(&number), ends)
         };
         acts.into_iter().flatten().for_each(|act| act(self));
-        if is_broken {
-            return Err(VisitError::NotATest.into());
+        if let Some(error) = ends {
+            return Err(error);
         }
         let mut run = check_run(check, &(self.judge)(number, &found)?).unwrap();
         // Every run shows another text, so no two runs are the same to the letter.
@@ -348,13 +386,23 @@ impl Setup {
         run(self.builder().go_on(&wish().version))
     }
 
+    /// Every question but the first one, "Is it okay?". The tests in `okay` are about that one.
     pub fn questions(&self) -> Vec<Question> {
+        let mut questions = self.all_questions();
+        questions.retain(|asked| asked.prompt != "wish-okay");
+        questions
+    }
+
+    pub fn all_questions(&self) -> Vec<Question> {
         self.fakes.model.asked()
     }
 
-    /// Every question so far, such as `wish-code 2` for the second try.
+    /// Every question so far that built the wish, such as `wish-code 2` for the second try. The one after that,
+    /// about cards, is in `questions`.
     pub fn asked(&self) -> Vec<String> {
-        let questions = self.questions().into_iter();
+        let mut questions = self.questions();
+        questions.retain(|asked| asked.prompt != "wish-cards");
+        let questions = questions.into_iter();
         questions
             .map(|asked| format!("{} {}", asked.prompt, asked.try_number))
             .collect()

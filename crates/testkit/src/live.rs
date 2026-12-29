@@ -1,23 +1,27 @@
 //! The live database in memory, with a database copy for each test world. It cannot prove locking.
 
+use crate::app::AppRows;
 use crate::build::contract_2;
 use crate::fault::Faults;
 use crate::lock;
 use crate::school::School;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal, Role};
+use yours_core::app::{AppRead, AppWrite, Contracts, Data};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::formats::release::{Migration, MigrationId};
+use yours_core::formats::release::{ContractName, Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, RowId, SaveStep,
+    ActionId, ExtraKey, FamilyId, Hash, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
+    SaveStep,
 };
+use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
-    ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
+    MOST_SESSIONS, Names, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -34,6 +38,7 @@ pub enum LiveCall {
     Role,
     Access,
     Everyone,
+    Names,
     ChangeAccess,
     Session,
     Job,
@@ -59,6 +64,9 @@ pub enum LiveFault {
     /// it, so it lands then. Calls that only read see the old rows until then: `read`, `record`,
     /// `access` and `everyone`.
     Late,
+    /// Only for `Save`: it is let through although saves are paused, as if nobody had that rule. Everything
+    /// else is checked as always, and if saves are not paused, it is a save like any other.
+    ThroughThePause,
 }
 
 type ExtraId = (PersonId, FamilyId, ExtraKey);
@@ -72,6 +80,8 @@ fn extra_id(person: &PersonId, extra: &ExtraRef) -> ExtraId {
 enum Asked {
     V1(Write),
     V2(class_app_v2::Write),
+    /// In the contract in which it was asked.
+    App(ContractName, AppWrite),
 }
 
 /// One database.
@@ -83,6 +93,8 @@ struct Database {
     /// Release 2 has changed the data, so it can be asked in contract 2.
     is_changed: bool,
     school: School,
+    /// The rows of an app package. Then the school has nobody.
+    app: Option<AppRows>,
     people: BTreeMap<PersonId, PersonAccess>,
     /// The accepted small records.
     extras: BTreeMap<ExtraId, Value>,
@@ -96,6 +108,34 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
+    /// The database of this release's test school, as the real one is made: the school of release 1 with the
+    /// change of release 2, if it is that one. Nobody has closed its gate, and nothing was switched.
+    pub fn of_the_school(release: &ReleaseId) -> Result<Self, StoreError> {
+        let made = FakeLive::new(School::invented(), release.clone());
+        let mut point = made.point(&World::Live)?;
+        match release.as_str() {
+            "release-1" => {}
+            "release-2" => {
+                point.0.migrations.push(contract_2().id);
+                point.0.is_changed = true;
+            }
+            _ => {
+                let why = format!("we have no tables of {release}");
+                return Err(StoreError::Refused { why });
+            }
+        }
+        Ok(point)
+    }
+
+    pub fn school(&self) -> &School {
+        &self.0.school
+    }
+
+    pub fn with_gate(mut self, gate: Gate) -> Self {
+        self.0.gate = gate;
+        self
+    }
+
     pub fn gate(&self) -> Gate {
         self.0.gate
     }
@@ -112,6 +152,8 @@ impl DatabasePoint {
 #[derive(Default)]
 struct State {
     worlds: BTreeMap<World, Database>,
+    /// The databases in machines that no world has now.
+    machines: BTreeMap<MachineId, Database>,
     /// A transaction that was saved, but whose answer and effect are still to come.
     late: Option<(World, Database)>,
     sessions: Vec<Session>,
@@ -150,6 +192,8 @@ fn refused() -> StoreError {
         why: "a planned refusal".to_owned(),
     }
 }
+
+const NOT_THERE: DataError = DataError::Refused(Refusal::OperationNotAllowed);
 
 fn no_answer() -> StoreError {
     StoreError::Unknown {
@@ -190,9 +234,29 @@ impl FakeLive {
             extras: extras.collect(),
             trials: BTreeMap::new(),
             repeats: BTreeMap::new(),
+            app: None,
             school,
         };
         lock(&self.state).worlds.insert(world, database);
+    }
+
+    /// Adds a world with the database of an app package, or replaces its database.
+    /// It has the tables of the first contract.
+    pub fn add_app(
+        &self,
+        world: World,
+        contracts: impl Into<Contracts>,
+        data: &Data,
+        release: ReleaseId,
+    ) {
+        self.add_world(world.clone(), School::nobody(), release);
+        if let Some(database) = lock(&self.state).worlds.get_mut(&world) {
+            let people = data
+                .people()
+                .map(|(id, _)| (id, PersonAccess::new_person()));
+            database.people = people.collect();
+            database.app = Some(AppRows::new(contracts.into(), data));
+        }
     }
 
     /// The database as it is now, as a point of its machine would keep it. The gate is in it too.
@@ -214,6 +278,19 @@ impl FakeLive {
         let mut state = lock(&self.state);
         state.land();
         state.worlds.remove(world).map(DatabasePoint)
+    }
+
+    /// This machine holds a database, and no world has it before `Connections::connect`.
+    pub fn leave_in(&self, machine: MachineId, rows: DatabasePoint) {
+        lock(&self.state).machines.insert(machine, rows.0);
+    }
+
+    /// What `leave_in` left there.
+    pub fn take_from(&self, machine: &MachineId) -> Option<DatabasePoint> {
+        lock(&self.state)
+            .machines
+            .remove(machine)
+            .map(DatabasePoint)
     }
 
     /// The database changes that are in place.
@@ -244,12 +321,20 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed().into()),
             Some(LiveFault::Lost) => return Err(no_answer().into()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.land();
         let mut copy = state.database(world)?.clone();
+        let is_through = call == Some(LiveCall::Save) && fault == Some(LiveFault::ThroughThePause);
+        let gate = copy.gate;
+        if is_through {
+            copy.gate = Gate::Open;
+        }
         let answer = change(&mut copy)?;
+        if is_through {
+            copy.gate = gate;
+        }
         if fault == Some(LiveFault::Late) {
             state.late = Some((world.clone(), copy));
         } else {
@@ -257,6 +342,7 @@ impl FakeLive {
         }
         match fault {
             None => Ok(answer),
+            Some(_) if is_through => Ok(answer),
             Some(_) => Err(no_answer().into()),
         }
     }
@@ -276,7 +362,12 @@ impl FakeLive {
         match self.faults.take(&call) {
             None => Ok(()),
             Some(LiveFault::Fails | LiveFault::Refuses) => Err(failed()),
-            Some(LiveFault::Lost | LiveFault::LostButDone | LiveFault::Late) => Err(no_answer()),
+            Some(
+                LiveFault::Lost
+                | LiveFault::LostButDone
+                | LiveFault::Late
+                | LiveFault::ThroughThePause,
+            ) => Err(no_answer()),
         }
     }
 
@@ -290,7 +381,7 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed()),
             Some(LiveFault::Lost) => return Err(no_answer()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.database(&World::Live)?;
@@ -319,15 +410,36 @@ impl Database {
         let Read::Extra(extra) = read else {
             return self.school.read(from.person(), read, now);
         };
-        let id = extra_id(from.person(), extra);
-        let value = match self.trials.get(&id).filter(|_| admitted.is_trial()) {
-            Some(tried) => tried.as_ref(),
-            None => self.extras.get(&id),
-        };
+        let value = self.extra(from.person(), extra, admitted.is_trial());
         Ok(match value {
             Some(value) => json!({ "found": true, "value": value }),
             None => json!({ "found": false }),
         })
+    }
+
+    /// A trial sees what it saved, then the records of the old wish that a yes would copy, then the
+    /// accepted ones.
+    fn extra(&self, person: &PersonId, extra: &ExtraRef, is_trial: bool) -> Option<&Value> {
+        let id = extra_id(person, extra);
+        if is_trial {
+            if let Some(tried) = self.trials.get(&id) {
+                return tried.as_ref();
+            }
+            let copies = self.copies(person);
+            let old = copies.filter(|copies| copies.to == extra.family);
+            let old = old.and_then(|copies| {
+                let old = (person.clone(), copies.from.clone(), extra.key.clone());
+                self.extras.get(&old)
+            });
+            if old.is_some() {
+                return old;
+            }
+        }
+        self.extras.get(&id)
+    }
+
+    fn copies(&self, person: &PersonId) -> Option<&CopyRecords> {
+        self.people.get(person)?.stored_trial()?.copies.as_ref()
     }
 
     fn save(
@@ -348,6 +460,7 @@ impl Database {
                 return Err(DataError::Refused(Refusal::OperationNotAllowed));
             }
             Asked::V2(write) => write.in_v1(),
+            Asked::App(..) => return Err(DataError::Refused(Refusal::OperationNotAllowed)),
         };
         let is_teacher_only = matches!(
             asked,
@@ -389,9 +502,112 @@ impl Database {
         }
         let answer = match asked {
             Asked::V1(_) => answer,
-            Asked::V2(_) => self.in_v2(answer),
+            Asked::V2(_) | Asked::App(..) => self.in_v2(answer),
         };
         self.repeats.insert(key, (asked.clone(), answer.clone()));
+        Ok(Saved::Now(answer))
+    }
+
+    fn app(&self) -> Result<&AppRows, StoreError> {
+        self.app.as_ref().ok_or_else(|| StoreError::Failed {
+            why: "this database has the class app".to_owned(),
+        })
+    }
+
+    fn read_app(
+        &self,
+        from: &Arrived,
+        contract: &ContractName,
+        asked: &AppRead,
+        now: Time,
+    ) -> Result<Value, DataError> {
+        let app = self.app()?;
+        let admitted = self.admit(from, now).map_err(DataError::Refused)?;
+        let way = app.way(contract).map_err(DataError::Refused)?;
+        let answer = match &way.read(asked).ok_or(NOT_THERE)? {
+            AppRead::Me => app.me(from.person(), now),
+            AppRead::List(asked) => app.list(from.person(), asked),
+            AppRead::Extra(extra) => {
+                let may = admitted.may_read(&Read::Extra(extra.clone()));
+                may.map(
+                    |()| match self.extra(from.person(), extra, admitted.is_trial()) {
+                        Some(value) => json!({ "found": true, "value": value }),
+                        None => json!({ "found": false }),
+                    },
+                )
+            }
+        };
+        let answer = answer.map(|answer| way.read_answer(asked, answer));
+        answer.map_err(DataError::Refused)
+    }
+
+    fn save_app(
+        &mut self,
+        from: &Arrived,
+        step: SaveStep,
+        contract: &ContractName,
+        sent: &AppWrite,
+        now: Time,
+    ) -> Result<Saved, DataError> {
+        if self.gate == Gate::Closed {
+            return Err(DataError::GateClosed);
+        }
+        let admitted = self.admit(from, now).map_err(DataError::Refused)?;
+        let is_trial = admitted.is_trial();
+        let person = from.person();
+        let way = self.app()?.way(contract).map_err(DataError::Refused)?;
+        let write = &way.write(sent).ok_or(NOT_THERE)?;
+        let facts = match write {
+            AppWrite::Change(asked) => {
+                admitted.may_change_the_app().map_err(DataError::Refused)?;
+                Some(
+                    self.app()?
+                        .allowed(person, asked, now)
+                        .map_err(DataError::Refused)?,
+                )
+            }
+            AppWrite::PutExtra(extra, value) => {
+                let record = Write::PutExtra(extra.clone(), value.clone());
+                admitted.may_write(&record).map_err(DataError::Refused)?;
+                None
+            }
+            AppWrite::DeleteExtra(extra) => {
+                let record = Write::DeleteExtra(extra.clone());
+                admitted.may_write(&record).map_err(DataError::Refused)?;
+                None
+            }
+        };
+        let key = (person.clone(), from.action().clone(), step);
+        let asked = Asked::App(contract.clone(), sent.clone());
+        if let Some((before, answer)) = self.repeats.get(&key) {
+            return if *before == asked {
+                Ok(Saved::Before(answer.clone()))
+            } else {
+                Err(DataError::OtherContent)
+            };
+        }
+        let answer = match (write, facts, &mut self.app) {
+            (AppWrite::Change(asked), Some(facts), Some(app)) => {
+                app.change(person, asked, &facts, now)?
+            }
+            (AppWrite::PutExtra(extra, value), _, _) => {
+                let value = value.as_json();
+                let put = self.set_extra(person, extra, Some(value.clone()), is_trial);
+                put.map_err(DataError::Refused)?;
+                json!({ "value": value })
+            }
+            (AppWrite::DeleteExtra(extra), _, _) => {
+                let deleted = self.set_extra(person, extra, None, is_trial);
+                deleted.map_err(DataError::Refused)?;
+                Value::Null
+            }
+            (AppWrite::Change(_), _, _) => {
+                return Err(NOT_THERE);
+            }
+        };
+        let way = self.app()?.way(contract).map_err(DataError::Refused)?;
+        let answer = way.saved_answer(sent, answer);
+        self.repeats.insert(key, (asked, answer.clone()));
         Ok(Saved::Now(answer))
     }
 
@@ -450,14 +666,23 @@ impl Database {
 
     /// In a trial, counted as if the person said yes now.
     fn count_extras(&self, person: &PersonId, family: &FamilyId, is_trial: bool) -> usize {
-        let same = |id: &ExtraId| id.0 == *person && id.1 == *family;
-        let accepted = self.extras.keys().filter(|id| same(id));
-        let kept = accepted.filter(|id| !is_trial || !self.trials.contains_key(id));
-        let tried = self
-            .trials
-            .iter()
-            .filter(|(id, value)| is_trial && same(id) && value.is_some());
-        kept.count() + tried.count()
+        let of = |id: &ExtraId, family: &FamilyId| id.0 == *person && id.1 == *family;
+        let keys = |family: &FamilyId| {
+            let its = self.extras.keys().filter(|id| of(id, family));
+            its.map(|id| id.2.clone()).collect::<BTreeSet<_>>()
+        };
+        let mut left = keys(family);
+        if is_trial {
+            let copies = self.copies(person).filter(|copies| copies.to == *family);
+            left.extend(copies.map(|copies| keys(&copies.from)).unwrap_or_default());
+            for (id, value) in self.trials.iter().filter(|(id, _)| of(id, family)) {
+                match value {
+                    Some(_) => left.insert(id.2.clone()),
+                    None => left.remove(&id.2),
+                };
+            }
+        }
+        left.len()
     }
 
     fn has_too_many_records(&self, person: &PersonId) -> bool {
@@ -479,15 +704,15 @@ impl Database {
         }
         let access = self.people.get(person).ok_or(ChangeError::NoSuchPerson)?;
         let access = match change {
-            AccessChange::StartTrial { version, until } => {
-                access.start_trial(version.clone(), *until)?
-            }
-            AccessChange::Accept {
-                epoch,
-                copy_records,
-            } => {
+            AccessChange::StartTrial {
+                version,
+                until,
+                copies,
+            } => access.start_trial(version.clone(), copies.clone(), *until, now)?,
+            AccessChange::Accept { epoch } => {
                 let accepted = access.accept_trial(*epoch, now)?;
-                self.copy_records(person, copy_records.as_ref());
+                let copies = access.stored_trial().and_then(|trial| trial.copies.clone());
+                self.copy_records(person, copies.as_ref());
                 self.promote_trial(person);
                 if self.has_too_many_records(person) {
                     return Err(ChangeError::TooManyRecords);
@@ -547,6 +772,65 @@ impl Database {
             last_switch: Some(switch.operation.clone()),
         };
         Ok(())
+    }
+}
+
+impl Names for FakeLive {
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Names, world, |database| {
+                let people = database.school.people.iter();
+                let people = people.map(|one| (one.id.clone(), one.name.clone()));
+                let names: BTreeMap<_, _> = match &database.app {
+                    Some(app) => app.names(),
+                    None => people.collect(),
+                };
+                if names.is_empty() {
+                    let why = "there is nobody in the school".to_owned();
+                    return Err(StoreError::Damaged { why });
+                }
+                Ok(names)
+            })
+        })
+    }
+}
+
+impl AppStore for FakeLive {
+    fn made_for<'a>(&'a self, world: &'a World) -> Answer<'a, Hash, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, world, |database| {
+                Ok(database.app()?.contract_hash())
+            })
+        })
+    }
+
+    fn read_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        contract: &'a ContractName,
+        read: &'a AppRead,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, from.world(), |database| {
+                database.read_app(from, contract, read, now)
+            })
+        })
+    }
+
+    fn save_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        contract: &'a ContractName,
+        write: &'a AppWrite,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            self.transaction(Some(LiveCall::Save), from.world(), |database| {
+                database.save_app(from, step, contract, write, now)
+            })
+        })
     }
 }
 
@@ -641,7 +925,10 @@ impl LiveStore for FakeLive {
     ) -> Answer<'a, Option<Role>, StoreError> {
         Box::pin(async move {
             self.plain_read(LiveCall::Role, world, |database| {
-                Ok(database.school.role(person))
+                let Some(app) = &database.app else {
+                    return Ok(database.school.role(person));
+                };
+                Ok(app.roles_of(person).map(|words| Role::of(&words)))
             })
         })
     }
@@ -686,7 +973,13 @@ impl LiveStore for FakeLive {
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError> {
         Box::pin(async move {
             self.global(LiveCall::Session, |state| {
-                state.sessions.push(session.clone())
+                state.sessions.push(session.clone());
+                let of_them = |(_, one): &(usize, &Session)| one.person == session.person;
+                let theirs = state.sessions.iter().enumerate().filter(of_them);
+                let oldest = theirs.clone().min_by_key(|(_, one)| one.until);
+                if let Some((oldest, _)) = oldest.filter(|_| theirs.count() > MOST_SESSIONS) {
+                    state.sessions.remove(oldest);
+                }
             })
         })
     }
@@ -776,14 +1069,20 @@ impl ReleaseState for FakeLive {
                 Some(LiveFault::Fails | LiveFault::Refuses) => {
                     migrations.get(..1).unwrap_or_default()
                 }
-                None | Some(LiveFault::LostButDone | LiveFault::Late) => migrations,
+                None
+                | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {
+                    migrations
+                }
             };
             self.transaction(None, world, |database| {
                 let names = done.iter().map(|migration| migration.id.clone());
                 database.migrations.extend(names);
                 let change = contract_2().sha256;
                 database.is_changed |= done.iter().any(|one| one.sha256 == change);
-                Ok::<_, StoreError>(())
+                match &mut database.app {
+                    Some(app) => done.iter().try_for_each(|one| app.migrate(one)),
+                    None => Ok(()),
+                }
             })?;
             match fault {
                 None => Ok(()),

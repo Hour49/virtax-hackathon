@@ -1,6 +1,9 @@
 //! What the owner sees of each version (`Updates::results`). It only reads.
 
-use crate::stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Program, Stage, Wish, a_wish, answer, not_seen};
+use crate::stage::{
+    BROKEN, GOOD, LOOKS_NEW, LOSES_ONE, NEW, Program, Stage, UNANSWERED, Wish, a_wish, answer,
+    not_seen,
+};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::pin;
@@ -95,6 +98,73 @@ fn it_says_how_each_one_came_through_and_why_not() {
     assert_eq!(steps, (Some(VersionResult::Passed), 2));
 }
 
+fn tries_that_failed(stage: &Stage, program: &Program, name: &str) -> Vec<u8> {
+    let all = stands(stage, program).into_iter();
+    let mut its = all.filter(|one| one.version.as_str() == name);
+    its.next().unwrap().failures.into_keys().collect()
+}
+
+/// The next try hears nothing of it, and the owner does, also if nothing else ever went wrong. Nobody gets an empty
+/// reason.
+#[test]
+fn a_try_without_an_answer_has_its_reason_for_the_owner() {
+    let why = "There was no answer.".to_owned();
+    let no_answer = LastFailure::NotUsable { why };
+    for tries in [&[UNANSWERED; 3], &[BROKEN, UNANSWERED, BROKEN]] {
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Unsafe))]);
+        let program = stage.program();
+        stage.begins(&program);
+        until(&stage, &program, UpdateState::VersionsTested);
+        let all = stands(&stage, &program);
+        let expected = (Some(VersionResult::Failed), 3);
+        assert_eq!(by_name(&all)["steps"], expected, "{tries:?}");
+        assert_eq!(stage.builds.orders().len(), 3, "each try is used up once");
+        let reasons = all[0].failures.values().map(|why| *why == no_answer);
+        let expected = tries.map(|makes| makes == UNANSWERED);
+        assert_eq!(reasons.collect::<Vec<_>>(), expected, "{all:?}");
+    }
+}
+
+/// The no stored a reason for this try, and the yes makes it the one that people get.
+#[test]
+fn after_a_no_and_then_a_yes_the_last_try_did_not_fail() {
+    let stage = Stage::new(&SCHOOL);
+    let program = stage.program();
+    stage.begins(&program);
+    let question = program.questions().remove(0);
+    assert_eq!(question.version.as_str(), "steps");
+    for (is_fine, failed) in [(false, vec![1, 2]), (true, vec![1])] {
+        run(program.updates.owner_says(&answer(&question, is_fine))).unwrap();
+        assert_eq!(tries_that_failed(&stage, &program, "steps"), failed);
+    }
+    until(&stage, &program, UpdateState::Done);
+    assert_eq!(stage.uses("pupil-4"), "steps, new");
+    assert_eq!(tries_that_failed(&stage, &program, "steps"), [1]);
+}
+
+/// The try failed only because of the records of one person, and those count only while they use the version. The ones of
+/// its author always count.
+#[test]
+fn a_try_that_failed_for_somebody_who_has_left_did_not_fail() {
+    let steps = a_wish("steps", &["pupil-3", "pupil-1"], &[LOSES_ONE, GOOD], None);
+    let stage = Stage::new(&[steps]);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "steps").is_empty() {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    assert_eq!(tries_that_failed(&stage, &program, "steps"), [1]);
+    stage.moves("pupil-1", "main");
+    until(&stage, &program, UpdateState::VersionsTested);
+    let all = stands(&stage, &program);
+    let expected = (Some(VersionResult::Passed), 1);
+    assert_eq!(by_name(&all)["steps"], expected);
+    assert_eq!(stage.builds.orders().len(), 1, "no other try began");
+    let failed = tries_that_failed(&stage, &program, "steps");
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
 /// Only what was compared to the end can say what it did not reach.
 #[test]
 fn it_says_what_the_comparison_did_not_reach() {
@@ -158,4 +228,82 @@ fn it_answers_while_a_piece_is_running() {
     let asked = stage.record();
     assert_eq!(stands(&stage, &program).len(), 4);
     assert_eq!(stage.record(), asked, "it has changed something");
+}
+
+/// The yes counts for the child, and later the owner says no to the version that it is built on.
+#[test]
+fn a_child_with_a_yes_whose_parent_falls_has_no_reason() {
+    let school = [
+        a_wish("top", &["pupil-1"], &[LOOKS_NEW, GOOD], None),
+        Wish {
+            parent: "top",
+            ..a_wish("child", &["pupil-2"], &[LOOKS_NEW, GOOD], None)
+        },
+    ];
+    let stage = Stage::new(&school);
+    let program = stage.program();
+    stage.begins(&program);
+    let top = program.questions().remove(0);
+    assert_eq!(top.version.as_str(), "top");
+    run(program.updates.owner_says(&answer(&top, true))).unwrap();
+    let child = program.questions().remove(0);
+    assert_eq!(child.version.as_str(), "child");
+    for is_fine in [false, true] {
+        run(program.updates.owner_says(&answer(&child, is_fine))).unwrap();
+    }
+    assert!(tries_that_failed(&stage, &program, "child").is_empty());
+    run(program.updates.owner_says(&answer(&top, false))).unwrap();
+    let all = stands(&stage, &program);
+    let expected = (Some(VersionResult::ParentFailed), 1);
+    assert_eq!(by_name(&all)["child"], expected);
+    assert_eq!(tries_that_failed(&stage, &program, "child"), [0; 0]);
+}
+
+/// Somebody whose records were lost leaves, but in the second try, while the version still has the result of the first.
+#[test]
+fn a_second_try_that_is_tested_again_has_no_reason() {
+    let tries = &[BROKEN, LOSES_ONE, GOOD];
+    let stage = Stage::new(&[a_wish("steps", &["pupil-3", "pupil-1"], tries, None)]);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "steps") != [1, 2] {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.moves("pupil-1", "main");
+    let before = tries_that_failed(&stage, &program, "steps");
+    let all = stands(&stage, &program);
+    until(&stage, &program, UpdateState::VersionsTested);
+    let after = by_name(&stands(&stage, &program))["steps"];
+    assert_eq!(after, (Some(VersionResult::Passed), 2));
+    assert_eq!(before, [1], "while it is tested again: {all:?}");
+}
+
+/// A child whose last try has really failed, while somebody new comes to its parent.
+#[test]
+fn a_real_reason_stays_while_the_parent_is_tested_again() {
+    let school = [
+        a_wish("top", &["pupil-1"], &[GOOD], None),
+        Wish {
+            parent: "top",
+            ..a_wish(
+                "child",
+                &["pupil-2"],
+                &[BROKEN, BROKEN, BROKEN],
+                Some(Unsafe),
+            )
+        },
+        a_wish("other", &["pupil-4"], &[GOOD], None),
+    ];
+    let stage = Stage::new(&school);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "child") != [1, 2, 3] {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.moves("pupil-4", "top");
+    let all = stands(&stage, &program);
+    let failed = tries_that_failed(&stage, &program, "child");
+    assert_eq!(failed, [1, 2, 3], "{all:?}");
 }

@@ -1,0 +1,13 @@
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+machine: 0
+disk: 0
+network: 0
+point: 0
+{"memoryGiven":0}
+Mem:            7934        1506        5467          15        1217        6427
+storage 90 MiB
+ 19:44:38 up 4 min,  1 user,  load average: 0.27, 0.22, 0.10
+/dev/vda1        58G   13G   45G  23% /
+0
+live
+virtax

@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "follow": {
+            "link": "New task"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Add task"
+            },
+            "fields": [
+              {
+                "label": "Title",
+                "value": "Grease the swing bridge"
+              },
+              {
+                "label": "Details",
+                "value": "Before the first lorry comes."
+              },
+              {
+                "label": "Who does it",
+                "value": "Idris Calloway"
+              },
+              {
+                "label": "Priority",
+                "value": "High"
+              },
+              {
+                "label": "Due",
+                "value": "2027-01-21"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Grease the swing bridge"
+          }
+        },
+        {
+          "follow": {
+            "link": "Grease the swing bridge"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Before the first lorry comes."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Thu 21 Jan"
+          }
+        }
+      ]
+    },
+    {
+      "as": "idris-calloway",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Your next tasks"
+            },
+            "contains": "Grease the swing bridge"
+          }
+        },
+        {
+          "follow": {
+            "link": "My tasks"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Grease the swing bridge"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Start",
+              "within": {
+                "item": "Grease the swing bridge"
+              }
+            },
+            "fields": []
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Later"
+            },
+            "contains": "Doing"
+          }
+        },
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Doing"
+            },
+            "contains": "Grease the swing bridge"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "To do"
+            },
+            "text": "Grease the swing bridge"
+          }
+        }
+      ]
+    }
+  ]
+}

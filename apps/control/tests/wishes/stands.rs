@@ -2,7 +2,7 @@
 
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{
-    Answers, App, At, Became, Built, Choice, Earlier, Facts, Now, Unclear,
+    Answers, App, At, Became, Built, Choice, Earlier, Facts, NotHere, Now, Unclear,
 };
 use yours_core::access::PersonAccess;
 use yours_core::ids::OperationId;
@@ -18,6 +18,7 @@ use yours_testkit::build::{
 };
 use yours_wishes::accept::{Problem, Stands, Trying};
 use yours_wishes::build::{Doing, End, Look, No, NotNoticed, NotYet};
+use yours_wishes::owner::ForOwner;
 
 /// Each wish has words of its own: its name.
 fn words(id: &str) -> WishWords {
@@ -87,6 +88,8 @@ fn an_update(to: &str, state: UpdateState, cleared_up: bool) -> UpdateRecord {
         versions: [].into(),
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up,
     }
@@ -111,6 +114,7 @@ fn builder_says(built: Built) -> Answers {
         tried: Ok(None),
         waits: false,
         before: 0,
+        asks_if_okay: true,
     }
 }
 
@@ -132,6 +136,8 @@ fn trying() -> Trying {
             with: vec![],
         }],
         not_looked_at: vec![],
+        cards: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }
 }
 
@@ -150,6 +156,7 @@ fn an_open_wish_shows_what_is_done_with_it() {
         since: Some(sent()),
         at,
         try_number,
+        asks_if_okay: true,
     };
     for (state, doing, shows) in [
         (
@@ -188,6 +195,7 @@ fn an_open_wish_shows_what_is_done_with_it() {
                 since: None,
                 at: At::GetsReady,
                 try_number: 1,
+                asks_if_okay: true,
             },
         ),
     ] {
@@ -293,8 +301,13 @@ fn a_wish_that_came_to_nothing_says_why() {
     };
     assert_eq!(not_built(trials_say(Err(Problem::Changed))), Ok(changed));
     let why = "the build does not start".to_owned();
-    let owner = Problem::Owner { why: why.clone() };
-    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(No::Owner { why })));
+    let reason = ForOwner::DoesNotStart;
+    let owner = Problem::Owner {
+        reason,
+        why: why.clone(),
+    };
+    let told = No::Owner { reason, why };
+    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(told)));
 }
 
 /// "If you change to the normal app, this wish ends." So it has to look like that at once, and not only
@@ -327,7 +340,13 @@ fn only_what_can_still_become_their_app_is_open() {
     let no = No::NoCode;
     for (now, is_open) in [
         (Now::NoWish, false),
-        (Now::Again { words: words() }, false),
+        (
+            Now::Again {
+                words: words(),
+                card: None,
+            },
+            false,
+        ),
         (
             Now::InLine {
                 words: words(),
@@ -341,6 +360,7 @@ fn only_what_can_still_become_their_app_is_open() {
                 since: None,
                 at: At::GetsReady,
                 try_number: 1,
+                asks_if_okay: true,
             },
             true,
         ),
@@ -372,6 +392,7 @@ fn only_what_can_still_become_their_app_is_open() {
 #[test]
 fn without_an_answer_nobody_guesses() {
     let later = || Problem::Later {
+        kind: "virtax: no answer",
         why: "the disk of machine-7".to_owned(),
     };
     let checking = || at("steps", WishState::Checking);
@@ -397,6 +418,7 @@ fn the_builders_answer_is_read_as_it_is() {
         since: sent(),
         doing: Doing::RunsTest,
         try_number: 2,
+        asks_if_okay: true,
     };
     let why = || "the wish of ana".to_owned();
     for (says, built) in [
@@ -600,6 +622,59 @@ fn an_old_version_is_a_choice_if_the_last_update_found_it_safe() {
     assert_eq!(shown, Some(app("one-again", "one", Possible)));
 }
 
+/// The builder refuses every wish for a version of an older release. So the page asks for none, also if that version is
+/// safe with the new data and they can go on with it.
+#[test]
+fn a_version_from_before_the_last_update_gets_no_wish() {
+    use OldVersionSafety::{Safe, Unsafe};
+    use UpdateState::{Done, Stopped, Switching};
+    let mut made = [
+        kept("one"),
+        again("one-again", "one"),
+        again("newest", "one"),
+        of_ben(kept("bens")),
+    ];
+    made[2].build.as_mut().unwrap().release = release("release-3");
+    let is_safe = |state| after(1, state, Some(("one", Safe)));
+    let old = Some(NotHere::OldVersion);
+    for (uses, updates, not_here) in [
+        ("one", vec![is_safe(Done)], old),
+        ("one", vec![after(1, Done, Some(("one", Unsafe)))], old),
+        // Nobody has tested it.
+        ("one", vec![an_update("release-2", Done, false)], old),
+        ("one", vec![is_safe(Done), after(2, Done, None)], old),
+        // It came along, but not to the release after that.
+        ("one-again", vec![is_safe(Done)], None),
+        ("one-again", vec![is_safe(Done), after(2, Done, None)], old),
+        // `release-2` is not the live one yet, or it never was.
+        ("one", vec![], None),
+        ("one", vec![is_safe(Switching)], None),
+        ("one", vec![is_safe(Stopped)], None),
+        (
+            "one-again",
+            vec![is_safe(Done), after(2, Stopped, None)],
+            None,
+        ),
+        // The live database has just switched to `release-3`, and the ledger doesn't know it yet.
+        (
+            "newest",
+            vec![is_safe(Done), after(2, Switching, None)],
+            None,
+        ),
+        ("main", vec![is_safe(Done)], None),
+        // An update that brings it along would not help.
+        ("bens", vec![is_safe(Done)], Some(NotHere::AnothersWish)),
+    ] {
+        let facts = Facts {
+            updates,
+            ..facts(uses, &made)
+        };
+        let page = facts.page_of_the_app();
+        assert_eq!(page.not_here, not_here, "{uses}: {:?}", facts.updates);
+        assert_eq!(facts.not_here(), not_here, "{uses}: {:?}", facts.updates);
+    }
+}
+
 #[test]
 fn what_came_to_nothing_can_be_found_again() {
     use Became::{NotBuilt, NotKept, OutOfDate};
@@ -645,7 +720,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         again.now,
         Now::Again {
-            words: words("two")
+            words: words("two"),
+            card: None,
         }
     );
     assert_eq!(
@@ -657,7 +733,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         facts.again(page.clone(), "kept").now,
         Now::Again {
-            words: words("kept")
+            words: words("kept"),
+            card: None,
         }
     );
     for not_theirs in ["bens", "nobodys", "", "main", "../one"] {
