@@ -552,7 +552,7 @@ def page(attack_groups, kill_groups, fault_group=None):
     bad = states.count(NOT_AS_EXPECTED) + sum(not kill.held for group in kill_groups for kill in group.cards)
     bad += sum(len(group.wrong) for group in (*attack_groups, *kill_groups))
     not_tried = sum(not card.was_tried for card in cards)
-    not_tried = {0: "", 1: " One attack was not tried."}.get(not_tried, f" {not_tried} attacks were not tried.")
+    not_tried = {0: "", 1: " One attack was not tried in these runs."}.get(not_tried, f" {not_tried} attacks were not tried in these runs.")
     counts = [
         count("scenes", len(cards), "attack scenes"),
         count(STOPPED, states.count(STOPPED), "stopped, and we show by what", "stopped"),
