@@ -73,7 +73,7 @@ stop_control
 red_then_green "$its/ledger.sqlite" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 if [ "$case" = film ]; then
     the_cards_came "$its/ledger.sqlite" "$AUTHOR"
-    # Of what vx-story cuts from the film, nothing may be missing, and in this order.
+    # Of what is cut from the film, nothing may be missing, and in this order.
     expect "the film has each of its moments, in their order" "" "$(python3 "$HERE/film.py" --missing "$FILM")"
 fi
 ends

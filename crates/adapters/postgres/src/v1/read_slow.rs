@@ -182,7 +182,7 @@ enum In {
     End,
 }
 
-/// The three places of the orchestrator's question. The dropped connection must never come back, and the
+/// The three places that we were asked about. The dropped connection must never come back, and the
 /// server must be left without its transaction.
 async fn dropped_in(place: In) {
     {

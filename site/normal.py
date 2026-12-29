@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes src/pages/teacher-1-normal.html and .css: the start page of the normal app as Mira (teacher-1) sees it, in our school app, release 1.
 
-    .agents/turn.sh light site/normal.py        needs Docker
+    site/normal.py        needs Docker
 
 The app's own image draws it, with the app's own stand-in for our data service and the invented school of contracts/seed.json. No line of the page is typed by hand.
 The stored runs kept no such page of hers: they looked at her version. Everything that this makes in Docker is removed at the end, also after a mistake."""

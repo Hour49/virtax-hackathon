@@ -770,7 +770,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
     still failed: "each as expected, but the run failed." If it broke off: "On DAY [a run on virtax broke off](RUN.txt).", or ", and N got through before that."
   - **What it doesn't notice:** that Ben's page didn't answer during the memory attack, if a scene of that run is red too (it is in the note of that row), and whether the README of golden path 3 says that a run used our stand-in for
     `docker`. The picture `request.svg` and the film speak of the two runs of 24 December only, and their tests (`docs/pictures/test_draw.py`, `demo/film/tools/test_film.py`) compare them with that day.
-    After a red run of golden path 3 somebody has to change the other places that say "nothing": `site/src/zoom.ts` (the doorman), "Golden path 3" in `docs/KNOWN.md`, its row in `docs/HANDOFF.md`, and after a leak also the film's page.
+    After a red run of golden path 3 somebody has to change the other places that say "nothing": `site/src/zoom.ts` (the doorman), "Golden path 3" in `docs/KNOWN.md`, and after a leak also the film's page.
 - **No later run from a sentence to a yes can be left out either** (decided on 28 December 2026, before there was one). The row's "Passed in N of M runs" counts every stored one, and `evidence/golden-1/README.md`
   needs a link to a red one. In the row stands why it is red, with the link: "In the fifth, [words](RUN.txt)." The program reads the words from the run's own output, the worst first:
   - "something of a wish was where it may not be": a person saw something of somebody else's wish, or of their own before their yes, or another row in the database had changed. Its cause comes before everything else.

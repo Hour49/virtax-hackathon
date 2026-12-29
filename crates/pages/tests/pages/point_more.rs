@@ -1,4 +1,4 @@
-//! Two rules of the copy that `point` leaves open. (Found by vx-read: nothing was red without them.)
+//! Two rules of the copy that `point` leaves open. (Found in review: nothing was red without them.)
 
 use yours_pages::point::{Pointed, point};
 

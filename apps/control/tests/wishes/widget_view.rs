@@ -121,7 +121,7 @@ async fn two() -> Two {
 }
 
 /// The app with the steps stands in the frame. The clock isn't there, so nothing there asks about it, and the script opens the
-/// page anew. (Found by vx-read: the first press answered with "Keep it" for the clock, and the second one kept it.)
+/// page anew. (Found in review: the first press answered with "Keep it" for the clock, and the second one kept it.)
 #[test]
 fn an_old_strip_offers_nothing_that_its_page_does_not_show() {
     play(async {
@@ -236,7 +236,7 @@ fn has_no_button(page: &Shown, at: &str) {
 }
 
 /// Our page is there before the machine is, or in its place. Then nobody has seen the change. The form is the right one, from a
-/// tab that shows it. As soon as the change is there, this page has the button too. (Found by vx-read.)
+/// tab that shows it. As soon as the change is there, this page has the button too. (Found in review.)
 #[test]
 fn a_change_that_nobody_has_seen_yet_is_not_kept() {
     play(async {
@@ -277,7 +277,7 @@ fn a_change_that_nobody_has_seen_yet_is_not_kept() {
     });
 }
 
-/// The page is from before the ledger said it, and its frame has shown the change. (Found by vx-read: the yes was a 200, and the
+/// The page is from before the ledger said it, and its frame has shown the change. (Found in review: the yes was a 200, and the
 /// version was theirs.)
 #[test]
 fn a_change_that_cannot_start_any_more_is_not_kept_by_an_open_page() {

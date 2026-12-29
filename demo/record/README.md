@@ -203,7 +203,7 @@ the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`
 out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
 script is killed before the film; they begin only when the film's file is there; without the page nothing starts; the
 press and each turn have their own moments; the notes name the script and the page; only the script's own shell takes
-the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-read). The one about the script's own
+the stage down; and a second ctrl+c does not end the clean-up in its middle (found in review). The one about the script's own
 shell was found by the tests: a shell that bash has just forked still has the script's
 traps for a moment, and one that was ended in that moment took the stage down a second time.
 

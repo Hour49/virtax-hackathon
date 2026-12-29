@@ -89,7 +89,7 @@ class Take:
                                     "NO_PAGE": ""} | env
         began = time.monotonic()
         # With ctrl+c as a new program has it: a test that a script started with & has it ignored, and bash can't trap what
-        # it was given as ignored (vx-read).
+        # it was given as ignored (found in review).
         self.script = subprocess.Popen(["bash", self.folder / "break-it-take.sh", *arguments], env=environment, text=True, stdin=subprocess.DEVNULL,
                                        stdout=subprocess.PIPE if wait else subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True,
                                        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
