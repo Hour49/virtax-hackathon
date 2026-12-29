@@ -142,8 +142,6 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
-.code { display: flex; gap: 10px; align-items: baseline; }
-.code small { font-size: 14px; line-height: 1.2; white-space: nowrap; color: var(--on-sky-quiet); }
 .cue { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 600; font-size: 16px; text-decoration: none; display: flex; gap: 6px; align-items: center; white-space: nowrap; transition: opacity .2s, visibility .2s; }
 .further .cue { opacity: 0; visibility: hidden; }
 .cue svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -228,10 +226,7 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
 @media (max-width: 900px) {
   .screen { height: calc(100svh - 36px); }
   .bar nav { gap: 16px; }
-  .bar nav > a:not(.film) { display: none; }
-  /* The note stands under "Code", because the film's link needs the room beside it. */
-  .code { position: relative; }
-  .code small { position: absolute; right: 0; top: 100%; font-size: 12px; line-height: 1.1; }
+  .bar nav > a:not(.film, .code) { display: none; }
   .film { white-space: nowrap; font-size: 15px; }
   .bar:has(.film) { gap: 10px; }
   .bar nav { align-items: baseline; }

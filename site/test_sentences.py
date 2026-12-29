@@ -39,7 +39,7 @@ SENTENCES = {
     "The film shows each moment twice: what a person sees, and what runs behind it. Every shot says on the screen whether it is a recording, a replay of a stored run, or a drawing. The people in the recordings are test programs. Nobody else has used the app.": [("README.md", r"Only our scripts have used it, on one Linux PC"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet")],
     "The voice is an AI voice (Kokoro, “af_heart”), made on our own computer. AI agents wrote the code, the film and this text.": [("README.md", r"^## Written by AI agents")],
     "The subtitles are part of the picture. The player also has them as text, switched off at first.": [("site/public/film/wishtree-film.en.vtt", r"The film's subtitles are its spoken words \(an AI voice\)")],
-    "Code and raw results, failed runs too (public on 2 January). Built on virtax 0.1.19.": [("site/README.md", r"The repository is public from 2 January"), ("README.md", r"In our 0\.1\.19")],
+    "Code and raw results, failed runs too. Built on virtax 0.1.19.": [("README.md", r"In our 0\.1\.19")],
     # The wish (golden path 1)
     "Everybody has the same school app. Iona, a parent, wants one thing more from it.": [(SAID, ok("everybody is on the main app, and nobody tries anything: wanted and got '0'"))],
     "One virtual machine runs the app for everybody. Another one keeps the data.": [(SAID, r"^ +machines, disks, networks, points: 2 2 2 2$")],
@@ -212,7 +212,7 @@ SENTENCES = {
     "Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python, git and the whole history.": [("README.md", r"`evidence/check-readme` needs only Python `3\.10\+`, git and the whole history")],
     "This plants one fault and one harmless change, and you see what our tests notice. It needs Linux, Rust, gcc, Docker, uv and jq.": [("README.md", r"`evidence/faults/run\.sh F01 H03` puts \[one fault and one harmless change\].*Linux, with Rust, gcc, Docker, uv and jq")],
     "Or try to get a mistake past us, in your browser": [("evidence/past-us/index.html", "Try to get a mistake past us")],
-    "Make a wish on your own computer. You need Linux, Docker, Rust and a C compiler, and no key. The code is public on 2 January.": [("site/README.md", r"The repository is public from 2 January"), ("README.md", r"without virtax or an AI key, on Linux with Docker, Rust and gcc")],
+    "Make a wish on your own computer. You need Linux, Docker, Rust and a C compiler, and no key.": [("README.md", r"without virtax or an AI key, on Linux with Docker, Rust and gcc")],
     "Containers stand in for virtax, and an AI’s stored answers to three wishes for the AI.": [("README.md", r"plays an AI's answers to \[three wishes\]")],
     "The code and the README": [("README.md", r"\S")],
 }
@@ -285,6 +285,10 @@ class Links(unittest.TestCase):
         files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom + phases_ts()), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt", *re.findall(r"/blob/main/([^\"#]+)", (HERE / "index.html").read_text(encoding="utf-8"))}
         self.assertGreater(len(files), 10)
         self.assertEqual([file for file in files if not (ROOT / file).is_file()], [])
+
+    def test_no_page_says_any_more_that_the_code_will_be_public(self):
+        for page in ("index.html", "404.html", "film/index.html"):
+            self.assertNotRegex((HERE / page).read_text(encoding="utf-8"), r"public (on|from)|2 January", page)
 
     def test_the_repository_is_ours(self):
         text = "".join(path.read_text(encoding="utf-8") for path in (HERE / "index.html", HERE / "src/main.ts", HERE / "src/below.ts", HERE / "src/how.ts"))

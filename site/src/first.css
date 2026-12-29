@@ -176,8 +176,6 @@ details[open] > summary::after { content: "–"; }
   .hold .now { margin-top: 6px; }
   .hold .now p { font-size: 20px; }
 }
-/* Here the headline reaches under "Code" and its note. On a phone its first line ends before. */
-@media (min-width: 421px) and (max-width: 900px) { .first .bar:has(.film) { padding-bottom: 16px; } }
 @media (max-width: 900px) {
   .first { display: block; height: auto; min-height: 0; max-height: none; }
   .first .bar { padding-bottom: 8px; }
