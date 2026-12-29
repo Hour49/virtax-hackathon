@@ -1,0 +1,60 @@
+<!-- "What you see": back above the ground. The twig is a branch of her own now, with leaves in her colour; then
+     others stand on it; then the trunk begins to grow (assets/one-tree.js, places 5, 6 and the beginning of 7).
+     A drawing. With the film's setting "shared" as "real", one person stands on her branch, drawn solid, in a box
+     of their own, with "Others can use it" and "a shared branch"; when the update comes that person is no longer drawn,
+     because no run on virtax shows an update of a shared branch. Sharing ran once on virtax, on 28 December 2026
+     (evidence/shared-branch), with another person's wish, Iona's, not Mira's: one person joined, each had a
+     machine of their own, and all of them were test programs. The line of origin says so. With "next" three
+     people are drawn dashed, with "next: a shared branch", and the sentence is another (film.json, b2 and b2r).
+     The window shows the first shot's take after "Keep it": her own app, the last picture that the first shot
+     shows of it (see app.html). -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #ow-above,
+    #ow-edge {
+      opacity: 0;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="own" data-width="1920" data-height="1080">
+    <div class="wt-look">
+    <div id="ow-world" class="wt-world" data-layout-allow-overflow>
+      <div class="wt-ground"></div>
+      <svg id="ow-diagram" class="wt-diagram" viewBox="0 0 900 640" data-layout-allow-occlusion></svg>
+      <div class="wt-app"><img src="assets/takes/mira-kept.jpg" alt="" /></div>
+      <svg id="ow-tree" class="wt-tree" viewBox="0 0 800 680"></svg>
+      <div id="ow-edge" class="wt-edge"></div>
+    </div>
+    </div>
+    <div class="wt-under"></div>
+    <div class="wt-origin two">drawing · sharing ran once on virtax, 28 December 2026, with another person’s wish: one person joined, all test programs · in the window: the first shot’s take, after “Keep it”</div>
+    <div id="ow-behind" class="wt-view behind"><i></i>behind it</div>
+    <div id="ow-above" class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("own");
+      document.getElementById("ow-diagram").innerHTML = WT.diagram("wish", 5);
+      const tree = WT.draw(tl, document.getElementById("ow-tree"), WT.tree, 4);
+      // The camera comes up from below the ground, where the wish was kept.
+      tl.fromTo("#ow-world", { y: -690 }, { y: 0, duration: 1.3, ease: "power3.inOut" }, 0);
+      tl.to("#ow-diagram", { opacity: 0, duration: 0.3 }, 1.0);
+      tl.fromTo("#ow-edge", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.0);
+      tl.fromTo("#ow-above", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.8);
+      tl.to("#ow-behind", { opacity: 0, duration: 0.2 }, 0.6);
+      // "The twig is now a branch of her own."
+      tree(5, S.b1.at + 0.2, 1.3);
+      // Others on her branch: next, or real.
+      const others = S.b2 || S.b2r;
+      tree(6, others.at + 0.2, 1.6);
+      // "Then the app gets an update."
+      tree(6.4, S.b3.at, 1.4);
+      tl.set({}, {}, WT.length("own"));
+      window.__timelines["own"] = tl;
+    })();
+  </script>
+</template>

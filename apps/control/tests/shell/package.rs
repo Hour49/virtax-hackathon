@@ -2,6 +2,7 @@
 
 use crate::school::{ask, between};
 use control::frame::{FORM_ID, SIGN_IN, StartSteps, TestPerson};
+use control::manage::shared::{OTHERS, SHARING};
 use control::shell::data::{KEY_HEADER, MACHINE_HEADER};
 use control::shell::settings::{Outside, Problem, Settings, SettingsError};
 use control::shell::site::Site;
@@ -124,6 +125,58 @@ async fn control_starts_with_a_package_and_its_people_can_sign_in() {
 
     let door = ask(app, "GET /", "localhost:8080", "", "").await;
     assert!(!door.contains("school"), "{door}");
+}
+
+/// What `manage` shows to an owner who has signed in, on each of these pages.
+async fn an_owner_opens(owner: &str, package: Option<PathBuf>, paths: [&str; 3]) -> Vec<String> {
+    let mut more = vec![("owners", json!([owner]))];
+    more.extend(package.map(|folder| ("package", json!(folder))));
+    let settings = settings(OFFLINE, &more).unwrap();
+    let parts = connect(&settings, 8080, &StartSteps::of(true)).await;
+    let sites = parts.unwrap().sites;
+    let host = "app.localhost:8080";
+    let page = ask(&sites.app, "GET /", host, "", "").await;
+    let browser = between(&page, "", ";");
+    let form = between(&page, &format!("name=\"{FORM_ID}\" value=\""), "\"");
+    let form = format!("{FORM_ID}={form}&person={owner}");
+    let sign_in = format!("POST {SIGN_IN}");
+    let signed_in = ask(&sites.app, &sign_in, host, browser, &form).await;
+    let session = between(&signed_in, "", ";");
+    let mut pages = Vec::new();
+    for path in paths {
+        let line = format!("GET {path}");
+        pages.push(ask(&sites.manage, &line, "manage.localhost:8080", session, "").await);
+    }
+    pages
+}
+
+/// Nobody has thought through what the roles of an app package may send to each other (spec 13, rule 3). So these pages are for the
+/// class app only, and no link leads to them.
+#[tokio::test]
+async fn in_an_app_package_nobody_shares_a_change() {
+    let paths = ["/", OTHERS, SHARING];
+    let titles = [
+        "Changes for others",
+        "Changes of others",
+        "Changes for others",
+    ];
+    let missing = "There is no such page";
+    let class_app = an_owner_opens("teacher-1", None, paths).await;
+    for (page, title) in class_app.iter().zip(titles) {
+        assert!(page.contains(title) && !page.contains(missing), "{page}");
+    }
+    let package = an_owner_opens("ilse-marrow", Some(team_app()), paths).await;
+    assert!(!package[0].contains(missing), "{}", package[0]);
+    for link in [OTHERS, SHARING] {
+        assert!(
+            !package[0].contains(&format!("\"{link}\"")),
+            "{}",
+            package[0]
+        );
+    }
+    for page in &package[1..] {
+        assert!(page.contains(missing), "{page}");
+    }
 }
 
 /// What one page of this person hears at the data address of the program.

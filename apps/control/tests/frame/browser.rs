@@ -285,7 +285,11 @@ impl Browser {
         waiting.insert(new);
         let policy = directives(&header(answer, "content-security-policy"));
         let named = known.iter().map(|address| format!("https://{address}"));
-        assert_eq!(policy["frame-src"], named.collect::<Vec<_>>().join(" "));
+        // The frame in which somebody points at a place comes after them (spec 12, part 2).
+        let named: Vec<_> = named
+            .chain(all(&html, "[data-point]", "data-point"))
+            .collect();
+        assert_eq!(policy["frame-src"], named.join(" "));
     }
 
     /// What is in a cookie is nowhere else: not in the page, and not in an address. But the addresses of our frames are in a page
@@ -413,8 +417,9 @@ pub fn directives(policy: &str) -> BTreeMap<String, String> {
     found
 }
 
-/// Nothing of ours runs a script, loads anything, or can be put into a frame.
-fn assert_ours(answer: &Response<Vec<u8>>) {
+/// Nothing of ours loads anything or can be put into a frame. Only a page with the app in it has a script: one of
+/// ours, with the nonce of this answer (spec 12, "How it works").
+pub fn assert_ours(answer: &Response<Vec<u8>>) {
     let policy = header(answer, "content-security-policy");
     let words = directives(&policy);
     let word = |name: &str| words.get(name).map(String::as_str);
@@ -422,7 +427,8 @@ fn assert_ours(answer: &Response<Vec<u8>>) {
     assert_eq!(word("frame-ancestors"), Some("'none'"), "{policy}");
     assert_eq!(word("base-uri"), Some("'none'"), "{policy}");
     assert_eq!(word("form-action"), Some("'self'"), "{policy}");
-    let known = [
+    let html = String::from_utf8(answer.body().clone()).unwrap();
+    let mut known = vec![
         "default-src",
         "frame-ancestors",
         "base-uri",
@@ -430,6 +436,14 @@ fn assert_ours(answer: &Response<Vec<u8>>) {
         "style-src",
         "frame-src",
     ];
+    if !all(&html, "iframe", "src").is_empty() {
+        known.extend(["script-src", "connect-src"]);
+        for nonce in all(&html, "script", "nonce") {
+            let only = format!("'nonce-{nonce}'");
+            assert_eq!(word("script-src"), Some(only.as_str()), "{policy}");
+        }
+        assert!([None, Some("'self'")].contains(&word("connect-src")));
+    }
     assert!(
         words.keys().all(|name| known.contains(&name.as_str())),
         "{policy}"
@@ -440,18 +454,27 @@ fn assert_ours(answer: &Response<Vec<u8>>) {
     assert_eq!(header(answer, "cache-control"), "no-store");
     // Not `no-referrer`: browsers would hide the origin of our own forms.
     assert_eq!(header(answer, "referrer-policy"), "same-origin");
-    let html = String::from_utf8(answer.body().clone()).unwrap();
     if !html.is_empty() {
         assert_eq!(header(answer, "content-type"), "text/html; charset=utf-8");
         assert_harmless(&html);
     }
 }
 
-/// No text from outside became markup, wherever it was put.
+/// No text from outside became markup, wherever it was put. The one script of ours has the nonce of our style, which
+/// nobody outside knows, and stands only around the app.
 pub fn assert_harmless(html: &str) {
     let page = Html::parse_document(html);
+    let around_the_app = page.select(&selector("iframe")).next().is_some();
+    let ours = all(html, "style", "nonce").pop();
+    let mut scripts = 0;
     for one in page.select(&selector("*")) {
         let name = one.value().name();
+        let nonce = one.attr("nonce").map(str::to_owned);
+        if name == "script" && around_the_app && nonce.is_some() && nonce == ours {
+            scripts += 1;
+            assert_eq!((scripts, one.attr("src")), (1, None), "{html}");
+            continue;
+        }
         let bad = ["script", "img", "object", "embed", "base"];
         assert!(!bad.contains(&name), "<{name}> in {html}");
         for (attribute, _) in one.value().attrs() {

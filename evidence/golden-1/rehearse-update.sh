@@ -6,12 +6,17 @@
 #
 # In the case `comes` git moves the wish, its page is an error because release 2 has renamed a field, and then it is built again, with an
 # answer that we wrote ourselves (stored_answers.py). In `stays` git can't move it, and nobody builds it again: its person keeps the old version.
+# `film` is another command, `whole-wish.sh film`: the teacher makes the only wish, as in live.sh with WISHER=teacher-1, and her tab is filmed. An update
+# gets her code with the new names of release 2, which we wrote ourselves. That one waits about four minutes for two deadlines.
 # With KEEP, a folder, the pictures and what everybody said are kept there.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-[ $# = 4 ] || { echo "apps/control/tests/whole-wish.sh update starts this" >&2; exit 2; }
+[ $# = 4 ] || { echo "apps/control/tests/whole-wish.sh update or film starts this" >&2; exit 2; }
 case=$1 its=$2 program=$3 updater=$4
+AUTHOR=parent-1 REFUSER=parent-2 WORDS='Show me one page with what my child still has to hand in.' FILM=''
+if [ "$case" = film ]; then AUTHOR=teacher-1 REFUSER='' WORDS='Show me who has missed two deadlines in a row.' FILM=$its/people/shots/film; fi
+WISHER=$AUTHOR
 . "$ROOT/infra/lib.sh"
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$ROOT/apps/control/tests/saves-helpers.sh"
@@ -19,7 +24,6 @@ case=$1 its=$2 program=$3 updater=$4
 . "$HERE/behind.sh"
 . "$HERE/then-update.sh"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
-WORDS='Show me one page with what my child still has to hand in.'
 OWNER=teacher-2 RUN=$VX_WISH_RUN LONGEST=15 STORED=yes UPDATE=yes
 work=$its/people
 mkdir "$work" "$work/shots"
@@ -54,16 +58,22 @@ address=$(asks public)
 PUBLIC=127.0.0.1:$(sed 's/.*:\([0-9]*\).*/\1/' <<<"$address")
 database=$(live_database)
 
-part "$case: three people, a wish, and release 2"
-TEACHER=teacher-1 HANDED_IN=never UPDATE=$UPDATE start_people 2000 "$address" "$WORDS" "Hello, " "$work/shots"
+part "$case: the people, a wish, and release 2"
+export TEACHER=teacher-1 PEOPLE="$AUTHOR pupil-3${REFUSER:+ $REFUSER}" HANDED_IN=never UPDATE WIDGET="${WIDGET:-}"
+FILM=$FILM start_people 2000 "$address" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 part "$case: at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
 # Not the same as a card that failed: nobody had an answer to give. Each of the two wishes asks once.
-expect "neither of the two wishes has cards, because their stored run was before them" 2 \
+[ "$case" = film ] || expect "neither of the two wishes has cards, because their stored run was before them" 2 \
     "$(grep -c '^REFUSED wish-cards-1: the stored run of this sentence was before the cards' "$its/ai/config/asked")"
-case $case in comes) wanted='rebuilt by the AI' ;; *) wanted='the old version is kept' ;; esac
+case $case in comes | film) wanted='rebuilt by the AI' ;; *) wanted='the old version is kept' ;; esac
 expect "the wish ended as it has to with these answers" "$wanted" "$became"
 stop_control
-red_then_green "$its/ledger.sqlite" parent-1 parent-2
+red_then_green "$its/ledger.sqlite" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+if [ "$case" = film ]; then
+    the_cards_came "$its/ledger.sqlite" "$AUTHOR"
+    # Of what vx-story cuts from the film, nothing may be missing, and in this order.
+    expect "the film has each of its moments, in their order" "" "$(python3 "$HERE/film.py" --missing "$FILM")"
+fi
 ends

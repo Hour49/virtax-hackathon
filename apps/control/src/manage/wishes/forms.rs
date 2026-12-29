@@ -1,6 +1,7 @@
 //! The buttons of these pages that change something. **Nothing changes before `Frame::is_deed` has said that it is
 //! our own button, pressed in this session, for exactly this deed.**
 
+use super::place::Spotted;
 use super::stands::{Facts, NotHere, Now, Unclear};
 use super::words::{CARD, NUMBER, NotSent, Shows, VERSION, WORDS};
 use super::{Answer, Asks, THE_APP, Wishes};
@@ -9,6 +10,7 @@ use http::{Request, StatusCode};
 use std::fmt;
 use yours_core::ids::{FamilyId, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
+use yours_core::text::turns_the_text;
 use yours_core::version::{VersionRecord, WishWords};
 use yours_wishes::accept::{Problem, Stands};
 use yours_wishes::build::NewWish;
@@ -61,8 +63,20 @@ impl fmt::Display for Deed<'_> {
     }
 }
 
+/// The marks that turn the text, and the tag characters, which can spell a whole sentence. Not all that is never seen:
+/// an emoji can need a joiner or a variation selector.
+fn is_unseen(letter: char) -> bool {
+    turns_the_text(letter) || matches!(letter, '\u{e0000}'..='\u{e007f}')
+}
+
+/// An AI judges a wish by its words. So they have to be what the person sees, also in the form that comes again.
+/// **Whoever sends words to the AI refuses them if this is another text.**
+pub(super) fn only_seen(sent: &str) -> String {
+    sent.replace(is_unseen, "")
+}
+
 /// What became of a wish that somebody sent.
-enum Taken {
+pub(super) enum Taken {
     /// It is written down, now or before.
     Yes,
     /// They have an open one.
@@ -74,10 +88,15 @@ enum Taken {
 }
 
 impl Wishes {
+    /// From our own page on the address that got it. That alone allows no change.
+    pub(super) fn is_from_here(&self, asks: &Asks<'_>) -> bool {
+        self.parts.frame.is_from(asks.request, asks.place)
+    }
+
     /// `Err` is the 403.
     fn is_deed(&self, asks: &Asks<'_>, deed: &Deed<'_>) -> Result<(), Box<Answer>> {
-        let frame = &self.parts.frame;
-        frame.is_deed(asks.request, asks.session, &deed.to_string())
+        let (frame, deed) = (&self.parts.frame, deed.to_string());
+        frame.is_deed_at(asks.place, asks.request, asks.session, &deed)
     }
 
     /// A wish that nobody can take, because nobody says that they are signed in. `answer` is what the frame says
@@ -98,10 +117,11 @@ impl Wishes {
 
     /// "Send my wish". Whatever goes wrong, what they typed is on the next page.
     pub(super) async fn wish(&self, asks: &Asks<'_>) -> Answer {
-        let (number, typed) = (asks.sent(NUMBER), &asks.sent(WORDS));
+        let (number, sent) = (asks.sent(NUMBER), asks.sent(WORDS));
+        let typed = &only_seen(&sent);
         let is_deed = match self.is_deed(asks, &Deed::Wish { number: &number }) {
             // Only a page of ours may put words into a page of ours.
-            Err(refused) if !self.parts.frame.is_from_manage(asks.request) => return *refused,
+            Err(refused) if !self.is_from_here(asks) => return *refused,
             is_deed => is_deed.is_ok(),
         };
         let no_ai = || self.shows(asks, &Shows::NoAi { typed });
@@ -116,11 +136,19 @@ impl Wishes {
         if !is_deed {
             return not_sent(NotSent::TooOld);
         }
-        // A browser counts a line break once and sends it as two characters.
-        let words = typed.replace("\r\n", "\n").replace('\r', "\n");
+        if *typed != sent {
+            return not_sent(NotSent::Unseen);
+        }
+        let words = plain_lines(typed);
         if words.trim().is_empty() {
             return not_sent(NotSent::Empty);
         }
+        let words = match &asks.spotted {
+            // Stored answers of the AI are for the words to the letter.
+            Spotted::Nothing => words,
+            Spotted::At(spot) => format!("{}\n{words}", spot.line()),
+            Spotted::Unknown => return not_sent(NotSent::NoSuchPlace),
+        };
         let Ok(words) = WishWords::new(words) else {
             return not_sent(NotSent::TooLong);
         };
@@ -128,7 +156,7 @@ impl Wishes {
             Ok(Taken::Yes) => {
                 // Also if it was there before: the request that brought it can have ended too early for this.
                 self.parts.wishing.wake();
-                self.parts.frame.manage_goes_to("/")
+                self.goes_on(asks, "/").await
             }
             Ok(Taken::OneIsOpen) => self.shows(asks, &Shows::OneAtATime { typed }),
             Ok(Taken::NotHere(why)) => self.shows(asks, &Shows::NotHere { typed, why }),
@@ -143,7 +171,7 @@ impl Wishes {
     }
 
     /// Behind a lock, or two tabs could both find that no wish is open. It works on nothing: `Wishing` does.
-    async fn take(
+    pub(super) async fn take(
         &self,
         person: &PersonId,
         number: &str,
@@ -180,16 +208,30 @@ impl Wishes {
         Ok(Taken::Yes)
     }
 
+    /// The wish that this button is about, if it is our own. `Err` is the answer to give: nothing was changed.
+    pub(super) fn is_decided_about(
+        &self,
+        asks: &Asks<'_>,
+        decision: Decision,
+    ) -> Result<VersionId, Answer> {
+        let Ok(wish) = VersionId::new(asks.sent(VERSION)) else {
+            return Err(self.parts.frame.manage_has_no_such_page());
+        };
+        match self.is_deed(asks, &Deed::Decide(decision, &wish)) {
+            Ok(()) => Ok(wish),
+            Err(refused) => Err(*refused),
+        }
+    }
+
     /// "Keep it" and "Remove it", for exactly the wish that the page showed. If that one was decided before, the
     /// first answer counts, and `/` shows what is true. After a "no" to a card comes the form for a wish.
     pub(super) async fn decide(&self, asks: &Asks<'_>, decision: Decision) -> Answer {
-        let (frame, trials) = (&self.parts.frame, &self.parts.trials);
-        let Ok(wish) = VersionId::new(asks.sent(VERSION)) else {
-            return frame.manage_has_no_such_page();
+        let frame = &self.parts.frame;
+        let wish = match self.is_decided_about(asks, decision) {
+            Ok(wish) => wish,
+            Err(answer) => return answer,
         };
-        if let Err(refused) = self.is_deed(asks, &Deed::Decide(decision, &wish)) {
-            return *refused;
-        }
+        let trials = &self.parts.trials;
         let said = match decision {
             Decision::Yes => trials.yes(asks.person(), &wish).await,
             Decision::No => trials.no(asks.person(), &wish).await,
@@ -234,7 +276,7 @@ impl Wishes {
         };
         let knows = |ends: Option<Ends<'_>>| self.is_deed(asks, &Deed::Use { to: &to, ends });
         // This comes before the lock. A foreign page could press all day, and their own buttons would have to wait.
-        if let (false, Err(refused)) = (frame.is_from_manage(asks.request), knows(None)) {
+        if let (false, Err(refused)) = (self.is_from_here(asks), knows(None)) {
             return *refused;
         }
         // Or a wish from another tab could be made for the app that they are leaving.
@@ -254,7 +296,7 @@ impl Wishes {
         }
         // Going there once more would end what they try.
         if to == *facts.access.version() {
-            return frame.manage_goes_to(THE_APP);
+            return self.goes_on(asks, THE_APP).await;
         }
         let Some(open) = self.open_wish(&facts).await else {
             return self.go_to(asks, &to).await;
@@ -274,7 +316,7 @@ impl Wishes {
 
     /// The wish that ends if they go to another app now. If its row calls it open and nobody can say how it stands,
     /// it counts, too: so no wish ends by accident, and trouble with one doesn't close the way back.
-    async fn open_wish<'a>(&self, facts: &'a Facts) -> Option<&'a VersionRecord> {
+    pub(super) async fn open_wish<'a>(&self, facts: &'a Facts) -> Option<&'a VersionRecord> {
         let open = facts.open()?;
         let page = self.page(facts).await;
         let has_ended = page.is_ok_and(|page| !page.now.is_open());
@@ -285,7 +327,7 @@ impl Wishes {
         let (frame, person) = (&self.parts.frame, asks.person());
         let problem = match self.parts.trials.go_to(person, to).await {
             // An update has left it behind, and the page about the app says so.
-            Ok(()) | Err(Problem::Changed) => return frame.manage_goes_to(THE_APP),
+            Ok(()) | Err(Problem::Changed) => return self.goes_on(asks, THE_APP).await,
             Err(Problem::NoSuchWish) => return frame.manage_has_no_such_page(),
             Err(problem) => problem,
         };
@@ -294,7 +336,7 @@ impl Wishes {
         }
         match self.facts(person).await {
             // Only the answer got lost.
-            Ok(facts) if facts.access.version() == to => frame.manage_goes_to(THE_APP),
+            Ok(facts) if facts.access.version() == to => self.goes_on(asks, THE_APP).await,
             Ok(facts) => {
                 let shows = Shows::First {
                     page: &facts.page_of_the_app(),
@@ -306,6 +348,11 @@ impl Wishes {
             Err(unclear) => frame.manage_failed(&unclear),
         }
     }
+}
+
+/// A browser counts a line break once and sends it as two characters.
+pub(super) fn plain_lines(typed: &str) -> String {
+    typed.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn is_trying(now: &Now, wish: &VersionId) -> bool {

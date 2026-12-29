@@ -30,7 +30,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     if waits {
         below += &waiting(changes);
     }
-    below += &apps(&page.apps, can_ask, around);
+    below += &apps(&page.apps, can_ask.then_some("/?"), "", around);
     if matches!(page.now, Now::Own { .. } | Now::Normal) {
         below += &another(page, around);
     }
@@ -46,7 +46,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
 pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
     let below = [
         about(page, around),
-        apps(&page.apps, false, around),
+        apps(&page.apps, None, "", around),
         UNKNOWN.to_owned(),
         earlier(&page.earlier, false),
     ];
@@ -69,7 +69,7 @@ fn no_form((heading, why): (&str, String)) -> String {
     format!("<h2>{heading}</h2>{why}")
 }
 
-fn heading(page: &Page, around: &Around<'_>) -> &'static str {
+pub fn heading(page: &Page, around: &Around<'_>) -> &'static str {
     match &page.now {
         Now::NoWish | Now::Again { .. } => {
             no_wish(page, around).map_or(MAKE, |(heading, _)| heading)
@@ -122,10 +122,11 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             since,
             at,
             try_number,
+            asks_if_okay,
         } => {
             let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
             let sent = sent.unwrap_or_default();
-            let steps = steps(*at, *try_number, around.role);
+            let steps = steps(*at, *try_number, *asks_if_okay, around.role);
             format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
         }
         Now::Waits { words } => quote(words) + WAITS,
@@ -212,7 +213,7 @@ fn another(page: &Page, around: &Around<'_>) -> String {
     format!("<h2>Make another wish</h2><p>It is added to the app that you use now.</p>{form}")
 }
 
-fn in_line(before: usize) -> String {
+pub fn in_line(before: usize) -> String {
     match before {
         0 => "<p>It is next.</p>".to_owned(),
         1 => "<p>1 wish of somebody else comes first.</p>".to_owned(),
@@ -222,12 +223,18 @@ fn in_line(before: usize) -> String {
 
 /// Each step as it reads when it is done, while we are at it, and before that. The first never comes later,
 /// and once the last is done, the page shows the trial.
-const STEPS: [(At, &str, &str, &str); 4] = [
+const STEPS: [(At, &str, &str, &str); 5] = [
+    (
+        At::AsksIfOkay,
+        "We checked what your wish is for",
+        "We are checking if your wish is okay",
+        "",
+    ),
     (
         At::WritesTest,
         "The test is written",
         "We are writing a test for it",
-        "",
+        "Then we write a test for it",
     ),
     (
         At::WritesCode,
@@ -249,7 +256,7 @@ const STEPS: [(At, &str, &str, &str); 4] = [
     ),
 ];
 
-fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
+fn steps(at: At, try_number: u8, asks_if_okay: bool, role: Option<Role>) -> String {
     // Only an app package has such roles.
     let is_school = !matches!(role, Some(Role::Of(_)));
     let named = |text: &str| match is_school {
@@ -258,7 +265,11 @@ fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
     };
     let mut lines = String::new();
     let mut is_done = true;
-    for (step, done, doing, later) in STEPS {
+    // It would say something about a wish that nobody has judged.
+    let its = STEPS
+        .into_iter()
+        .filter(|(step, ..)| asks_if_okay || *step != At::AsksIfOkay);
+    for (step, done, doing, later) in its {
         let (kind, mark, text) = if step == at {
             is_done = false;
             let text = one_more_try(at, try_number).unwrap_or_else(|| named(doing));
@@ -273,10 +284,11 @@ fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
     format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
 }
 
-/// Only what the AI writes has several tries. The page gives no reason: a try is also used up when the answer of
+/// Only what the AI answers has several tries. The page gives no reason: a try is also used up when the answer of
 /// the AI was cut off or got lost.
 fn one_more_try(at: At, try_number: u8) -> Option<String> {
     let doing = match at {
+        At::AsksIfOkay => "We are checking your wish again",
         At::WritesTest => "We are writing the test again",
         At::WritesCode => "We are building it again",
         At::RunsTest | At::GetsReady => return None,
@@ -323,14 +335,25 @@ fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> St
     } else {
         String::new()
     };
-    say_again(&(sentence(no) + &open), once_more(no), words, page, around)
+    let told = sentence(no) + judged(no) + &open;
+    say_again(&told, once_more(no), words, page, around)
+}
+
+/// Markup. The other reasons come from us alone.
+pub fn judged(no: &No) -> &'static str {
+    if matches!(no, No::NotOkay { .. }) {
+        "<p>An AI judged your words, and it can be wrong.</p>"
+    } else {
+        ""
+    }
 }
 
 /// Above their words. Only somebody whose words were the reason needs other ones.
-fn once_more(no: &No) -> &'static str {
+pub fn once_more(no: &No) -> &'static str {
     match no {
         No::Already { .. } => "Did you mean something else?",
-        No::OtherPeople
+        No::NotOkay { .. }
+        | No::OtherPeople
         | No::SharedData
         | No::AtATime
         | No::Scripts
@@ -343,13 +366,16 @@ fn once_more(no: &No) -> &'static str {
     }
 }
 
-/// Whoever has only the normal app is not asked.
-fn apps(apps: &[App], can_ask: bool, around: &Around<'_>) -> String {
+/// Whoever has only the normal app is not asked. `ask`: where the form for a wish is, as `ask_again` wants it, if one would be taken.
+pub fn apps(apps: &[App], ask: Option<&str>, share: &str, around: &Around<'_>) -> String {
     if apps.is_empty() {
         return String::new();
     }
     let lines = apps.iter().map(|app| {
-        let is = choice(app, can_ask, around);
+        let mut is = choice(app, ask, around);
+        if app.is == Choice::InUse && app.version != AppVersion::Main {
+            is += share;
+        }
         match &app.words {
             Some(words) => line(words, &is),
             None => format!("<li><p>The normal app</p>{is}</li>"),
@@ -359,7 +385,7 @@ fn apps(apps: &[App], can_ask: bool, around: &Around<'_>) -> String {
     format!("<h2>Which app do you use?</h2><ul class=\"apps\" role=\"list\">{lines}</ul>")
 }
 
-fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
+fn choice(app: &App, ask: Option<&str>, around: &Around<'_>) -> String {
     match app.is {
         Choice::InUse => "<p class=\"using\">You use this</p>".to_owned(),
         Choice::Possible => {
@@ -368,9 +394,9 @@ fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
         }
         Choice::LeftBehind => {
             let why = "<p class=\"quiet\">It doesn't work with the last update of the app.</p>";
-            let again = match (&app.version, &app.words) {
-                (AppVersion::Wish(wish), Some(words)) if can_ask => ask_again(wish, words),
-                (AppVersion::Wish(_) | AppVersion::Main, _) => String::new(),
+            let again = match (&app.version, &app.words, ask) {
+                (AppVersion::Wish(wish), Some(words), Some(at)) => ask_again(at, wish, words),
+                (AppVersion::Wish(_) | AppVersion::Main, _, _) => String::new(),
             };
             format!("{why}{again}")
         }
@@ -390,7 +416,7 @@ fn earlier(earlier: &[Earlier], can_ask: bool) -> String {
         };
         let mut then = format!("<p class=\"quiet\">{became}</p>");
         if can_ask {
-            then += &ask_again(&one.wish, &one.words);
+            then += &ask_again("/?", &one.wish, &one.words);
         }
         line(&one.words, &then)
     });

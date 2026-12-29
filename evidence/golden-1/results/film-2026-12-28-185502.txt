@@ -1,0 +1,156 @@
+command:  evidence/golden-1/live.sh 
+commit:   12afbefd837e25baf0bdc476cae4e1e724648ba3
+date:     2026-12-28T18:55:02Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 0.62 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 366, load 0.62 9.72 16.03
+
+            load of this computer, at the start: 0.62 9.72 16.03 (1, 5 and 15 minutes), 16 processors
+            the app: class-app
+== build, the images, the doorman, and the first start of control (after 0 s)
+  22009 ms  control is ready
+== two people, and a pupil who hands in, and the wish "Show me who has missed two deadlines in a row." (after 51 s)
+            a task that the child has handed in may be on its page: never
+            the tab in which the first wish is made is filmed
+    ok  before: teacher-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+            teacher-1 set 2 tasks, and pupil-5 handed in both. We wait until their deadlines are over
+      2 ms  teacher-1: We are working on your wish (in the widget)
+  70198 ms  teacher-1: Your wish is ready to try (in the widget)
+    ok  teacher-1: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 34 times in the tab that is still open, and in 5 new ones
+    ok  teacher-1 still uses the main app, and tries exactly their wish: wanted and got 'main 36b28a95b55f2fa59115badc01b657f6'
+    ok  nobody else's row has changed: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-2 main -'
+            only the wish has: ["Missed deadlines","Missed two deadlines in a row"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  teacher-1: the trial shows Missed deadlines, Missed two deadlines in a row
+    ok  during the trial: the page of teacher-1's wish shows "Ana Mără", "Dorian O'Vale", "Élia Vânt", "Nico Fenn", "Sorin Pell", and not "Lina Mără"
+    ok  during the trial: teacher-1 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of teacher-1's wish, also with its address
+    ok  teacher-1 tries the files that passed the test (pages/missed-deadlines.php): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'parent-1 main
+parent-2 main
+pupil-1 main
+pupil-2 main
+pupil-3 main
+pupil-4 main
+pupil-5 main
+pupil-6 main
+teacher-1 main
+teacher-2 main'
+    ok  teacher-1 pressed "Keep it", and their own app opened
+    ok  after the yes: teacher-1 has their version, with all that was in the trial, and our bar says so
+    ok  after the yes: the page of teacher-1's wish shows "Ana Mără", "Dorian O'Vale", "Élia Vânt", "Nico Fenn", "Sorin Pell", and not "Lina Mără"
+    ok  after the yes: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  teacher-1 uses the version that they tried, and tries nothing: wanted and got '36b28a95b55f2fa59115badc01b657f6 -'
+    ok  nothing was built again: the same build and the same clean point: wanted and got '36b28a95b55f2fa59115badc01b657f6 f817f5eebb542b098a96ca4adac53c987f1c85e646caae7b04d47c5e989e7a65 pnt_27deabde775cd47bb47c'
+    ok  the ledger says accepted: wanted and got 'accepted'
+    ok  all 12 files in the machine of their app are those of the trial, to the byte: wanted and got 'yes'
+    ok  nobody else's row has changed: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-2 main -'
+    ok  before the update: teacher-1 has their version, with all that was in the trial, and our bar says so
+    ok  before the update: the page of teacher-1's wish shows "Ana Mără", "Dorian O'Vale", "Élia Vânt", "Nico Fenn", "Sorin Pell", and not "Lina Mără"
+            We chose the sentence ourselves, and we know what release 2 does to it: it has renamed the field that this wish reads. In the
+            earlier update runs with this sentence (evidence/golden-2) git moved the wish, its page was an error, and the AI wrote it again.
+            The version of this run is written anew by the AI.
+            The owner is a program. If a page looks different, it opens the question and says yes. The people are programs too.
+            Our guess: rebuilt by the AI.
+            teacher-1 has version 36b28a95b55f2fa59115badc01b657f6. Machines, disks, networks, points: 4 4 4 3
+    ok  the owner presses "Begin" on their page: wanted and got 'begun: 200 Updates · Wishtree'
+     62 ms  planned Works
+   1075 ms  copied Works
+  38008 ms  migrated Works
+ 104405 ms  migrated WaitsForOwner { questions: [Question { version: VersionId("36b28a95b55f2fa59115badc01b657f6"), new: VersionId("245ee367a4a6b8fe892f7e11b4cced78"), build: BuildHash(Hash("8cb601d403d464d405b67495ace7c7f0e42e834a9542d5415a086ae732cc325f")) }] }
+            the owner: 36b28a95b55f2fa59115badc01b657f6: asked "Is the new page fine?", 1 pairs of pages with content, said yes, pressed 1 times, and it counts without being shown for nothing
+ 105482 ms  done Works
+ 106544 ms  done Over { update: UpdateId("3ab113ff492e7bbd5890eea71ed2dbc3"), how: Switched }
+            a save during all of this waited 198 ms at most, saved 8, given back 0, refused 0, unknown 0
+            the wish of teacher-1 is on film: 4583 pictures
+== what became of the wish: rebuilt by the AI
+            Our guess was right.
+            the update: done, nobody stopped it, cleared up: true
+            the wish in it: {"tries":{"last":{"built":{"build":"8cb601d403d464d405b67495ace7c7f0e42e834a9542d5415a086ae732cc325f","found":{"comparison":"looks_different","own_check":"passed","owner_checks":"passed"},"had_in_the_copy":{"teacher-1":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"how":"rebuilt","not_seen":{"journeys":["day-of-parent-1","day-of-parent-2","day-of-pupil-1","day-of-pupil-2","day-of-pupil-3","day-of-pupil-4","day-of-pupil-5","day-of-pupil-6"],"pages":[]},"owner":{"by":"teacher-2","is_fine":true},"records_of":{"teacher-1":"passed"},"version":"245ee367a4a6b8fe892f7e11b4cced78"}},"number":2,"parent":null},"old_version":{"build":"f817f5eebb542b098a96ca4adac53c987f1c85e646caae7b04d47c5e989e7a65","safety":"safe"},"last_failure":{"check_failed":{"observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false},"operation":"expect_text","reason":"not_found","scene":1,"step":3,"version":1}}}
+            our bar says: The app was updated, and your version came along.
+    ok  rule 1: everybody else has the version that they had before the update: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-2 main -'
+    ok  rule 1: pupil-3 opens the normal app, without a trace of the wish: wanted and got 'The normal app, the menu of release-2, and of the wish: []'
+    ok  rule 2: after the update: every line of the people can be read: wanted and got '0'
+    ok  rule 2: after the update: each of 16 answered saves is there once: wanted and got '0'
+    ok  rule 2: after the update: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            one person sent 8 messages at most (50 are allowed), and 134 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+    ok  rule 3: teacher-1 opens their version, with all that was in the trial: wanted and got 'Your version: Show me who has missed two deadlines in a row., the menu of release-2, with the whole wish: true'
+    ok  rule 3: it names everybody who has missed two deadlines, and not who handed in both tasks: wanted and got 'true false'
+    ok  rule 4: the ledger has nothing that should be gone, and all that should be there: wanted and got ''
+    ok  rule 4: virtax has the machines, disks and networks of the ledger, and the points that somebody needs: wanted and got '3 3 3 3'
+    ok  rule 4: there is one database: wanted and got '1'
+    ok  rule 5: the release that is live is the one that the ledger names: wanted and got 'release-2'
+    ok  rule 5: our bar tells teacher-1 what happened, and why: wanted and got 'The app was updated, and your version came along.'
+    ok  rule 5: our bar tells pupil-3 nothing of a version: wanted and got 'yes'
+    ok  rule 6: the update has ended and is cleared up, and one that was stopped says why: wanted and got 'yes'
+            "The app is starting" was in a frame 0 times
+16 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+    ok  rule 6: somebody opened the app after the update, and all rules were asked: wanted and got 'yes'
+== the AI, and what is kept (after 450 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1468856,"question":"5fb3c14b1772e1fe3d42d870b2624e6cc9ab639d08cf779d8e8ba6e5bf1c5637","prompt":"wish-okay","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":11420,"input_tokens":2795,"output_tokens":12,"request_id":null}
+            {"call":2,"reserved":1981968,"question":"a0f942bfadb268465eb0a7d0c5cea7a5967b89fab1937c10d1af9727e44ff2ee","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":154764,"input_tokens":28646,"output_tokens":2009,"request_id":null}
+            {"call":3,"reserved":1959360,"question":"738084b9dabf80d78d0caad4a5ca893cda263ec1bb378da99e7da4ec1f10dfee","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":3,"cost":162724,"input_tokens":27736,"output_tokens":2589,"request_id":null}
+            {"call":4,"reserved":1963680,"question":"54730736d024b291376f63fb6477e87c7548d48e09c1adf5ad335a43207d3085","prompt":"wish-cards","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":4,"cost":149324,"input_tokens":27896,"output_tokens":1887,"request_id":null}
+            {"call":5,"reserved":2067952,"question":"e55d044970a215396dd3ed7a32015033caed020a21100571d84e74814d38f118","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":5,"cost":163212,"input_tokens":32928,"output_tokens":1575,"request_id":null}
+    ok  the AI was asked for the okay, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the check, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the code, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the cards, and an answer has a cost: wanted and got 'yes'
+     12 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+            the own test of teacher-1's wish, without the change: red, and there was no link "Missed deadlines". With it: true true
+    ok  the own test of teacher-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the owner's checks on teacher-1's wish, before the yes: all passed
+    ok  the owner's checks ran on teacher-1's wish before the yes, and have a clear answer: wanted and got 'yes'
+            the cards of teacher-1's wish: 2 shown, 0 not
+    ok  the question about the cards of teacher-1's wish got an answer that can be read: wanted and got 'yes'
+    ok  every card of teacher-1's wish could be tried: our own side was not in trouble: wanted and got 'yes'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+40 checks, 0 failed, 455 s
+what everybody said and saw is in /data/virtax/scratch/vx-core/live/rest/golden-1-film-1
+            load of this computer, in the end: 3.37 4.43 10.72 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0

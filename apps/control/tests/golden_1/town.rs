@@ -26,7 +26,7 @@ use yours_core::ports::live::LiveStore;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
-use yours_testkit::build::{extra, file, release, school_time};
+use yours_testkit::build::{extra, file, person, release, school_time};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
@@ -81,6 +81,7 @@ pub struct Town {
     live: Arc<FakeLive>,
     pub ledger: Arc<FakeLedger>,
     platform: Arc<FakePlatform>,
+    pub clock: Arc<FakeClock>,
     public: Street,
     _shell: Shell,
 }
@@ -93,11 +94,23 @@ impl Town {
 
     pub async fn of(story: Story) -> Self {
         let (public, public_door) = door();
-        Self::with(public_door, public, HOST, story).await
+        Self::with(public_door, public, HOST, story, vec![]).await
     }
 
-    /// `host` is what a browser calls it: a name and a port. Nobody uses `public` if the door is a real one.
+    /// `host` is what a browser calls it: a name and a port. Nobody uses `public` if the door is a real one. "teacher-2" owns the
+    /// app, so that somebody can open a change to others.
     pub async fn behind(
+        public_door: Box<dyn Door>,
+        public: Street,
+        host: &str,
+        an_answer_takes: Duration,
+    ) -> Self {
+        Self::showing(HOME, public_door, public, host, an_answer_takes).await
+    }
+
+    /// The same, with another start page of the normal app.
+    pub async fn showing(
+        home: &'static str,
         public_door: Box<dyn Door>,
         public: Street,
         host: &str,
@@ -105,13 +118,19 @@ impl Town {
     ) -> Self {
         let story = Story {
             author: Author::new(an_answer_takes),
-            home: HOME,
+            home,
             releases: FakeReleases::default(),
         };
-        Self::with(public_door, public, host, story).await
+        Self::with(public_door, public, host, story, vec![person("teacher-2")]).await
     }
 
-    async fn with(public_door: Box<dyn Door>, public: Street, host: &str, story: Story) -> Self {
+    async fn with(
+        public_door: Box<dyn Door>,
+        public: Street,
+        host: &str,
+        story: Story,
+        owners: Vec<PersonId>,
+    ) -> Self {
         let (data, data_door) = door();
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
@@ -139,7 +158,7 @@ impl Town {
             dialer: platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
             releases: Arc::new(story.releases),
-            clock,
+            clock: clock.clone(),
             ids: Arc::new(FakeIds::default()),
             ai: Some(Ai {
                 model: author.clone(),
@@ -151,7 +170,7 @@ impl Town {
                 note: None,
             }),
         };
-        let mounted = mount(ports, router::Settings::new("http", host), vec![], [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("http", host), owners, [3; 32]).await;
         let shell = starts(mounted.unwrap(), public_door, data_door);
         Self {
             author,
@@ -159,6 +178,7 @@ impl Town {
             live,
             ledger,
             platform,
+            clock,
             public,
             _shell: shell,
         }
@@ -180,6 +200,12 @@ impl Town {
     /// Whose machine showed the last page of the live app, and from which files.
     pub fn last_served(&self) -> Served {
         self.served.lock().unwrap().last().unwrap().clone()
+    }
+
+    /// What the machines of the live app were asked, the oldest first.
+    pub fn asked_for(&self) -> Vec<String> {
+        let served = self.served.lock().unwrap();
+        served.iter().map(|one| one.asked.clone()).collect()
     }
 
     pub async fn rows(&self) -> Rows {

@@ -14,7 +14,7 @@ use yours_core::ids::{
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
@@ -107,6 +107,18 @@ impl FakeLedger {
             rows: Arc::clone(&self.rows),
             faults: Faults::default(),
         }
+    }
+
+    /// Another program wrote this operation, so its steps are others.
+    pub fn change_plan(
+        &self,
+        id: &OperationId,
+        change: impl FnOnce(&mut Operation),
+    ) -> Result<(), LedgerError> {
+        self.change_operation(id, |operation| {
+            change(operation);
+            Ok(())
+        })
     }
 
     fn call<T>(
@@ -319,6 +331,25 @@ impl Ledger for FakeLedger {
         Box::pin(async move {
             self.change_shared_wish(family, |wish| {
                 wish.joined.insert(person.clone());
+            })
+        })
+    }
+
+    fn change_open<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        was: Option<&'a Open>,
+        now: &'a Open,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let found = rows.shared_wishes.get(family.as_str())?;
+                let mut wish: SharedWish = found.ok_or(LedgerError::Missing)?;
+                if wish.open.as_ref() != was {
+                    return Err(LedgerError::Changed);
+                }
+                wish.open = Some(now.clone());
+                rows.shared_wishes.put(family.as_str(), &wish)
             })
         })
     }

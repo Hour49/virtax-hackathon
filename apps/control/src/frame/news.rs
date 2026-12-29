@@ -17,6 +17,7 @@ pub(super) fn sentence(notice: Notice) -> String {
         Notice::VersionCannotStart => {
             "Your version could not start, so this is the normal app.".to_owned()
         }
+        Notice::TakenBack => "This change was taken back, so this is the normal app.".to_owned(),
         Notice::VersionCameAlong => "The app was updated, and your version came along.".to_owned(),
         Notice::AppUpdated => "The app was updated.".to_owned(),
         Notice::OldVersionStays(why) => {
@@ -51,6 +52,7 @@ pub(super) fn heading(notice: Notice) -> &'static str {
         Notice::VersionCameAlong => "Your version came along",
         Notice::OldVersionStays(_) => "You keep your old version for now",
         Notice::VersionLeftBehind(_) => "Your version could not come along",
+        Notice::TakenBack => "This change was taken back",
         Notice::AppUpdated | Notice::VersionCannotStart => "The app is newer now",
     }
 }
@@ -97,7 +99,9 @@ pub(super) fn to_say(headers: &HeaderMap, person: &PersonId, view: &View) -> Opt
     let before = Told::read(headers).filter(|before| before.person == now.person);
     let is_said = before.as_ref() == Some(&now);
     match view.notice {
-        Some(notice @ Notice::VersionCannotStart) => Some(News::First(notice)),
+        Some(notice @ (Notice::VersionCannotStart | Notice::TakenBack)) => {
+            Some(News::First(notice))
+        }
         Some(notice) if !is_said => Some(News::First(notice)),
         Some(notice @ Notice::VersionLeftBehind(_)) => Some(News::Again(notice)),
         Some(Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated) => None,
@@ -105,10 +109,13 @@ pub(super) fn to_say(headers: &HeaderMap, person: &PersonId, view: &View) -> Opt
     }
 }
 
-/// Only for a page that has the app and the news in it. "Could not start" stands in place of the news, so
+/// Only for a page that has the app and the news in it. "Could not start" and "was taken back" stand in place of the news, so
 /// it has not been said yet.
 pub(super) fn was_said(answer: &mut Answer, person: &PersonId, view: &View) {
-    if view.notice != Some(Notice::VersionCannotStart) {
+    if !matches!(
+        view.notice,
+        Some(Notice::VersionCannotStart | Notice::TakenBack)
+    ) {
         let Told { person, release } = Told::now(person, view);
         let told = format!("{person}.{release}");
         set_cookie(answer, TOLD_COOKIE, &told, Some(REMEMBERED));

@@ -154,7 +154,7 @@ fn trouble_waits_longer_each_time() {
 
 /// So the works may repeat every "later", and no trouble makes a wish dearer.
 #[test]
-fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
+fn what_cost_nothing_waits_for_the_same_question() {
     type Plan = fn(&Town);
     let costs_nothing: [(&str, Plan); 5] = [
         ("busy", |town| town.model.faults.next((), ModelError::Busy)),
@@ -184,12 +184,23 @@ fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
             is(&ben.opens("/").await, "it waits");
             pass(6).await;
             is(&ben.opens("/").await, "ready");
-            let came = town.porter.came(STEPS);
-            let times: Vec<_> = came.iter().map(|one| one.at).collect();
-            assert_eq!(times, [0, 5, 5], "{what}");
-            assert_eq!(came[0].question, came[1].question, "{what}");
+            let asked = town.model.asked();
+            let again = match what {
+                // It is about the test, and by then the wish is okay.
+                "no room for a test" => 1,
+                _ => 0,
+            };
+            assert_eq!(asked[again], asked[again + 1], "{what}");
+            // Nobody asks more often than that: is it okay, the test, the code, what was decided.
+            assert_eq!(asked.len(), 5, "{what}");
             assert_eq!(Books::of(&town).await, books, "{what}");
         }
+    });
+}
+
+#[test]
+fn what_was_paid_uses_up_a_try() {
+    play(async {
         let why = "the connection broke".to_owned();
         for paid in [
             ModelError::NoText,
@@ -202,13 +213,20 @@ fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
             let _works = town.works();
             settle().await;
             is(&ben.opens("/").await, "ready");
-            let came = town.porter.came(STEPS).into_iter();
-            let came: Vec<_> = came
-                .map(|one| (one.question.prompt, one.question.try_number))
+            // It hit the first question of all.
+            let asked = town.model.asked().into_iter();
+            let asked: Vec<_> = asked
+                .map(|one| (one.prompt, one.try_number))
+                .filter(|(prompt, _)| prompt != "wish-cards")
                 .collect();
-            let next = [("wish-check", 1), ("wish-check", 2), ("wish-code", 1)];
+            let next = [
+                ("wish-okay", 1),
+                ("wish-okay", 2),
+                ("wish-check", 1),
+                ("wish-code", 1),
+            ];
             assert_eq!(
-                came,
+                asked,
                 next.map(|(prompt, number)| (prompt.to_owned(), number))
             );
         }

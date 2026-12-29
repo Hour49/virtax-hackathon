@@ -1,10 +1,11 @@
 //! How the pages on `manage` and the app lead to each other (spec 03, "Pages on `manage`").
 
 use super::html::escape;
-use super::{Frame, SIGN_OUT};
+use super::{Frame, Place, SIGN_OUT};
 use crate::manage::map::MAP;
 use crate::manage::updates::UPDATES;
 use http::Request;
+use yours_core::ids::PersonId;
 use yours_core::ports::live::Session;
 
 impl Frame {
@@ -30,6 +31,11 @@ impl Frame {
         )
     }
 
+    /// Has the pages for the owner.
+    pub fn is_owner(&self, person: &PersonId) -> bool {
+        self.settings.owners.contains(person)
+    }
+
     /// `https://app.<host>/`, for a link. With the scheme and the port of the settings. Not escaped.
     pub fn app_address(&self) -> String {
         format!("{}/", self.origin("app"))
@@ -40,10 +46,15 @@ impl Frame {
         format!("{}/", self.origin("try"))
     }
 
+    /// `https://manage.<host>/`, in the same way.
+    pub fn manage_address(&self) -> String {
+        format!("{}/", self.origin("manage"))
+    }
+
     /// The first half of `is_deed`: this is a form, and it comes from a page on `manage`. It says nothing
     /// about the session or the deed, so it never allows a change. It is for showing somebody the text that
     /// they typed when `is_deed` refused: without it, another page could put words into ours.
     pub fn is_from_manage(&self, request: &Request<Vec<u8>>) -> bool {
-        self.is_form_from(request, "manage")
+        self.is_from(request, Place::Manage)
     }
 }

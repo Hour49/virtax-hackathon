@@ -18,6 +18,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 PATIENCE = 120  # seconds, on a busy computer too. Only a test that hangs waits that long, and scripts-test/run ends a file after 300.
 ONLINE = "https://wishtree.bogdantruta.com/break-it"
 LIB = r"""
+# A shell that bash has just forked can lose a TERM: 2 of 861 did on 28 December 2026, and the next TERM ended them.
+# Nobody can hold that moment, so with TERM_IS_LOST no TERM of the script arrives.
+kill() { if [ -n "${TERM_IS_LOST:-}" ] && [ "$1" != -0 ]; then echo "a TERM is lost" >>"$LOG"; else builtin kill "$@"; fi; }
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 # With DOWN_WAITS it begins, and goes on only when the test has made the file beside the log.
 stage_down() {
@@ -96,8 +99,9 @@ class Take:
             # It returns when nobody has the script's output any more: a move that lives on keeps us here.
             self.said, _ = self.script.communicate(timeout=PATIENCE)
         except subprocess.TimeoutExpired:
+            did = self.does()
             self.close()
-            raise AssertionError(f"it did not end, or something that it started did not: {self.does()}") from None
+            raise AssertionError(f"it did not end, or something that it started did not: {did}") from None
         self.took = int((time.monotonic() - began) * 1000) + 1
         self.code = self.script.returncode
         notes = self.folder / "stage/run.x/takes/try-to-break-it.txt"
@@ -185,6 +189,12 @@ class TheTake(unittest.TestCase):
         # The stage goes down once: the moves are ended in their first moment here, and they do not take it down too.
         self.assertEqual(without_pauses(take.done), [
             f"curl {ONLINE}", "stage_up", f"win page 0 0 1920 1080 {ONLINE} bar 1.5", "point 1260 700", "take try-to-break-it 60", "stage_down"])
+
+    def test_the_moves_end_with_the_script_also_when_their_term_is_lost(self):
+        # Until we have read all that it says the script is a zombie, and moves that take that for a script that runs never end.
+        take = Take(FILM="dies", TERM_IS_LOST="1")
+        self.assertEqual(take.code, 1, take.said)
+        self.assertEqual(without_pauses(take.done)[-3:], ["take try-to-break-it 60", "a TERM is lost", "stage_down"])
 
     def test_a_shell_that_the_script_started_does_not_take_the_stage_down_or_end_the_moves(self):
         take = Take(FILM="forks")

@@ -281,10 +281,9 @@ impl Together {
         assert_eq!(status(&page), "200", "{page}");
         let source = between(&page, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
-        assert!(
-            page.contains(&format!("frame-src http://{address};")),
-            "{page}"
-        );
+        // On `app`, the frame in which somebody points at a place comes after it (spec 12, part 2).
+        let named = [";", " "].map(|end| format!("frame-src http://{address}{end}"));
+        assert!(named.iter().any(|named| page.contains(named)), "{page}");
         let closed = format!("sandbox=\"{}\"", SANDBOX.join(" "));
         assert!(page.contains(&closed), "{page}");
         let entered = self.get(address, &format!("/{path}"), "").await;

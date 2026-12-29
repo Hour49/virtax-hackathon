@@ -21,12 +21,26 @@ mod make;
 mod more_pages;
 mod next_update;
 mod no_ai;
+mod okay;
 mod old_version;
 mod on_top;
 mod others;
 mod porter;
 mod sign_out;
 mod town;
+mod widget;
+mod widget_more;
+mod widget_view;
+
+// Others use a change that one person has kept (spec 13).
+#[path = "../shared_branch/code.rs"]
+mod shared_code;
+#[path = "../shared_branch/pages.rs"]
+mod shared_pages;
+#[path = "../shared_branch/panel.rs"]
+mod shared_panel;
+#[path = "../shared_branch/slots.rs"]
+mod shared_slots;
 
 // What goes on while nobody looks, and what a stop does to it.
 mod more_work;

@@ -11,11 +11,13 @@ const APP = "<!doctype html><title>app</title><p>app</p>";
 // One line: a button of 44 px, 4 px above and below, and the line under it.
 const ONE_LINE = 56;
 const PHONES = [390, 360];
-const LINKS = ["Normal app", "Try your new version", "My wishes", "Open again"];
+// With scripts, the widget (spec 12) takes the place of some of these links. `widget.js` looks at it.
+const NO_SCRIPTS = { javaScriptEnabled: false };
+const LINKS = ["The normal app", "Try your new version", "My wishes", "Open again"];
 
 // Somebody who has never made a wish: the button for it has to be there without a click, also on a phone.
 async function stranger(browser, app, name) {
-  const tab = await (await browser.newContext()).newPage();
+  const tab = await (await browser.newContext(NO_SCRIPTS)).newPage();
   tab.setDefaultTimeout(5_000);
   await tab.goto(app);
   await tab.locator('form[action="/sign-in"] [value="pupil-2"]').click();
@@ -45,7 +47,7 @@ async function visit(name) {
   await stage.ask({ do: "move", person: "pupil-1", version: "steps" });
   await stage.ask({ do: "try", person: "pupil-1", version: "colours" });
   const app = `http://app.${stage.host}/`;
-  const tab = await (await browser.newContext()).newPage();
+  const tab = await (await browser.newContext(NO_SCRIPTS)).newPage();
   tab.setDefaultTimeout(5_000);
   const wrong = [];
   tab.on("console", (line) => line.type() === "error" && !line.text().includes("/favicon.ico") && wrong.push(line.text()));

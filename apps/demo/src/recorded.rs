@@ -14,6 +14,9 @@ pub const MOST_WISHES: usize = 6;
 
 /// Why a wish comes back before anybody works on it.
 pub const OTHER_WORDS: &str = "This demo can't play this wish. Nobody works on it.";
+/// The right words, but for a place that they have shown us in the app.
+pub const WITH_A_PLACE: &str =
+    "This demo can play this wish only as it is. Send it without a place.";
 pub const NOT_THE_NORMAL_APP: &str =
     "This demo plays a wish only for somebody who uses the normal app.";
 pub const NO_ROOM: &str =
@@ -40,6 +43,9 @@ macro_rules! real {
         ))
     };
 }
+
+/// What the AI said of each of the three when it was asked if they are okay (spec 11), on 28 December 2026.
+const OKAY: &str = real!("wishes-1-to-3-okay.txt");
 
 /// The real ones, from 24 December 2026, in the order in which the form names them.
 pub fn recorded() -> Vec<Recorded> {
@@ -99,7 +105,7 @@ fn where_to_look(role: Role) -> Option<&'static str> {
 /// paragraph: in one block of text nobody finds theirs.
 pub fn note(wishes: &[Recorded]) -> String {
     let first = [
-        "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app.",
+        "There is no AI in this demo. It plays the answers that an AI gave on 24 and 28 December 2026 to three wishes, word for word, for somebody who uses the normal app.",
         // `control` says above this form that a new wish is added to the app that they use now.
         "If you use a version, change to the normal app first.",
     ];
@@ -146,6 +152,7 @@ impl Player {
         let mut wishes = self.wishes.iter();
         let wish = wishes.find(|wish| name_of(wish.role) == who && wish.words == words)?;
         match question.prompt.as_str() {
+            "wish-okay" => Some(OKAY.to_owned()),
             "wish-check" => Some(wish.check.clone()),
             "wish-code" => Some(wish.code.replace(FAMILY, part("FAMILY ID")?)),
             _ => None,

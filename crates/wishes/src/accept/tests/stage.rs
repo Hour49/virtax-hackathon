@@ -257,7 +257,7 @@ impl Stage {
             live,
             fleet,
             clock,
-            model: Arc::new(FakeModel::new(answers.collect())),
+            model: Arc::new(FakeModel::new(answers.chain([Recording::okay()]).collect())),
             releases: Arc::default(),
             outside,
             base,

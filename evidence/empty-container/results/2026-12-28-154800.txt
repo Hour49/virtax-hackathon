@@ -1,0 +1,468 @@
+commit 453463de35efab7cf41df793ed2ddd96b803e2dd
+docker.io/library/ubuntu:24.04
+ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+computer: AMD Ryzen 7 9800X3D 8-Core Processor, 4 of 16 processors, 5120 MiB of memory, Ubuntu 24.04.5 LTS, Linux 7.3.4+deb13-amd64
+here before: git curl 
+
+[15:48:11] $ git clone -q /repository.bundle virtax-hackathon
+Note: switching to '453463de35efab7cf41df793ed2ddd96b803e2dd'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+[exit 0, 1 s]
+
+== Docker, Rust and a C compiler: demo/start
+
+[15:48:37] $ curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q >/dev/null 2>&1
+[exit 0, 9 s]
+here now: git curl gcc python3 docker cargo 
+
+[15:48:46] $ demo/start --check 2>&1 | grep -vE "^ *(Compiling|Downloaded|Downloading)"; exit ${PIPESTATUS[0]}
+Building the demo. The first time, this takes some minutes.
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 52s
+Wishtree: demo without virtax
+Containers stand in for virtax's machines, so this shows the product and not the isolation.
+
+  ok  Docker 29.10.2 answers, 23 GB of memory are free, port 8080 is free
+      building the school app. The first time, this downloads PHP and takes some minutes
+  ok  the school app is built
+  ok  Ana and Mira have their versions, Toma has the normal app
+  ok  the same address gives three different pages
+  ok  the hostile version, Dorian O'Vale's, got nothing of Ana's
+[exit 0, 129 s]
+disk: target/ has 1957 MiB
+containers left: 0
+
+== Python 3 too: cargo test, the offline program, check-readme
+     Removed 6902 files, 2.0GiB total
+here now: git curl gcc python3 docker cargo 
+
+[15:50:56] $ cargo test 2>&1 | tee ~/cargo-test.txt | grep -E "FAILED|panicked|^error|Finished"; exit ${PIPESTATUS[0]}
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 59s
+[exit 0, 347 s]
+225 test programs, 3671 passed, 0 failed, 114 ignored
+disk: target/ has 14462 MiB
+
+[15:56:43] $ cargo run -p control --features offline -- apps/control/profiles/offline.json >~/control.txt 2>&1 & server=$!
+        for _ in $(seq 1200); do curl -s -o /dev/null http://app.localhost:8080 && break; kill -0 $server || exit 1; sleep 0.5; done
+        curl -s http://app.localhost:8080/ | grep -o "Mira Lumen" | head -1; kill -INT $server; wait $server
+Mira Lumen
+[exit 0, 23 s]
+
+[15:57:06] $ evidence/check-readme | tail -1
+169 numbers, 0 failed
+[exit 0, 0 s]
+
+== uv and jq too: the planted fault
+
+[15:57:07] $ curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1
+[exit 0, 1 s]
+
+[15:57:08] $ evidence/faults/run.sh F01 H03
+== build. The first time, this compiles our server and downloads PHP: some minutes. Raw output: /tmp/tmp.DvjlzEkMT3
+== new labels: Deadline -> Due date and time. Signed by bogdan at 2026-12-24T12:00:39Z
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+== the detectors, after 2 s
+wish 1: 2 lines
+wish 4: 2 lines
+evidence/faults/results/2026-12-28-155718.json, after 10 s
+[exit 0, 10 s]
+
+[15:57:18] $ python3 evidence/faults/show.py "$(git ls-files -o --exclude-standard evidence/faults/results | head -1)" | head -4
+| Line | Wish | The app's checks | The check of the wish | The comparison, check only | The comparison, with journeys | Steps that a person is asked about |
+|---|---|---|---|---|---|---|
+| F01 | 1 | through | stops **sees it** | asks **sees it** | asks **sees it** | 2 of 30 |
+| H03 | 4 | through | through | asks, as without the change | asks, as without the change | 23 of 82 |
+[exit 0, 0 s]
+
+== Node and the browsers too: the attacks
+
+[15:57:21] $ cd evidence/browser && npm ci --ignore-scripts >/dev/null 2>&1 && npx playwright-core install chromium firefox >/dev/null 2>&1
+[exit 0, 19 s]
+
+[15:57:52] $ evidence/attacks/run.sh
+== build (release). The first time, this takes some minutes
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.5
+   Compiling itoa v1.0.19
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling smallvec v1.16.7
+   Compiling bytes v1.12.2
+   Compiling pin-project-lite v0.2.19
+   Compiling thiserror v2.0.24
+   Compiling fastrand v2.5.0
+   Compiling jobserver v0.1.36
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cc v1.15.0
+   Compiling serde_core v1.0.230
+   Compiling anyhow v1.0.105
+   Compiling memchr v2.8.4
+   Compiling futures-core v0.3.34
+   Compiling either v1.19.0
+   Compiling itertools v0.15.0
+   Compiling thiserror-impl v2.0.24
+   Compiling errno v0.3.15
+   Compiling prost-derive v0.14.6
+   Compiling signal-hook-registry v1.4.9
+   Compiling tokio-macros v2.7.2
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling tokio v1.55.0
+   Compiling pkg-config v0.3.34
+   Compiling foldhash v0.2.0
+   Compiling tracing-core v0.1.37
+   Compiling hashbrown v0.17.2
+   Compiling aho-corasick v1.1.5
+   Compiling tracing-attributes v0.1.32
+   Compiling futures-sink v0.3.34
+   Compiling regex-syntax v0.8.12
+   Compiling typenum v1.20.1
+   Compiling hybrid-array v0.4.16
+   Compiling tracing v0.1.45
+   Compiling regex-automata v0.4.19
+   Compiling stable_deref_trait v1.2.1
+   Compiling log v0.4.35
+   Compiling cmov v0.5.4
+   Compiling slab v0.4.12
+   Compiling cpufeatures v0.3.2
+   Compiling ctutils v0.4.9
+   Compiling block-buffer v0.12.3
+   Compiling crypto-common v0.2.2
+   Compiling const-oid v0.10.3
+   Compiling zmij v1.0.23
+   Compiling prost v0.14.6
+   Compiling digest v0.11.3
+   Compiling tokio-util v0.7.20
+   Compiling cmake v0.1.58
+   Compiling http v1.6.0
+   Compiling futures-task v0.3.34
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling fnv v1.0.7
+   Compiling dunce v1.0.5
+   Compiling aws-lc-sys v0.48.0
+   Compiling logos-codegen v0.16.2
+   Compiling futures-util v0.3.34
+   Compiling prost-types v0.14.6
+   Compiling serde_derive v1.0.230
+   Compiling synstructure v0.14.0
+   Compiling equivalent v1.0.3
+   Compiling percent-encoding v2.3.2
+   Compiling indexmap v2.15.0
+   Compiling logos-derive v0.16.2
+   Compiling http-body v1.1.0
+   Compiling miette-derive v7.6.0
+   Compiling unicode-width v0.1.14
+   Compiling siphasher v1.0.5
+   Compiling bitflags v2.13.2
+   Compiling phf_shared v0.14.0
+   Compiling miette v7.6.0
+   Compiling logos v0.16.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling sha2 v0.11.3
+   Compiling sync_wrapper v1.0.3
+   Compiling ring v0.17.14
+   Compiling tower-service v0.3.3
+   Compiling zeroize v1.9.2
+   Compiling pulldown-cmark v0.13.6
+   Compiling rustix v1.1.7
+   Compiling base64 v0.23.1
+   Compiling getrandom v0.4.4
+   Compiling aws-lc-rs v1.20.0
+   Compiling zerofrom v0.1.8
+   Compiling phf_generator v0.14.0
+   Compiling yoke-derive v0.8.4
+   Compiling futures-channel v0.3.34
+   Compiling linux-raw-sys v0.12.1
+   Compiling httparse v1.10.1
+   Compiling prettyplease v0.3.0
+   Compiling foldhash v0.1.5
+   Compiling unicase v2.10.0
+   Compiling prettyplease v0.2.37
+   Compiling hashbrown v0.15.5
+   Compiling yoke v0.8.4
+   Compiling protox-parse v0.10.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling prost-reflect v0.16.5
+   Compiling getrandom v0.2.17
+   Compiling fixedbitset v0.5.9
+   Compiling atomic-waker v1.1.2
+   Compiling once_cell v1.21.4
+   Compiling untrusted v0.9.0
+   Compiling try-lock v0.2.5
+   Compiling want v0.3.2
+   Compiling protox v0.10.0
+   Compiling tempfile v3.27.0
+   Compiling h2 v0.4.21
+   Compiling petgraph v0.8.3
+   Compiling pulldown-cmark-to-cmark v22.0.3
+   Compiling regex v1.13.2
+   Compiling zerovec-derive v0.11.7
+   Compiling multimap v0.10.1
+   Compiling httpdate v1.0.4
+   Compiling heck v0.5.0
+   Compiling rustls v0.23.49
+   Compiling parking_lot_core v0.9.12
+   Compiling hyper v1.13.1
+   Compiling prost-build v0.14.6
+   Compiling zerovec v0.11.9
+   Compiling tonic-build v0.14.11
+   Compiling yours-core v0.1.0 (/home/judge/virtax-hackathon/crates/core)
+   Compiling displaydoc v0.2.7
+   Compiling tower-layer v0.3.3
+   Compiling subtle v2.6.1
+   Compiling scopeguard v1.2.0
+   Compiling ipnet v2.12.3
+   Compiling hyper-util v0.1.22
+   Compiling lock_api v0.4.14
+   Compiling tonic-prost-build v0.14.11
+   Compiling http-body-util v0.1.5
+   Compiling parking_lot v0.12.5
+   Compiling tower v0.5.3
+   Compiling phf_macros v0.14.0
+   Compiling openssl-probe v0.2.2
+   Compiling new_debug_unreachable v1.0.6
+   Compiling rustls-native-certs v0.8.5
+   Compiling phf v0.14.0
+   Compiling tinystr v0.8.5
+   Compiling phf_codegen v0.14.0
+   Compiling string_cache_codegen v0.11.2
+   Compiling precomputed-hash v0.1.1
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling web_atoms v0.3.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling async-trait v0.1.92
+   Compiling icu_normalizer_data v2.4.0
+   Compiling mime v0.3.18
+   Compiling base64 v0.22.1
+   Compiling icu_properties_data v2.4.0
+   Compiling autocfg v1.5.2
+   Compiling num-traits v0.2.19
+   Compiling axum-core v0.5.6
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling string_cache v0.11.0
+   Compiling pin-project-internal v1.2.0
+   Compiling matchit v0.8.4
+   Compiling rand_core v0.10.1
+   Compiling dtoa v1.0.11
+   Compiling dtoa-short v0.3.5
+   Compiling axum v0.8.9
+   Compiling pin-project v1.2.0
+   Compiling tendril v0.5.1
+   Compiling virtax-machine v0.1.19
+   Compiling hyper-timeout v0.5.2
+   Compiling tokio-stream v0.1.19
+   Compiling cssparser-macros v0.7.1
+   Compiling derive_more-impl v2.1.1
+   Compiling cssparser v0.38.0
+   Compiling derive_more v2.1.1
+   Compiling markup5ever v0.40.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling rustls-webpki v0.103.17
+   Compiling virtax-cluster-proto v0.1.19
+   Compiling servo_arc v0.5.0
+   Compiling rustc-hash v2.1.5
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling selectors v0.41.0
+   Compiling idna_adapter v1.2.2
+   Compiling ordered-float v2.10.1
+   Compiling html5ever v0.40.1
+   Compiling tokio-rustls v0.26.6
+   Compiling tonic v0.14.11
+   Compiling chacha20 v0.10.2
+   Compiling virtax-control-api v0.1.19
+   Compiling hmac v0.13.0
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling tonic-prost v0.14.11
+   Compiling vcpkg v0.2.15
+   Compiling ego-tree v0.11.1
+   Compiling scraper v0.29.0
+   Compiling libsqlite3-sys v0.41.0
+   Compiling stringprep v0.1.5
+   Compiling rand v0.10.5
+   Compiling serde-value v0.7.0
+   Compiling idna v1.1.0
+   Compiling virtax-client v0.1.19
+   Compiling form_urlencoded v1.2.3
+   Compiling md-5 v0.11.0
+   Compiling fallible-iterator v0.2.0
+   Compiling byteorder v1.5.1
+   Compiling postgres-protocol v0.6.13
+   Compiling url v2.5.9
+   Compiling yours-pages v0.1.0 (/home/judge/virtax-hackathon/crates/pages)
+   Compiling phf_shared v0.13.1
+   Compiling filetime v0.2.30
+   Compiling phf v0.13.1
+   Compiling yours-steps v0.1.0 (/home/judge/virtax-hackathon/crates/steps)
+   Compiling tower-http v0.6.11
+   Compiling postgres-types v0.2.15
+   Compiling hyper-rustls v0.27.11
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hashlink v0.12.3
+   Compiling whoami v2.1.3
+   Compiling fallible-iterator v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling lazy_static v1.5.1
+   Compiling sharded-slab v0.1.7
+   Compiling tokio-postgres v0.7.19
+   Compiling reqwest v0.13.5
+   Compiling virtax v0.1.19
+   Compiling diffy v0.5.2
+   Compiling thread_local v1.1.10
+   Compiling similar v3.3.0
+   Compiling rusqlite v0.44.0
+   Compiling yours-adapter-sqlite v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/sqlite)
+   Compiling yours-wishes v0.1.0 (/home/judge/virtax-hackathon/crates/wishes)
+   Compiling tracing-subscriber v0.3.24
+   Compiling yours-updates v0.1.0 (/home/judge/virtax-hackathon/crates/updates)
+   Compiling tar v0.4.47
+   Compiling yours-adapter-virtax v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/virtax)
+   Compiling yours-adapter-llm v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/llm)
+   Compiling yours-adapter-postgres v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/postgres)
+   Compiling yours-checks v0.1.0 (/home/judge/virtax-hackathon/crates/checks)
+   Compiling yours-access v0.1.0 (/home/judge/virtax-hackathon/crates/access)
+   Compiling yours-testkit v0.1.0 (/home/judge/virtax-hackathon/crates/testkit)
+   Compiling yours-fleet v0.1.0 (/home/judge/virtax-hackathon/crates/fleet)
+   Compiling yours-sharing v0.1.0 (/home/judge/virtax-hackathon/crates/sharing)
+   Compiling control v0.1.0 (/home/judge/virtax-hackathon/apps/control)
+   Compiling doorman v0.1.0 (/home/judge/virtax-hackathon/apps/doorman)
+    Finished `release` profile [optimized] target(s) in 2m 37s
+   Compiling tokio v1.55.0
+   Compiling rustix v1.1.7
+   Compiling tokio-util v0.7.20
+   Compiling tokio-rustls v0.26.6
+   Compiling tokio-stream v0.1.19
+   Compiling h2 v0.4.21
+   Compiling tower v0.5.3
+   Compiling axum v0.8.9
+   Compiling hyper v1.13.1
+   Compiling tower-http v0.6.11
+   Compiling tokio-postgres v0.7.19
+   Compiling yours-fleet v0.1.0 (/home/judge/virtax-hackathon/crates/fleet)
+   Compiling hyper-util v0.1.22
+   Compiling hyper-timeout v0.5.2
+   Compiling tonic v0.14.11
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.13.5
+   Compiling tonic-prost v0.14.11
+   Compiling virtax-cluster-proto v0.1.19
+   Compiling yours-adapter-llm v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/llm)
+   Compiling virtax-control-api v0.1.19
+   Compiling yours-adapter-postgres v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/postgres)
+   Compiling yours-adapter-sqlite v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/sqlite)
+   Compiling virtax-client v0.1.19
+   Compiling virtax v0.1.19
+   Compiling yours-adapter-virtax v0.1.0 (/home/judge/virtax-hackathon/crates/adapters/virtax)
+   Compiling control v0.1.0 (/home/judge/virtax-hackathon/apps/control)
+    Finished `release` profile [optimized] target(s) in 1m 02s
+== the database
+Unable to find image 'postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325' locally
+docker.io/library/postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325: Pulling from library/postgres
+50fae9c942c2: Pulling fs layer
+eeddd9e6ccef: Pulling fs layer
+da0a1c98e295: Pulling fs layer
+7246a447f5c5: Pulling fs layer
+bb61f8e6075d: Pulling fs layer
+574f973f7101: Pulling fs layer
+70b1bfeec3f8: Pulling fs layer
+213527543bc1: Pulling fs layer
+0acea3ff5eef: Pulling fs layer
+50fae9c942c2: Download complete
+0acea3ff5eef: Download complete
+eeddd9e6ccef: Download complete
+7246a447f5c5: Download complete
+bb61f8e6075d: Download complete
+da0a1c98e295: Download complete
+574f973f7101: Download complete
+213527543bc1: Download complete
+ce171b17a857: Download complete
+eeddd9e6ccef: Pull complete
+7246a447f5c5: Pull complete
+bb61f8e6075d: Pull complete
+da0a1c98e295: Pull complete
+67093b58b34e: Download complete
+70b1bfeec3f8: Download complete
+574f973f7101: Pull complete
+213527543bc1: Pull complete
+70b1bfeec3f8: Pull complete
+50fae9c942c2: Pull complete
+0acea3ff5eef: Pull complete
+Digest: sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+Status: Downloaded newer image for postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+the invented school is in the database
+== offline
+test result: ok. 11 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 1.14s
+== containers
+== postgres
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 20.36s
+== browsers
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 10.36s
+41 runs, 4 measurements
+
+where    without virtax: a fake, so this says nothing about it. On AMD Ryzen 7 9800X3D 8-Core
+         Processor, Linux 7.3.4+deb13-amd64
+when     2026-12-28T16:02:20Z, by PROFILE=release evidence/attacks/run.sh
+commit   453463de35efab7cf41df793ed2ddd96b803e2dd
+file     evidence/attacks/results/offline-2026-12-28-1602.json
+
+        THE ATTACK                             WITH EVERY DEFENCE                WITHOUT
+   X3b  Save with a pass after its 60 seconds  stopped by the time in the pass   works without it
+   X3c  Save from a machine the person left    stopped by the count of moves     works without it
+   X4a  Name another machine in a header       stopped by the doorman's check    works without it
+-> X4b  Send from another machine's address    NOT TRIED: virtax is a fake here  works if unchecked
+   X7c  Go around the doorman to the data      stopped by the doorman's key      works without it
+   X9   Press our "sign out" from an app page  stopped by origin or form check   works without both
+   X9   Press our "Use this" from an app page  stopped by origin or form check   works without both
+   X10  Show one person's page to the next     stopped by a private machine      works without it
+   X10  The same, with real PHP                stopped by a private machine      works without it
+   X11a Flood the data service from one page   stopped by page or machine limit  works without both
+-> X11c Flood it from two hostile machines     STILL WORKS: we have no defence   none to switch off
+   X11d Make a teacher's messages unreadable   stopped by list or sender limit   works without both
+   X11d Push a teacher's older messages out    stopped by the sender limit       works without it
+   X11d The same, on real Postgres             stopped by the sender limit       works without it
+   X12  Run a pupil's text as a script         stopped by page policy or frame   works without both
+-> X12  Take a teacher's next click by a form  STILL WORKS: we have no defence   none to switch off
+
+16 attacks. 13 stopped, and shown by what: they work without it.
+-> 2 STILL WORK.
+-> 1 where this file can't show what stops it.
+
+all as expected
+[exit 0, 269 s]
+disk: target/ has 16413 MiB
+
+all steps are over

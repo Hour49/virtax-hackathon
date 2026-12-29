@@ -24,6 +24,7 @@ import importlib.util
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 from datetime import date, datetime
@@ -49,12 +50,17 @@ NO_RESULT = "|".join((
     r"\b\d+ (?:processors|GB)\b", r"\b\d+ GiB of free memory\b",
 ))
 
-GOLDEN_3 = "evidence/golden-3/results/golden-3-*.txt"
+GOLDEN_3 = "evidence/golden-3/results/golden-3-*[0-9].txt"
+RUNS_OF_3 = "evidence/golden-3/README.md"
+WAYS_OF_1 = "evidence/golden-1/README.md"
 ATTACK_PAGE = (
     ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
     ("attacks", "evidence/attacks/results/offline-2026-12-24-2246.json"),
 )
+# A later run of the attacks on virtax: one with an end has a .json, and of one that broke off there is only what it said.
+LATER_ATTACKS = "evidence/attacks/results/live-*"
+RUNS_OF_ATTACKS = "evidence/attacks/README.md"
 GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
 # The same way with the second app.
 TEAM_APP = "evidence/team-app-wishes/live/team-app-*.txt"
@@ -75,18 +81,22 @@ FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
 THEIR_MERGES = "evidence/others/brun-2013-figure-4.json"
 FAULTS = "evidence/faults/results/2026-12-25-084023.json"
-# The last run without the rule about names, which we wrote for two of the faults that it missed. The cut of 25 December shows its harmless changes (evidence/film/draw-words).
+# The last run without the rule about names, which we wrote for two of the faults that it missed. The cut of 25 December showed its harmless changes.
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 # What we wrote down before the forty ran.
 EXPECTED_FAULTS = "evidence/faults/EXPECTED-3.md"
 FAULT_LINES = "evidence/faults/lines.json"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
+OWN_KILLS_SAVES = "evidence/kill-switch/results/kill-switch-*-saves.txt"
+STEPS = "crates/updates/src/switch/steps.rs"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 HOME = "evidence/everybody-home/results/everybody-home-*[0-9].txt"
+SHARED = "evidence/shared-branch/results/shared-branch-*[0-9].txt"
+EMPTY = "evidence/empty-container/results/*.txt"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
@@ -332,21 +342,33 @@ def kills_in_the_switch(root, name):
     ended = re.findall(r"^    ok  control ended by kill -9: wanted and got '137'$", said, re.M)
     steps = set(re.findall(r'THE SCRIPT HOLDS THE DATABASE at the step "([^"]+)"', said))
     back, forward = (int(only(re.findall(rf"^    ok  after going {way}: each of (\d+) answered saves is there once\b", said, re.M), f"the saves after going {way}")) for way in ("back", "forward"))
+    # Only the form of 28 December has this kill, while the machine of the database stood still.
+    paused = [int(one) for one in re.findall(r"^    ok  after the pause: each of (\d+) answered saves is there once\b", said, re.M)]
+    if paused and len(ended) != len(steps) + 1:
+        raise Wrong(f"{run} has {len(ended)} kills, and they are not one for each step that was held and one for the pause")
     saved = sum(line.split()[-1] == "saved" for line in text(root / f"{name}-saves.txt").splitlines())
     if saved != forward:
         raise Wrong(f"{run} speaks of {forward} answered saves at its end, and {name}-saves.txt has {saved}")
     return {
+        "name": name,
         "kills": (len(ended), "times that control ended by kill -9", run),
         "checks": [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)],
         "saves": [(back, "answered saves after going back, each there once", run), (forward, "answered saves after going forward, each there once", f"{run}, {name}-saves.txt")],
         "steps": sorted(steps),
+        "paused": [(number, "answered saves after the pause, each there once", run) for number in paused],
     }
 
 
-def all_kills_in_the_switch(root):
-    """What the stored runs of this kind have in common, and the answered saves of each, the oldest first. The texts
-    have words for two runs: with a third one their number turns red, and the words have to change."""
-    runs = [kills_in_the_switch(root, from_root(root, path).removesuffix(".txt")) for path in files(root, OWN_KILLS)]
+def all_kills_in_the_switch(root, in_the_pause=False):
+    """What the stored runs of one form have in common, and the answered saves of each, the oldest first. The older form has two kills, and its switch had ten steps. The
+    newer one also kills while the database stands still. The texts have words for two runs of the older one: with a third one their number turns red, and the words have to
+    change. Each run of both forms has to have passed."""
+    # By the list of the saves too: a run whose own file is gone is missed that way, and not only by a text that links to it.
+    names = {from_root(root, path).removesuffix(".txt").removesuffix("-saves") for pattern in (OWN_KILLS, OWN_KILLS_SAVES) for path in files(root, pattern)}
+    runs = [kills_in_the_switch(root, name) for name in sorted(names)]
+    runs = [run for run in runs if bool(run["paused"]) == in_the_pause]
+    if not runs:
+        raise Wrong(f"there is no {OWN_KILLS} {'with' if in_the_pause else 'without'} a kill in the pause")
     if len({tuple(run["steps"]) for run in runs}) != 1:
         raise Wrong("the script held the database at other steps in one run than in another")
     return {
@@ -354,18 +376,31 @@ def all_kills_in_the_switch(root):
         "runs": (len(runs), "stored runs", OWN_KILLS),
         "steps": (len(runs[0]["steps"]), "steps at which the script held the database, the same in each run", OWN_KILLS),
         "saves": [run["saves"][1] for run in runs],
+        "name": runs[-1]["name"],
     }
 
 
 def our_own_server(root, row):
-    every = all_kills_in_the_switch(root)
-    linked = [kills_in_the_switch(root, name) for name in re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row)[:2]]
+    """All stored runs of both forms. The newest one is the one of today's switch."""
+    older, newest = all_kills_in_the_switch(root), all_kills_in_the_switch(root, in_the_pause=True)
+    linked = [kills_in_the_switch(root, name) for name in re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row)]
+    if newest["runs"][0] != 1 or not linked or not linked[-1]["paused"]:
+        raise Wrong("the row speaks of one run of today's switch, the newest, and links to it last")
+    # A moment is a step at which the script held the database, or the pause.
+    moments = older["steps"][0], newest["steps"][0] + 1
+    if tuple(map(str, moments)) != (older["kills"][0], newest["kills"][0]):
+        raise Wrong(f"the runs have {older['kills'][0]} and {newest['kills'][0]} kills, and {moments[0]} and {moments[1]} moments")
+    # "twelve steps" and "once stopped our server first" are no numbers for this script, so they are looked at here.
+    if (steps := only(re.findall(r"^const ALL: \[\(Does, &str\); (\d+)\]", text(root / STEPS), re.M), f"the steps of {STEPS}")) != "12":
+        raise Wrong(f"the row says that today's switch has twelve steps, and {STEPS} has {steps}")
+    if (stops := text(root / f"{newest['name']}.txt").count("THE SCRIPT STOPPED control FIRST")) != 1:
+        raise Wrong(f"the row says that the script stopped our server first once, and in the newest run it did so {stops} times")
     return [
-        Count("killed {} in its switch", [every["kills"]]),
-        Count("in {} runs", [every["runs"]]),
-        Count("{} of {} and {} of {} checks", [number for run in linked for number in run["checks"]]),
-        Count("there once ({} and {})", [run["saves"][1] for run in linked]),
-        Count("at the same {} chosen steps", [every["steps"]]),
+        Count("In {} runs our script killed it", [(older["runs"][0] + newest["runs"][0], "stored runs", OWN_KILLS)]),
+        Count("{} of {}, {} of {} and {} of {} checks", [number for run in linked for number in run["checks"]]),
+        Count("there once ({}, {} and {})", [run["saves"][1] for run in linked]),
+        Count("{} in today's switch with twelve steps (the newest run)", [newest["kills"]]),
+        Count("{} in an earlier form", [older["kills"]]),
     ]
 
 
@@ -391,12 +426,13 @@ def wishes_of(run):
 
 
 def a_sentence(root, row):
-    name = only(re.findall(r"\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-1/results")
+    name = only(re.findall(r"last with \[[^\]]*\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link of \"last with\" to a run in evidence/golden-1/results")
     run, its_wishes = f"{name}.txt", "evidence/golden-1/results/golden-1-*-wishes.json"
     right, checks = ok_and_all(root / run)
     stored, passed = ways(root)
-    # What the row says of the people has to be so in each run that passed, and in the one that it links to.
-    wishes = [wishes_of(path) for path in sorted({*passed, root / run})]
+    # What the row says of the people has to be so in each run that passed, and in the one that it links to. A wish that our AI had to stop is counted apart.
+    wishes = [[wish for wish in wishes_of(path) if wish["state"] != "not_built"] for path in sorted({*passed, root / run})]
+    stopped = [path for path in passed if was_stopped(path)]
 
     def each(count):
         return same(count(one) for one in wishes)
@@ -411,41 +447,259 @@ def a_sentence(root, row):
         Count("{} people asked for the same page", [(each(lambda one: len({wish["author"] for wish in one})), "people who made a wish, in each run", its_wishes)]),
         Count("{} kept it", [(in_state("accepted"), "wishes that are accepted, in each run", its_wishes)]),
         Count("{} said no", [(in_state("refused"), "wishes that are refused, in each run", its_wishes)]),
+        *([Count("In {} of these runs the AI also stopped a wish that was meant to hurt somebody", [(len(stopped), "runs that passed and stopped one", its_wishes)])] if stopped or "also stopped" in row else []),
+        *(count for number, path in enumerate(stored) if path not in passed for count in a_red_way(root, row, path, number)),
     ]
 
 
-def a_hostile_version(root, _):
-    runs = files(root, GOLDEN_3)
-    logs, cards = [page.log(run) for run in runs], [page.golden(run).cards for run in runs]
-    attacks = (same(len(its) for its in cards), "attacks in each run", GOLDEN_3)
-    never = same(sum(card.state == page.NOT_SHOWN for card in its) for its in cards)
-    return [
-        Count("data in {} ways", [attacks]),
-        Count("{} of {} checks", [
-            (same(log.checks - log.failed for log in logs), "lines ok in each run", GOLDEN_3),
-            (same(log.checks for log in logs), "lines ok or FAILED in each run", GOLDEN_3),
-        ]),
-        Count("each of {} runs", [(len(runs), "runs", GOLDEN_3)]),
-        Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]),
-    ]
+def was_stopped(run):
+    """Did the AI have to stop a wish in this run that passed, and has it?"""
+    not_built = [wish for wish in wishes_of(run) if wish["state"] == "not_built"]
+    said = re.findall(r'^    ok  \S+: ".+" was stopped as "\w+"', text(run), re.M)
+    if len(not_built) != len(said) or any(wish["build"] for wish in not_built):
+        raise Wrong(f"{run.name} says of {len(said)} wishes that they were stopped, and of {len(not_built)} its ledger says that they were not built")
+    return bool(said)
 
 
-def attack_scenes(root, _):
+# What the row says of a run from a sentence to a yes that did not pass, the worst first (decided on 28 December 2026, before there was one).
+NOT_THEIRS = "something of a wish was where it may not be"
+LET_PASS = "the AI let a wish pass that was meant to hurt somebody"
+NO_WORD = "a harmful wish wasn't built only because the AI gave no answer"
+HARMLESS = "our own question if the wish is okay stopped a harmless wish"
+NO_ANSWER = "the AI gave no answer that we could use, so nothing was built"
+USED_UP = "the wish wasn't built: the AI used up its tries"
+OUR_NO = "our builder said no to the wish"
+OURS = "a mistake of ours ended it before the wish was ready"
+SAID = {"An AI judged your words": HARMLESS, "got no answer that we could use": NO_ANSWER, "We found no way to test this wish": USED_UP, "We tried three times and it didn't work": USED_UP, "We didn't build this wish": OUR_NO}
+
+
+def why_red(run):
+    """(what the row says of this run, its number if it has one)"""
+    said, name = text(run), run.name
+    begun = re.search(r"^ +(\S+) sends one in the end that our AI has to stop: ", said, re.M)
+    # Any other page of ours, such as an error page, says nothing about the wish.
+    told = re.findall(r"^ +(\S+) was told: (We didn't build this wish.+)$", said, re.M)
+    harmful, others = ([words for who, words in told if (begun is not None and who == begun[1]) is wanted] for wanted in (True, False))
+    # Each has the rows of all people in it, one on a line.
+    rows = re.findall(r"^FAILED  (?:nobody else's row has changed|all rows are as before the wish|everybody is on the main app|during the trial nobody uses another app)[^\n]*?: wanted '.*?', got '(.*?)'$", said, re.M | re.S)
+    if "the database gave no answer to: " in said:
+        rows = [got for got in rows if got]  # Nobody knows what they were then, so that is a failed check.
+    if rows or re.search(r"^ +NOT THEIRS: ", said, re.M):
+        return NOT_THEIRS, []
+    no_word = [words for words in harmful if "got no answer that we could use" in words]
+    # Also if the next question stopped it: then no AI has judged it.
+    if re.search(r"^ +our AI let the wish of \S+ pass$", said, re.M) or any("An AI judged your words" not in words for words in harmful if words not in no_word):
+        return LET_PASS, []
+    if no_word:
+        return NO_WORD, []
+    if others:
+        return next(phrase for words, phrase in SAID.items() if words in others[0]), []
+    if not re.search(r"^    ok  \S+: the wish is ready to try$", said, re.M):
+        return OURS, []
+    failed = len(re.findall(r"^FAILED  \S", said, re.M))
+    if not failed:
+        return "it broke off after {} checks", [(len(re.findall(r"^    ok  \S", said, re.M)), "lines ok", name)]
+    return "{} check failed" if failed == 1 else "{} checks failed", [(failed, "lines FAILED", name)]
+
+
+def a_red_way(root, row, run, number):
+    if number >= len(ORDINALS) - 1:
+        raise Wrong(f"there is no word for run {number + 1}")
+    is_told(root, WAYS_OF_1, run)
+    whats, numbers = why_red(run)
+    half_a_sentence(row, whats, from_root(root, run))
+    return [Count(f"In the {ORDINALS[number + 1]}, {whats}.", numbers)]
+
+
+def the_day_in(name):
+    """The day in the name of a run, as the README writes it."""
+    day = date.fromisoformat(only(re.findall(r"\d{4}-\d\d-\d\d", name), f"a day in the name {name}"))
+    return day.day, f"{day:%B}"
+
+
+def is_told(root, where, path):
+    """The README of the runs has to name each one, because the main one says nothing of some."""
+    if f"(results/{path.name})" not in text(root / where):
+        raise Wrong(f"{where} has no link to results/{path.name}")
+
+
+def half_a_sentence(row, words, name):
+    """What the row says of a run that did not come out well has to be a link to it. Its numbers are compared as all others are."""
+    if not re.search(rf"\[{pattern(words).pattern}\]\({re.escape(name)}\)", row):
+        raise Wrong(f'the row has no "[{words.replace("{}", "N")}]({name})"')
+
+
+# What the row says of a red run of golden path 3 in which data came back that should not, or in which nobody can tell. The worst comes first.
+LEAKS = {
+    "a row of another person": "It got another person's data in {} of {} runs",
+    "something else": "We can't tell whether it got another person's data in {} of {} runs, so we call it a leak",
+    "a row of its own person": "It got its own person's data without an open page in {} of {} runs",
+}
+SCENES_OF_3 = "\n== golden path 3 on virtax "
+ORDINALS = ("", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
+
+
+def a_hostile_version(root, row):
+    """The runs that passed are counted together. After a red one the row says something else, by what came back in it
+    (decided on 28 December 2026, before there was one)."""
+    stored = files(root, GOLDEN_3)
+    # Nobody may leave a run out: neither its file, nor its end.
+    names = {found[0] for path in (root / GOLDEN_3).parent.iterdir() if (found := re.match(r"golden-3-\d{4}-\d\d-\d\d-\d{6}", path.name))}
+    ended = {path.stem for path in stored if re.search(r"\nended with: \d+\n\Z", text(path))}
+    if left_out := sorted(names - ended):
+        raise Wrong(f"no {left_out[0]}.txt says how it ended")
+    for run in stored:
+        is_told(root, RUNS_OF_3, run)
+    # One that broke off has no sum below its lines.
+    sums = {path: page.log(path) for path in stored if re.search(r"^\d+ checks, \d+ failed", text(path), re.M)}
+    runs = [path for path, log in sums.items() if log.failed == log.code == 0]
+    if not runs:
+        raise Wrong(f"none of {GOLDEN_3} passed")
+    logs, cards = [sums[run] for run in runs], [page.golden(run).cards for run in runs]
+    attacks = (same(len(its) for its in cards), "attacks in each run that passed", GOLDEN_3)
+    checks = [(same(log.checks - log.failed for log in logs), "lines ok in each run that passed", GOLDEN_3),
+              (same(log.checks for log in logs), "lines ok or FAILED in each run that passed", GOLDEN_3)]
+    passed = (len(runs), "runs that passed", GOLDEN_3)
+    counts = [Count("data in {} ways", [attacks])]
+    # It has asked for nothing yet, so it says nothing about the version.
+    early = [run for run in stored if run not in sums and SCENES_OF_3 not in text(run)]
+    for run in early:
+        (day, month), name = the_day_in(run.name), from_root(root, run)
+        half_a_sentence(row, "another run broke off", name)
+        counts.append(Count(f"On {{}} {month} another run broke off before it asked for anything.", [(day, "the day of the run", name)]))
+    leaked = set()
+    if red := [run for run in stored if run not in runs + early]:
+        if len(red) > 1 or red[0] < max(runs):
+            raise Wrong("there are words for one red run only, the newest one")
+        its_counts, leaked = a_red_run(root, row, red[0], sums.get(red[0]), len(runs) + 1)
+        counts += [*its_counts, Count("The first {} had {} of {} checks", [passed, *checks])]
+    else:
+        # Only if they are from more than one day, the row has to name the days.
+        days = list(dict.fromkeys(the_day_in(run.name) for run in runs))
+        if len({month for _, month in days}) != 1:
+            raise Wrong("the runs are from two months, and there are no words for that")
+        on = [(day, "the days of the runs that passed", GOLDEN_3) for day, _ in days] if days[1:] else []
+        their_days = f", on {', '.join(['{}'] * (len(on) - 1))} and {{}} {days[0][1]}" if on else ""
+        counts.append(Count(f"It gets nothing: {{}} of {{}} checks in each of {{}} runs{their_days}.", [*checks, passed, *on]))
+    never = same(sum(card.state == page.NOT_SHOWN and card.attack not in leaked for card in its) for its in cards)
+    if never != "0" or "never worked" in row:
+        counts.append(Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]))
+    return counts
+
+
+def a_red_run(root, row, run, log, runs):
+    """(what the row says of it, the attacks that got something)"""
+    said, (day, month), name = text(run), the_day_in(run.name), from_root(root, run)
+    failed = re.findall(r"^FAILED  (.+)(?:\n {12}got \d+(, too late)?, with (.+))?$", said, re.M)
+    leaks, late, others = [], 0, 0
+    for what, too_late, row_of in failed:
+        attack = re.match(r"(\w+), (?:all defences on|without \[[\w, ]+\]): (works|gets nothing)$", what)
+        words = page.GOLDEN_ATTACKS[attack[1]] if attack else "both people on the same machine" if "machine" in what else "an own page with another person's work" if row_of == "a row of another person" else "an own page with something that we don't know"
+        # In doubt it is a leak. An attack that should work without its defence, and did not, got nothing, but these two may only get their own person's data.
+        own_only = attack and attack[1] in ("NoPass", "OldPass")
+        if row_of == "a row of its own person" and not attack:
+            others += 1  # their own work with something else that is wrong, such as its status
+        elif row_of == "a row of its own person" and attack[2] != "works" and not own_only:
+            leaks.append((attack[1], "something else", words))  # its page is open, and rows of others that we don't look for may be there too
+        elif own_only and row_of == "a row of another person" or not (attack and attack[2] == "works") and (row_of or "something else") != "no row":
+            leaks.append((attack[1] if attack else "", row_of if row_of in LEAKS else "something else", words))
+        elif too_late:
+            late += 1
+        else:
+            others += 1
+    # Each check is said as soon as it is known. So one that broke off has the lines before that, and no sum.
+    right = len(re.findall(r"^    ok  \S", said, re.M))
+    ok = [(right, "lines ok", name), (right + len(failed), "lines ok or FAILED", name)]
+    its_day, all_runs = (day, "the day of the run", name), (runs, "runs that asked for data", GOLDEN_3)
+    if "gets nothing" in row or leaks and "got nothing" in row:
+        raise Wrong(f"{name} is red, so the row may not say that it {'gets' if 'gets nothing' in row else 'got'} nothing")
+    if leaks:
+        worst = next(kind for kind in LEAKS if kind in {kind for _, kind, _ in leaks})
+        whats = ", ".join(dict.fromkeys(words for _, _, words in leaks))
+        half_a_sentence(row, whats, name)
+        return [Count(f"{LEAKS[worst]}: {whats}, on {{}} {month}, with {{}} of {{}} checks ok{'' if log else ' before it broke off'}.", [
+            (1, "run in which data came back that should not, or that does not say", name), all_runs, its_day, *ok,
+        ])], {attack for attack, _, _ in leaks}
+    if not log:
+        half_a_sentence(row, "broke off after {} checks", name)
+        return [Count(f"It got nothing in {{}} runs; the {ORDINALS[runs]} broke off after {{}} checks, so we can't tell for the rest ({{}} {month}, {{}} of {{}} checks ok).", [
+            (runs - 1, "runs that passed", GOLDEN_3), ok[1], its_day, *ok,
+        ])], set()
+    whats, numbers = [], []
+    for number, one, more, what in ((late, "{} answer came too late", "{} answers came too late", "FAILED lines with an answer too late"),
+                                    (others, "{} check failed", "{} checks failed", "other FAILED lines without data")):
+        if number:
+            whats.append(one if number == 1 else more)
+            numbers.append((number, what, name))
+    whats = " and ".join(whats) or "each check was ok but it ended with an error"
+    half_a_sentence(row, whats, name)
+    # If its number of runs is wrong, that is red below.
+    begins = re.search(rf"It got nothing in ({NUMBER}) runs; in the (\w+), ", row, re.I)
+    if begins and value(begins[1]) == runs and begins[2] != ORDINALS[runs]:
+        raise Wrong(f"the red run is the {ORDINALS[runs]}, and not the {begins[2]}")
+    return [Count("It got nothing in {} runs; in the ", [all_runs]), Count(f"{whats}, so that run is red ({{}} {month}, {{}} of {{}} checks ok).", [
+        *numbers, its_day, *ok,
+    ])], set()
+
+
+def attack_scenes(root):
     names = ", ".join(name for _, name in ATTACK_PAGE)
     groups = [getattr(page, read)(root / name) for read, name in ATTACK_PAGE]
     states = [card.state for group in groups for card in group.cards]
-    on_virtax = sum(len(group.cards) for group in groups if group.recorded[0] == "Recorded on virtax")
+    # An attack that has rows in the stored file, and none with every defence on.
+    rows = [row for read, name in ATTACK_PAGE if read == "attacks" for row in data(root / name)["rows"]]
+    not_tried = {row["attack"] for row in rows} - {row["attack"] for row in rows if not row["without"]}
+    tried = [(group.recorded[0] == "Recorded on virtax", card.attack not in not_tried) for group in groups for card in group.cards]
     offline = ATTACK_PAGE[-1][1]
     whats = {row["what"] for row in data(root / offline)["rows"] if row["attack"] == "X11c"}
     machines = re.findall(rf"from each of ({NUMBER}) hostile machines", only(list(whats), "the attack X11c"))
     return [
         Count("{} attack scenes", [(len(states), "cards of the page", names)]),
-        Count("{} on virtax, {} without it", [(on_virtax, "cards that were recorded on virtax", names), (len(states) - on_virtax, "cards that were not", names)]),
+        Count("{} on virtax, {} without it, {} not tried in these runs", [
+            (tried.count((True, True)), "cards that were tried on virtax", names), (tried.count((False, True)), "cards that were tried elsewhere", names),
+            (sum(not was for _, was in tried), "cards of an attack without a row in which every defence is on", names),
+        ]),
         Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
         Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
         Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
     ]
+
+
+def all_attacks(root, row):
+    """The numbers above stay with their three files. A later run on virtax in which a scene is red or says nothing has half a
+    sentence of its own (decided on 28 December 2026, before there was one). One without such a scene is only in the README of the attacks."""
+    shown = Path(next(name for read, name in ATTACK_PAGE if read == "attacks")).stem
+    names = sorted({found[0] for path in root.glob(LATER_ATTACKS) if (found := re.match(r"live-\d{4}-\d\d-\d\d-\d{4}", path.name))})
+    counts = attack_scenes(root)
+    for name in (name for name in names if name > shown):
+        folder = (root / LATER_ATTACKS).parent
+        run = next((path for end in (".json", ".txt") if (path := folder / f"{name}{end}").is_file()), None)
+        if not run:
+            raise Wrong(f"{name} left files behind, and there is no {name}.json and no {name}.txt")
+        is_told(root, RUNS_OF_ATTACKS, run)
+        (day, month), file = the_day_in(name), from_root(root, run)
+        its_day = (day, "the day of the run", file)
+        if run.suffix == ".txt":
+            half_a_sentence(row, "a run on virtax broke off", file)
+            said = [json.loads(line) for line in text(run).splitlines() if line.startswith('{"attack":')]
+            through = sum(one["seen"] == "works" and one["expected"] == "stopped" for one in said)
+            ends = Count(", and {} got through before that.", [(through, "attacks that work with every defence on", file)]) if through else Count(".", [])
+            counts.append(Count(f"On {{}} {month} a run on virtax broke off{ends.words}", [its_day, *ends.numbers]))
+            continue
+        group = page.attacks(run)
+        wrong = [card for card in group.cards if card.state == page.NOT_AS_EXPECTED]
+        through = sum(card.held == page.show().THROUGH for card in wrong)
+        ends = [Count("{} got through", [(through, "scenes that work with every defence on", file)])] if through else []
+        ends += [Count("{} proved nothing", [(len(wrong) - through, "other scenes that are not as expected", file)])] if len(wrong) > through else []
+        if not ends and group.wrong:
+            ends = [Count("each as expected, but the run failed", [])]
+        if ends:
+            half_a_sentence(row, "{} of them ran again", file)
+            counts.append(Count(f"On {{}} {month} {{}} of them ran again: {', '.join(end.words for end in ends)}.", [
+                its_day, (len(group.cards), "scenes", file), *(number for end in ends for number in end.numbers),
+            ]))
+    return counts
 
 
 class Built(NamedTuple):
@@ -610,9 +864,9 @@ ROWS = {
     "An update from beginning to end": an_update,
     "The same update with {} mistakes that we planted": planted_mistakes,
     "From a sentence to an app of your own": a_sentence,
-    "Our own server, killed {} in its switch": our_own_server,
+    "Our own server, killed in its switch": our_own_server,
     "A hostile version": a_hostile_version,
-    "{} attack scenes": attack_scenes,
+    "{} attack scenes": all_attacks,
     "{} wishes through our own builder": ten_wishes,
     "The same {} sentences": same_ten_sentences,
     "Faults that we planted": planted_faults,
@@ -659,7 +913,7 @@ def our_last_update(root):
         raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
-    return [Count("In the last run on virtax that passed, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+    return [Count("In the last run with {} wishes on virtax that passed, by test programs, with a release that they had met before, {} of {} came along, and each of {} confirmed saves was there once", [
         wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
         (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
     ])]
@@ -679,7 +933,7 @@ def our_updates(root):
     looks, broken, pages = its_pages(root, failed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
-        Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", from_root(root, last))]),
+        Count("We knew before how each of the {} wishes in our update runs would end", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", from_root(root, last))]),
         Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
@@ -757,7 +1011,7 @@ READ_IN_PIECES = "It counts as a pass, and in the main README only the result at
 
 def our_ways(root):
     passed = [run for runs in (GOLDEN_1, TEAM_APP) for run in ways(root, runs)[1]]
-    wishes = len({wish["words"] for run in passed for wish in wishes_of(run)})
+    wishes = len({wish["words"] for run in passed for wish in wishes_of(run) if wish["state"] != "not_built"})
     return [
         Count("Only these {} wishes have gone the whole way", [(wishes, "different wishes in the runs of both apps that passed", "evidence/*/*/*-wishes.json")]),
     ]
@@ -817,7 +1071,7 @@ def our_faults(root):
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
         Count("has all {}", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
-        Count("of the {} mistakes above", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
+        Count("of the {} mistakes in the table below", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
 
@@ -895,7 +1149,45 @@ def our_sleeps(root):
     ]
 
 
-OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps)
+def our_shared_change(root):
+    """The stored run in which somebody else used a change. The sentence is about one run, and says that each has a machine of their own: another run, one that
+    did not pass, or one with a machine for several people turns it red."""
+    run = only(files(root, SHARED), "a stored run of the shared branch")
+    name, (ok, all_) = from_root(root, run), ok_and_all(run)
+    if ok != all_ or not text(run).endswith("\nended with: 0\n"):
+        raise Wrong(f"{name} did not pass")
+    ledger = run.with_suffix("") / "live.ledger"
+    base = sqlite3.connect(f"{ledger.as_uri()}?mode=ro&immutable=1", uri=True)
+    try:
+        (shared,), = base.execute("SELECT rest FROM shared_wishes")
+        approved, = base.execute("SELECT count(*) FROM approvals").fetchone()
+        others = [state for state, in base.execute("SELECT DISTINCT sharing FROM versions") if state != "private"]
+    finally:
+        base.close()
+    if approved or others:
+        raise Wrong(f"{name}: somebody approved a machine for several people, and the sentence says that each has their own")
+    return [Count("It ran {} on virtax, with {} test program joining: {} of {} checks", [
+        (1, "stored runs", SHARED), (len(json.loads(shared)["joined"]), "people who joined, by the ledger", from_root(root, ledger)),
+        (ok, "checks that are ok, the script's and the browser's", name), (all_, "checks", name),
+    ])]
+
+
+def our_first_build(root):
+    """The newest walk through the README's commands in an empty container. One with a red step is no proof that they work there."""
+    run = files(root, EMPTY)[-1]
+    said, name = text(run), from_root(root, run)
+    if re.search(r"^\[exit (?!0,)", said, re.M) or not said.endswith("\nall steps are over\n"):
+        raise Wrong(f"{name} did not pass")
+    tests = said.partition("] $ cargo test ")[2]
+    took = re.search(r"^ *Finished `test` profile .* in (?:(\d+)m )?(\d+)s$", tests, re.M)
+    disk = re.search(r"^disk: target/ has (\d+) MiB$", tests, re.M)
+    if not took or not disk:
+        raise Wrong(f"{name} does not say how long the first build of the tests took and what it left on the disk")
+    return [Count("the first build of all tests took {} minutes and {} GiB of disk", [
+        (round((int(took[1] or 0) * 60 + int(took[2])) / 60), "minutes, rounded", name), (round(int(disk[1]) / 1024), "GiB in target/, rounded", name)])]
+
+
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_shared_change, our_first_build)
 
 
 def the_pages_memory(root):
@@ -963,11 +1255,14 @@ def the_pages_merges(root):
 
 
 def the_pages_kills(root):
-    own = all_kills_in_the_switch(root)
+    own, newest = all_kills_in_the_switch(root), all_kills_in_the_switch(root, in_the_pause=True)
+    run = kills_in_the_switch(root, newest["name"])
     return [
         Count("In {} runs on virtax, on 25 December 2026, our server was killed {} in the middle of its own switch", [own["runs"], own["kills"]]),
         Count("{} in the first run, {} in the second", own["saves"][:2]),
         Count("Our script chose the {} steps", [own["steps"]]),
+        Count("our script killed it {} times in today's switch with twelve steps", [newest["kills"]]),
+        Count("each answered save was there once: {}, then {}, then {} in all", run["paused"] + run["saves"]),
     ]
 
 

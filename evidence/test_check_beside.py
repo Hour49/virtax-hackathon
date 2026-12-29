@@ -4,6 +4,7 @@ import functools
 import io
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
+    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -30,6 +31,8 @@ EXPECTED = "evidence/faults/EXPECTED-3.md"
 # It did not pass, and came after all that did.
 AFTER_THEM = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
+SHARED = "evidence/shared-branch/results/shared-branch-2026-12-28-204529"
+EMPTY = "evidence/empty-container/results/2026-12-28-154800.txt"
 
 
 def lines(said, title):
@@ -217,6 +220,17 @@ def in_each_look(when, what, change):
     return {HOME: text}
 
 
+def in_the_shared_ledger(*commands):
+    """The ledger of the shared run after these commands."""
+    base = sqlite3.connect(":memory:")
+    base.deserialize((ROOT / f"{SHARED}/live.ledger").read_bytes())
+    for command in commands:
+        if base.execute(command).rowcount < 1:
+            raise AssertionError(f"{command} changes nothing: change this test")
+    base.commit()
+    return {f"{SHARED}/live.ledger": base.serialize()}
+
+
 # The parts that turn red, one change in the raw files, and what the red lines are about.
 RAW = {
     "a container needs more": ([OUTSIDE, SITE], lambda: more_memory("containers-10"), "container"),
@@ -243,6 +257,8 @@ RAW = {
     "another wish in the second app's run that passed": ([OUTSIDE], lambda: with_json(f"{TEAM_APP_RUN}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), "different wishes"),
     "the second app's run did not pass": ([OUTSIDE], lambda: once(f"{TEAM_APP_RUN}.txt", "\nended with: 0\n", "\nended with: 1\n"), "different wishes"),
     "a save less after a kill of our server": ([SITE], a_save_less_after_the_second_kill, "after going forward"),
+    "a save less at the end of the newest run with kills": ([SITE], lambda: a_save_less_at_the_end(IN_THE_PAUSE), "after going forward"),
+    "a kill and its moment less in the newest run with kills": ([SITE], lambda: a_moment_less(IN_THE_PAUSE), "ended by kill -9"),
     "both kills of our server at one step": ([SITE], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), "held the database"),
     "a kill of our server less": ([SITE], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), "ended by kill -9"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),
@@ -260,7 +276,18 @@ RAW = {
     "the storage came back": ([OUTSIDE, SITE], lambda: in_each_look("all four are back", "stored", -(768 * 2**20)), "some of the storage came back"),
     "one machine did not sleep": ([OUTSIDE, SITE], lambda: once(HOME, "virtax's list: wanted and got 'parent-1=hibernated", "virtax's list: wanted and got 'parent-1=running"), "these machines slept"),
     "one person did not find their save": ([OUTSIDE, SITE], lambda: once(HOME, "    ok  pupil-3 finds their wish and their save, back again", "FAILED  pupil-3 finds their wish and their save, back again"), "did not pass"),
+    "the first build took longer": ([OUTSIDE], lambda: once(EMPTY, "target(s) in 2m 59s", "target(s) in 4m 59s"), "minutes, rounded"),
+    "the first build left more on the disk": ([OUTSIDE], lambda: once(EMPTY, "has 14462 MiB", "has 55296 MiB"), "GiB in target/, rounded"),
+    "a command failed in the empty container": ([OUTSIDE], lambda: once(EMPTY, "[exit 0, 347 s]", "[exit 101, 347 s]"), "did not pass"),
     "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
+    "a second shared run": ([OUTSIDE], lambda: {f"{SHARED.replace('204529', '224529')}.txt": read(f"{SHARED}.txt")}, "stored run of the shared branch"),
+    "the shared run did not pass": ([OUTSIDE], lambda: once(f"{SHARED}.txt", "\nended with: 0\n", "\nended with: 1\n"), "did not pass"),
+    "a check of the shared run failed": ([OUTSIDE], lambda: once(f"{SHARED}.txt", "    ok  rule 4: no machine is shared", "FAILED  rule 4: no machine is shared"), "shared-branch"),
+    "nobody joined": ([OUTSIDE], lambda: in_the_shared_ledger("""UPDATE shared_wishes SET rest = json_set(rest, '$.joined', json('[]'))"""), "people who joined"),
+    "a second one joined": ([OUTSIDE], lambda: in_the_shared_ledger("""UPDATE shared_wishes SET rest = json_insert(rest, '$.joined[#]', 'parent-9')"""), "people who joined"),
+    "a machine for several people was approved": ([OUTSIDE], lambda: in_the_shared_ledger("INSERT INTO approvals VALUES (1, 'b', 'teacher-2', 1, NULL, '{}')"), "machine for several people"),
+    "a version is there for several people": ([OUTSIDE], lambda: in_the_shared_ledger("UPDATE versions SET sharing = 'shared'"), "machine for several people"),
+    "the ledger of the shared run is gone": ([OUTSIDE], lambda: {f"{SHARED}/live.ledger": None}, "unable to open"),
     "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }
 
@@ -493,14 +520,16 @@ class TheBuiltPage(unittest.TestCase):
     def test_a_page_that_is_older_than_the_last_run_is_red(self):
         """On 24 December it said two of two for hours, and the README three of three."""
         runs = sentence_runs()
+        numbers = "zero one two three four five six seven eight nine ten".split()
+        before, now = numbers[len(runs) - 1], numbers[len(runs)]
         older = build({f"{runs[-1]}.txt": None})
-        self.assertIn("in three of three runs", older)
+        self.assertIn(f"in {before} of {before} runs", older)
         code, said = check_page(older)
         self.assertEqual(code, 1, said)
         found = red(said, BUILT)
-        self.assertEqual((found[0][2], found[0][3]), ("three", "four"), said)
-        self.assertIn("three of three runs", found[0][4])
-        self.assertIn("four of four runs", found[0][4])
+        self.assertEqual((found[0][2], found[0][3]), (before, now), said)
+        self.assertIn(f"{before} of {before} runs", found[0][4])
+        self.assertIn(f"{now} of {now} runs", found[0][4])
 
     def test_each_changed_count_is_red(self):
         page = built()

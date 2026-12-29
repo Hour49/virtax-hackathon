@@ -48,6 +48,7 @@ async fn the_wishes_that_we_wrote_by_hand_go_through() {
         let wrong =
             "CHANGE 1\nFILE public/app.css\nSEARCH\n/* Tokens */\nREPLACE\n/* None */\nEND\nDONE\n";
         let answers = vec![
+            Recording::okay(),
             Recording::new("app-wish-check", &check),
             Recording::new("app-wish-code", wrong),
             Recording::new("app-wish-code", &change).on_try(2),

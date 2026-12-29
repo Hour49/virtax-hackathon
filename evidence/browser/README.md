@@ -1,6 +1,6 @@
 # What a hostile page can do in a real browser
 
-`npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
+`npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`; if one does not start on a bare Linux, also `npx playwright-core install-deps chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
 
 The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. For `npm test` it is told that the app has scripts. For the class app it runs none, and then most of these ways would not even begin. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
 
@@ -17,6 +17,11 @@ version, of a trial, of the normal app, of another browser, and a made-up name. 
 `npm run starting` shows what a person sees while their machine **still starts**: the page in the frame comes back to the app by itself, and the answer to a form stays, with what was typed.
 
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
+It goes the way without scripts.
+
+`npm run widget` asks, tries, keeps and refuses a wish through the widget (spec 12), at 1280, 390 and 360 px, with the keyboard, without motion and without scripts, and points at a place in the app. One story lets another person use a kept change (spec 13), with its pages on `manage`. The whole program is real, with fakes for virtax, the databases and the AI. `node widget.js firefox` takes one browser.
+
+`npm run point` is the trial of spec 12, part 2b: can somebody click on a place in the app, although no page in a frame has a script? Our page, our server and the app are stand-ins. On 28 December 2026 all 21 rows were as expected in Chromium 159 and in Firefox 159 (one run each on one computer, at 18:38). What it printed is in [point-2026-12-28.txt](point-2026-12-28.txt).
 
 `npm run end-it` ends our server on the page of `evidence/end-it` (spec 09, "End our server"): the first click, every place with the rule and without it, the keyboard, no network, and
 an engine that does not start. It builds the page first, or takes a folder: `npm run end-it -- FOLDER`. `BROWSERS=chromium` takes one browser. Its pictures go into `scratch/`.

@@ -30,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
-use yours_core::ids::{FormId, ReleaseId, RequestId};
+use yours_core::ids::{FormId, PersonId, ReleaseId, RequestId};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
@@ -38,6 +38,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
@@ -161,6 +162,8 @@ pub enum OurPage {
     NotInATrial { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
+    /// In the frame in which somebody points at a place: only the known names are places, and nothing else is there.
+    NoSuchPlace,
 }
 
 /// The fields of a save, in order and without our form ID. Every page of ours that stands in place of a
@@ -195,6 +198,7 @@ impl OurPage {
             | Self::AfterUpdate { .. }
             | Self::GivenBack { .. }
             | Self::NotInATrial { .. } => 409,
+            Self::NoSuchPlace => 404,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::NotOpen | Self::SignedOut { .. } => 403,
@@ -210,6 +214,9 @@ pub trait OurPages: Send + Sync {
     fn html(&self, page: &OurPage) -> Vec<u8>;
 }
 
+pub use request::NoPage;
+pub use views::PointedAt;
+
 /// What our page wants to show in its frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Show {
@@ -219,6 +226,18 @@ pub enum Show {
     Trial,
     /// On `app`: the main app, although the person has a version. It is the way out of a broken one.
     NormalApp,
+}
+
+/// What an open view shows, for the panel beside its frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InFrame {
+    pub show: Show,
+    /// What the person uses or tries.
+    pub version: AppVersion,
+    /// What answers. It is the normal app if that version can't start.
+    pub displayed: AppVersion,
+    /// The app itself has shown a page there. Until its machine is there, the frame has a page of ours.
+    pub has_shown: bool,
 }
 
 /// A new view: one session, person, version and epoch on a random address of its own.
@@ -233,8 +252,12 @@ pub struct View {
     /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
     /// of a version that cannot start.
     pub words: Option<WishWords>,
+    /// Whose wish that is, if it is somebody else's (spec 13).
+    pub made_by: Option<PersonId>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
+    /// The address of the second frame, in which somebody can point at a place. `None` on `try`: the wish is made already.
+    pub point: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

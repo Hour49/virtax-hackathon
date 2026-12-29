@@ -265,6 +265,7 @@ impl Router {
                 | OurPage::Updating { .. }
                 | OurPage::Failed { .. }
                 | OurPage::SlowData { .. }
+                | OurPage::NoSuchPlace
                 | OurPage::GivenBack { .. } => OurPage::TooLarge,
             };
             html = self.outside.pages.html(&page);

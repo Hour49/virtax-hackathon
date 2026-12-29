@@ -9,7 +9,6 @@
   font-family: var(--words);
   color: var(--on-sky);
 }
-.wt-above,
 .wt-earth {
   position: absolute;
   left: 0;
@@ -25,95 +24,13 @@
   /* the cut edge of the ground */
   border-top: 8px solid var(--earth-3);
 }
-.wt-earth svg,
-.wt-above svg {
+.wt-earth svg {
   position: absolute;
   left: 0;
   top: 0;
 }
 .wt-earth svg text {
   font-family: var(--words);
-}
-/* a wish, as its person wrote it */
-.wt-strip {
-  position: absolute;
-  top: 200px;
-  width: 340px;
-  padding: 14px 20px 16px;
-  font-family: var(--strip);
-  font-size: 31px;
-  line-height: 1.14;
-  color: var(--on-sky);
-  border-radius: 4px;
-  box-shadow: 0 6px 0 rgba(27, 35, 64, 0.16);
-}
-/* a browser window with a real page */
-.wt-win {
-  position: absolute;
-  top: 390px;
-  width: 392px;
-  height: 528px;
-  border: 3px solid var(--on-sky);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #fff;
-  z-index: 3;
-}
-.wt-win i {
-  display: block;
-  height: 12px;
-  border-bottom: 3px solid var(--on-sky);
-}
-.wt-win img {
-  display: block;
-  width: 386px;
-}
-/* an app's machine: a rounded square in the colour of whose it is, with its page in it */
-.wt-m {
-  position: absolute;
-  width: 216px;
-  height: 216px;
-  padding: 12px 12px 0;
-  border-radius: 34px;
-  z-index: 2;
-}
-.wt-m div {
-  height: 150px;
-  border-radius: 24px 24px 6px 6px;
-  overflow: hidden;
-  background: #fff;
-}
-.wt-m img {
-  display: block;
-  width: 192px;
-}
-.wt-m b {
-  display: block;
-  height: 54px;
-  line-height: 50px;
-  text-align: center;
-  font-size: 25px;
-  font-weight: 700;
-  color: var(--on-sky);
-}
-/* the one line of words of a shot */
-.wt-line {
-  position: absolute;
-  font-size: 96px;
-  font-weight: 700;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-}
-.wt-line small {
-  display: block;
-  margin-top: 18px;
-  font-size: 34px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--on-earth-quiet);
-}
-.wt-above .wt-line small {
-  color: var(--on-sky-quiet);
 }
 /* what is said, for those who watch without sound */
 .wt-sub {
@@ -214,21 +131,165 @@
   line-height: 1.25;
   color: var(--on-earth-quiet);
 }
-/* a small machine with its page: a fork that is made for a test */
-.wt-fork {
+
+/* Where we are: the phases of a wish or of an update in one row, in the strip of sky above the ground of "Behind it".
+   The one that is on now is full and has a bar in the wish's colour under it (WT.phases). */
+.wt-phases {
   position: absolute;
-  width: 208px;
-  height: 148px;
-  padding: 8px;
-  border-radius: 22px;
+  left: 56px;
+  top: 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 38px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--on-sky);
+  white-space: nowrap;
+  z-index: 9;
 }
-.wt-fork div {
-  height: 132px;
-  border-radius: 15px;
+.wt-phases b {
+  font-weight: 500;
+  color: var(--on-sky-quiet);
+  margin-right: 6px;
+}
+.wt-phases span {
+  position: relative;
+  padding-bottom: 8px;
+}
+.wt-phases span i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--mira);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.wt-earth .wt-phases {
+  color: var(--on-earth);
+}
+.wt-earth .wt-phases b {
+  color: var(--on-earth-quiet);
+}
+/* the same row as a list, beside the one diagram: the phase that is on now is found at a glance */
+.wt-phases.column {
+  left: 1440px;
+  top: 318px;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  font-size: 46px;
+  color: var(--on-earth);
+}
+.wt-phases.column b {
+  margin: 0 0 6px;
+  font-size: 30px;
+  color: var(--on-earth-quiet);
+}
+
+/* The world of the one tree and the one diagram: one picture, 1920 wide and 1770 high, with its ground line at 940.
+   "What you see" looks at it from above the ground, as it is. "Behind it" looks from below (class down): the
+   ground line is then at 250, and of the tree only the foot of its trunk is left in the sky. The tree stands at
+   the right, the app's window at the left, and the diagram lies with its own ground line on the world's. */
+.wt-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1770px;
+}
+.wt-world.down {
+  transform: translateY(-690px);
+}
+.wt-ground {
+  position: absolute;
+  left: 0;
+  top: 940px;
+  width: 1920px;
+  height: 830px;
+  background: var(--earth);
+}
+/* the cut edge of the ground, over whatever crosses it */
+.wt-edge {
+  position: absolute;
+  left: 0;
+  top: 940px;
+  width: 1920px;
+  height: 8px;
+  background: var(--earth-3);
+  z-index: 4;
+}
+/* vx-look's one tree (assets/one-tree.js, 800 by 680), 1.4 times: its words are 28 px and more */
+.wt-tree {
+  position: absolute;
+  left: 800px;
+  top: -12px;
+  width: 1120px;
+  height: 952px;
+  z-index: 3;
+}
+/* vx-look's one diagram (assets/one-diagram.js, 900 by 640), 1.5 times: its words are 28 px and more */
+.wt-diagram {
+  position: absolute;
+  left: 0;
+  top: 688px;
+  width: 1350px;
+  height: 960px;
+  z-index: 1;
+}
+.wt-diagram.over {
+  z-index: 2;
+}
+.wt-tree text,
+.wt-diagram text {
+  font-family: var(--words);
+}
+/* the app's window beside the tree: a take's window, small */
+.wt-app {
+  position: absolute;
+  left: 40px;
+  top: 270px;
+  width: 740px;
+  height: 416px;
+  border-radius: 10px;
   overflow: hidden;
-  background: #fff;
+  background: #f4f7f8;
+  box-shadow: 0 0 0 3px var(--on-sky);
+  z-index: 2;
 }
-.wt-fork img {
+.wt-app img {
   display: block;
-  width: 192px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* a line of origin that needs two lines: it begins higher and is a little smaller, and ends before the view's name */
+.wt-origin.two {
+  top: 1014px;
+  width: 1560px;
+  font-size: 22px;
+  line-height: 1.24;
+}
+/* When the camera moves between the two views, the world is seen through this window, which ends at the lower
+   strip: nothing of the world passes behind the subtitle. The strip itself stands still. */
+.wt-look {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 948px;
+  overflow: hidden;
+}
+.wt-under {
+  position: absolute;
+  left: 0;
+  top: 948px;
+  width: 1920px;
+  height: 132px;
+  background: var(--earth);
+  z-index: 5;
 }

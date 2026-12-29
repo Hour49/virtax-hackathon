@@ -39,7 +39,7 @@ impl Frame {
     }
 
     /// The name of a test person. Anybody else is shown by their ID.
-    pub(super) fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
+    pub fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
         let mut people = self.settings.people.iter();
         let known = people.find(|one| one.id == *person);
         known.map_or(person.as_str(), |one| &one.name)
@@ -61,7 +61,7 @@ impl Frame {
             && field(request.body(), FORM_ID).is_some_and(|sent| sent == id)
     }
 
-    pub(super) fn wrong_form(&self) -> Box<Answer> {
+    pub fn wrong_form(&self) -> Box<Answer> {
         self.says(
             StatusCode::FORBIDDEN,
             "That did not work",
@@ -106,6 +106,7 @@ impl Frame {
             title: "Sign in",
             body,
             frames: None,
+            script: None,
         };
         let mut answer = self.page_with(&page, PEOPLE);
         if known.is_none() {
@@ -262,6 +263,7 @@ impl Frame {
             title: "You are signed out",
             body,
             frames: None,
+            script: None,
         });
         set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
         Ok(answer)

@@ -30,7 +30,7 @@ use yours_core::ports::live::{
 use yours_core::ports::platform::PlatformError;
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord, WishState};
 use yours_testkit::orders::Turns;
@@ -249,6 +249,7 @@ impl<T: Ledger> Ledger for Through<T> {
         shared_wishes() -> Vec<SharedWish>, LedgerError;
         set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
         add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
+        change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> (), LedgerError;
         save_version(version: &'a VersionRecord) -> (), LedgerError;
         save_update(update: &'a UpdateRecord) -> (), LedgerError;
         replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;

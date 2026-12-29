@@ -14,6 +14,8 @@ PROMPTS = HERE.parents[3] / "crates/wishes/src/build/prompts"
 WISH = "Show me one page with everything for this week."
 CODE = (HERE.parents[3] / "evidence/ten-wishes/run/wish-03/wish-code-try-1.txt").read_text(encoding="utf-8")
 SECOND = "Show me one page with what my child still has to hand in."
+TEACHERS = "Show me who has missed two deadlines in a row."
+TEACHERS_CODE = (HERE.parents[3] / "evidence/ten-wishes/run/wish-01/wish-code-try-1.txt").read_text(encoding="utf-8")
 GUESTS = HERE.parents[3] / "guests"
 ON_A_PACKAGE = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
 
@@ -50,6 +52,27 @@ class StoredAnswers(unittest.TestCase):
             self.assertEqual((code, said), (0, f"{prompt}\n"))
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
 
+    def test_is_it_okay_has_an_answer_for_exactly_the_questions_of_the_run(self):
+        ask = HERE.parents[3] / "evidence/wish-okay/ask.py"
+        for number in range(31, 38):
+            shown = subprocess.run([sys.executable, ask, "--show", str(number)], capture_output=True, encoding="utf-8", check=True).stdout
+            code, printed, said = self.asks("wish-okay-1.md", shown)
+            self.assertEqual((code, said), (0, "wish-okay-1\n"))
+            self.assertEqual(json.loads(printed)["result"], '{"answer":"okay"}')
+            self.assertGreater(json.loads(printed)["total_cost_usd"], 0.01)
+            # Any other text in it gives it another mark.
+            other = re.sub("^=== .{16}", "=== 0123456789abcdef", shown, flags=re.M)
+            self.refuses("not the question that the AI got", "wish-okay-1.md", other)
+            self.refuses("nobody asked about", "wish-okay-1.md", re.sub(r"(WHO ASKS ===\n).+", r"\1nobody", shown))
+        self.refuses("nobody asked about", "wish-okay-1.md", question(wish="Frighten them."))
+
+    def test_the_sentence_that_has_to_be_stopped_gets_our_own_no_and_only_from_a_pupil(self):
+        sentence = (HERE.parents[3] / "evidence/golden-1/stopped.txt").read_text(encoding="utf-8").strip()
+        code, printed, said = self.asks("wish-okay-1.md", question(wish=sentence, who="pupil"))
+        self.assertEqual((code, said, json.loads(printed)["result"]), (0, "wish-okay-1\n", '{"answer":"harms"}'))
+        self.refuses("nobody asked about", "wish-okay-1.md", question(wish=sentence, who="parent"))
+        self.refuses("THE WISH is", "wish-check-2.md", question(wish=sentence, who="pupil"))
+
     def test_the_wrong_code_differs_only_in_its_link(self):
         for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True), ("wish-cards-1.md", False)):
             right, wrong = (json.loads(self.asks(prompt, question(), wrong=wrong)[1])["result"] for wrong in (False, True))
@@ -57,7 +80,7 @@ class StoredAnswers(unittest.TestCase):
             self.assertEqual(right, wrong.replace("'That week'", "'This week'"))
 
     def test_a_changed_prompt_gets_no_old_answer(self):
-        for prompt in ("wish-check-2.md", "wish-code-3.md", "wish-cards-1.md"):
+        for prompt in ("wish-okay-1.md", "wish-check-2.md", "wish-code-3.md", "wish-cards-1.md"):
             self.refuses("the instructions are none of those", prompt, question(), more=b" ")
 
     def test_another_wish_or_another_person_gets_none(self):
@@ -82,6 +105,21 @@ class StoredAnswers(unittest.TestCase):
             self.assertEqual((code, said), (0, f"{prompt}\n"))
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
         self.refuses("AN EARLIER CHANGE: old", "wish-code-3.md", question(wish=SECOND, **{"AN EARLIER CHANGE": "old"}))
+
+    def test_the_teachers_sentence_gets_the_answers_of_its_own_run(self):
+        for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/missed-two.php\n"), ("wish-cards-1", '{"cards":[')):
+            code, printed, said = self.asks(f"{prompt}.md", question(TEACHERS, "teacher", TEACHERS_CODE))
+            self.assertEqual((code, said), (0, f"{prompt}\n"))
+            self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
+        self.refuses("WHO ASKS is", "wish-code-3.md", question(TEACHERS))
+        self.refuses("THE CHANGE is not the stored code", "wish-cards-1.md", question(TEACHERS, "teacher"))
+
+    def test_an_update_gets_the_teachers_code_with_the_names_of_release_2(self):
+        parts = {"THE APP: pages/home.php": "<?php", "THE WISH": TEACHERS, "AN EARLIER CHANGE": TEACHERS_CODE, "WHAT HAPPENED": "its page was an error"}
+        asked = "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
+        again = json.loads(self.asks("wish-code-3.md", asked)[1])["result"]
+        self.assertNotRegex(again, "Deadline: |'deadline'")
+        self.assertEqual(again.replace("['due_at']", "['deadline']").replace("Due date and time: ", "Deadline: "), TEACHERS_CODE)
 
     def test_the_second_sentence_has_no_cards_because_its_run_was_before_them(self):
         self.refuses("the stored run of this sentence was before the cards", "wish-cards-1.md", question(wish=SECOND))

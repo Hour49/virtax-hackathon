@@ -60,7 +60,7 @@ export class Room {
       const side = twins.length > 1 ? (newer ? l.liveW * 0.13 : -l.liveW * 0.13) : 0, k = ease(clamp((out - 0.06) / 0.94)), comes = from && from.whose === q.whose && a.out === 0 && (twins.length < 2 || newer) ? from.at : null
       let x = slot.x + side, y = slot.y + side * 0.5, w = l.liveW, show = seen
       if (comes) { x = lerp(comes.x + comes.w / 2, x, k); y = lerp(comes.y + comes.h * 0.55, y, k); w = lerp(comes.h * 0.8, w, k); show = clamp(out * 6) }
-      this.#app(key, q, x, y, w, picture, here, show * light(q.whose, dimLive), who === 'everyone' ? (l.wide ? 'the app for all' : 'for all') : NAMES[who], tests > 0.5 || !l.wide ? '' : a.out > 0 ? 'being removed' : `release ${release}`, WHOSE[q.whose], a, l, all.length, [])
+      this.#app(key, q, x, y, w, picture, here, show * light(q.whose, dimLive), who === 'everyone' ? (l.wide ? 'the app for all' : 'for all') : NAMES[who], tests > 0.5 || !l.wide ? '' : a.out > 0 ? 'being removed' : run === 'wish' ? '' : release === 1 ? 'the old app' : 'the new app', WHOSE[q.whose], a, l, all.length, [])
       if (!comes || out > 0.9 || out < 0.02) roots.live.set(who, { x: slot.x, y: slot.y, w: l.liveW, whose: q.whose, here: Math.max(here, roots.live.get(who)?.here ?? 0), dim: dimLive })
     }
     // The snapshot is there from the copy on until the update clears up.

@@ -10,6 +10,15 @@
 # the owner begins release 2. Twice, with everything new: with the stored version of the wish, which has to be built again
 # because release 2 has renamed what it reads, and with one that collides with release 2 and that nobody can build again. It needs `npm ci --ignore-scripts` in evidence/browser.
 #
+# `whole-wish.sh film` is the rehearsal of evidence/golden-1/live.sh with WISHER=teacher-1, UPDATE=yes and FILM=yes: one wish, of the teacher, whose tab is
+# filmed from the empty page until she has opened the app after release 2. Its stored answers are those to wish 1 of evidence/ten-wishes. It also needs `npm ci --ignore-scripts`.
+#
+# `whole-wish.sh people` is the rehearsal of evidence/golden-1/live.sh as it is without any setting: the people of that run in Chromium, and in the end
+# the wish that has to be stopped (spec 11). The "no" to it is an answer that we wrote ourselves. It needs `npm ci --ignore-scripts` too.
+#
+# `whole-wish.sh shared` is the rehearsal of evidence/golden-1/live.sh with SHARED=yes: one parent keeps a wish, the owner opens it to others, the other
+# parent keeps it too, and then the owner takes it back (spec 13). The three checks that ask virtax itself are left out, and it says so. It needs `npm ci --ignore-scripts` too.
+#
 # `whole-wish.sh package` starts the same `control` with the app of guests/team-app and its package (spec 10), in place of
 # the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
@@ -34,7 +43,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | package-people | package-update | many]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1film) CASES=film ;; 1people) CASES=class ;; 1shared) CASES=shared ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | film | people | shared | package | package-people | package-update | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -74,7 +83,7 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
 NEXT_APP=
-case $first in package | people | many) APP=guests/team-app ;; next) APP=guests/team-app NEXT_APP=guests/team-app-v2 ;; comes) APP=guests/class-app NEXT_APP=guests/class-app-v2 ;; *) APP=guests/class-app ;; esac
+case $first in package | people | many) APP=guests/team-app ;; next) APP=guests/team-app NEXT_APP=guests/team-app-v2 ;; comes | film) APP=guests/class-app NEXT_APP=guests/class-app-v2 ;; *) APP=guests/class-app ;; esac
 docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
@@ -104,7 +113,7 @@ export CONTROL_CLAUDE_ADDRESS=nobody@example.test
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
-wish() { # CASE TEST. For `update` and `package-people` no test: the program of the live run
+wish() { # CASE TEST. For `update`, `film`, `people`, `shared` and `package-people` no test: the program of the live run
     local its=$work/$1 code=0
     part="the $1 answers"
     echo "== $part"
@@ -131,7 +140,7 @@ wish() { # CASE TEST. For `update` and `package-people` no test: the program of 
     [ "$first" != many ] || { cap=40000000; at_once=4; longest=2400; }
     jq --arg its "$its" --argjson cap "$cap" --argjson at_once "$at_once" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
-        --arg owner "${VX_WISH_NEXT_APP:+$OWNER}" --argjson package "$PACKAGES" \
+        --arg owner "$([ -z "$VX_WISH_NEXT_APP" ] && [ "$first" != shared ] || echo "$OWNER")" --argjson package "$PACKAGES" \
         '.ledger_file = $its + "/ledger.sqlite" | .releases = $releases
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
@@ -140,14 +149,18 @@ wish() { # CASE TEST. For `update` and `package-people` no test: the program of 
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: $cap, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
-    case $first in comes | people) # for the program of the live run: the system chooses its two ports
+    case $first in comes | film | class | shared | people) # for the program of the live run: the system chooses its two ports
         jq '.public_address = "127.0.0.1:0" | .data_address = "127.0.0.1:0"' "$its/live.json" >"$its/free.json"
         mv "$its/free.json" "$its/live.json" ;;
     esac
-    if [ "$first" = comes ]; then
+    if [ "$first" = comes ] || [ "$first" = film ]; then
         "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$live_program" "$updater" &
     elif [ "$first" = people ]; then
-        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$live_program" &
+        "$ROOT/evidence/golden-1/rehearse-people.sh" team-app "$its" "$live_program" &
+    elif [ "$first" = shared ]; then
+        SHARED=yes "$ROOT/evidence/golden-1/rehearse-people.sh" class-app "$its" "$live_program" &
+    elif [ "$first" = class ]; then
+        "$ROOT/evidence/golden-1/rehearse-people.sh" class-app "$its" "$live_program" &
     else
         CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
@@ -162,14 +175,14 @@ example() { # NAME: its path
         jq -r --arg name "$1" 'select(.reason == "compiler-artifact" and .target.name == $name and .executable).executable')
     [ -x "$path" ] && echo "$path"
 }
-case $first in comes | people) live_program=$(example golden-1-live) ;; esac
-if [ "$first" = comes ]; then
+case $first in comes | film | class | shared | people) live_program=$(example golden-1-live) ;; esac
+if [ "$first" = comes ] || [ "$first" = film ]; then
     updater=$(example golden-2-live)
     for case in $CASES; do wish "$case"; done
     exit
 fi
-if [ "$first" = people ]; then
-    wish people
+if [ "$first" = people ] || [ "$first" = class ] || [ "$first" = shared ]; then
+    wish "$first"
     exit
 fi
 if [ "$first" = package ]; then

@@ -208,7 +208,7 @@ class Attacks(unittest.TestCase):
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
 
     def test_it_says_at_the_top_how_many_attacks_were_not_tried(self):
-        for made, says in ((everything(), "One attack was not tried."), (Made("--attacks", ON_VIRTAX), "")):
+        for made, says in ((everything(), "One attack was not tried in these runs."), (Made("--attacks", ON_VIRTAX), "")):
             lead = next(e for e in made.page.tags("p") if e.attributes.get("class") == "lead").text
             with self.subTest(says=says):
                 self.assertIn(says, lead)
@@ -217,8 +217,9 @@ class Attacks(unittest.TestCase):
     def test_it_says_that_x10_works_in_a_machine_that_people_share(self):
         note = everything().page.one("data-note", "shared").text
         self.assertIn("X10", note)
-        # Nobody can share a version yet, so the page may not sound as if it were open.
-        self.assertIn("sharing will need a review first. It is not open yet.", note)
+        # A branch can be shared, and a machine never is (docs/specs/13-shared-branch.md).
+        self.assertIn("whoever uses another person's change gets a machine of their own.", note)
+        self.assertNotIn("not open yet", note)
         only_virtax = Made("--attacks", ON_VIRTAX)
         self.assertEqual(only_virtax.page.marked("data-note", "shared"), [])
 
@@ -433,7 +434,7 @@ class Kills(unittest.TestCase):
         text = page.one("data-part", "kills").text
         self.assertIn("A test program with the same code moved everybody", text)
         self.assertIn("does not show a pause that our switch has since then", text)
-        self.assertIn("Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them", text)
+        self.assertIn("On 28 December 2026 our script killed the real server on virtax in that pause, just before the backup was asked for. We chose that moment, and the script had stopped the server first. No AI took part. Each answered save was there once", text)
         self.assertNotIn("made without a run", text)
         self.assertNotIn("our controller", page.one("data-count", "kills").text)
 

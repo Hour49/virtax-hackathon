@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# What kill-switch-live.sh does differently at its second kill when it is filmed. Source it after take-hooks.sh and kill.sh.
+# What kill-switch-live.sh does differently at its last kill when it is filmed. Source it after take-hooks.sh and kill.sh.
 #
 # TAKE_FACTS is an empty folder that the run shares with demo/record/kill-take.sh, and nothing else joins the two. A take that
 # gives up or is too slow does not end the run: the script kills and starts by itself then, and the check of the film is red.

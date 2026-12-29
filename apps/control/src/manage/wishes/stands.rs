@@ -36,6 +36,8 @@ pub struct Answers {
     pub waits: bool,
     /// How many wishes of other people come first.
     pub before: usize,
+    /// `false`: a wish from before that question, or nobody could say.
+    pub asks_if_okay: bool,
 }
 
 /// `Builder::look`, without what no page needs.
@@ -62,6 +64,7 @@ impl From<Result<Look, NotYet>> for Built {
                 since,
                 doing,
                 try_number,
+                asks_if_okay: _,
             }) => Self::Working {
                 since,
                 doing,
@@ -119,6 +122,8 @@ pub enum Now {
         since: Option<Time>,
         at: At,
         try_number: u8,
+        /// `false`: nobody has judged the words, so the page doesn't say so.
+        asks_if_okay: bool,
     },
     /// Our own side is in trouble, and we go on by ourselves.
     Waits {
@@ -170,6 +175,7 @@ impl Now {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum At {
+    AsksIfOkay,
     WritesTest,
     WritesCode,
     RunsTest,
@@ -476,7 +482,7 @@ impl Facts {
 
     /// Does it work with the live release? `Trials::go_to` refuses every other one, and `may_return` doesn't
     /// look at it: an old version keeps its build as long as another app is built on it.
-    fn works_now(&self, version: &VersionRecord) -> bool {
+    pub(super) fn works_now(&self, version: &VersionRecord) -> bool {
         let mut updates = self.updates.iter().rev();
         let last = updates.find(|update| update.state == UpdateState::Done);
         // Before the first update there is only one release.
@@ -566,6 +572,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
                     let before = answers.before;
                     return Ok(Now::InLine { words, before });
                 }
+                Doing::AsksIfOkay => At::AsksIfOkay,
                 Doing::WritesTest => At::WritesTest,
                 Doing::WritesCode => At::WritesCode,
                 Doing::RunsTest => At::RunsTest,
@@ -582,6 +589,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
         since,
         at,
         try_number,
+        asks_if_okay: answers.asks_if_okay,
     })
 }
 

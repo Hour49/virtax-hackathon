@@ -57,6 +57,7 @@ fn shared() -> Stage {
         wishes,
         joined: BTreeSet::new(),
         factory: None,
+        open: None,
     };
     run(stage.ledger.add_shared_wish(&shared)).unwrap();
     is_approved(&stage, "steps");

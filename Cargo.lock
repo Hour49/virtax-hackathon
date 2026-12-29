@@ -277,6 +277,7 @@ dependencies = [
  "yours-checks",
  "yours-core",
  "yours-fleet",
+ "yours-pages",
  "yours-sharing",
  "yours-testkit",
  "yours-updates",
