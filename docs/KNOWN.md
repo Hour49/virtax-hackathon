@@ -671,8 +671,8 @@ State them plainly. The README and the video script are written from this file.
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
   before those four runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - **One hostile version can probably slow down everybody's saves through the disk. We have not measured it.** All machines of a server write through one storage
-  service ([storage](https://docs.virtax.dev/internals/storage)). We give a fork a size in processors and memory, and none for the disk: in virtax 0.1.19 we found no such limit, in its docs or in its API.
-  The docs name only one: a disk's writes wait once 2 GiB of it are not in the pool yet. By the docs, all machines' writes wait too when the server's own disk is nearly full. We haven't tried that either.
+  service ([storage](https://docs.virtax.dev/internals/storage)). We give a fork a size in processors and memory, and set nothing for its writes: the API of virtax 0.1.19 has no field for it.
+  The docs (read on 30 December) name one limit only: a disk's writes wait once 2 GiB of it are not in the pool yet. They also say that all machines' writes wait when the server's own disk is nearly full. We haven't tried that either.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
   person. Sessions that have run out count too, and are deleted only when newer ones push them out.
