@@ -112,6 +112,25 @@ fn encoded(value: &str) -> String {
     bytes.collect()
 }
 
+/// The form of this page that goes there, with its hidden fields and these.
+fn filled(page: &str, to: &str, fields: &[(&str, &str)]) -> String {
+    let mut forms = page.split("<form").skip(1);
+    let form = forms.find(|form| form.contains(&format!("action=\"{to}\"")));
+    let form = form.unwrap_or_else(|| panic!("no form to {to} in {page}"));
+    let form = form.split("</form>").next().unwrap();
+    let hidden = form.split("<input").skip(1).map(|input| {
+        let input = input.split('>').next().unwrap();
+        assert!(input.contains("type=\"hidden\""), "{input}");
+        (
+            between(input, "name=\"", "\""),
+            between(input, "value=\"", "\""),
+        )
+    });
+    let all = hidden.chain(fields.iter().copied());
+    let all = all.map(|(name, value)| format!("{name}={}", encoded(value)));
+    all.collect::<Vec<_>>().join("&")
+}
+
 impl Browser {
     pub async fn sign_in(public: SocketAddr, person: &str) -> Self {
         let mut browser = Self {
@@ -217,6 +236,27 @@ impl Browser {
         self.sends_from(&origin, page, to, fields).await
     }
 
+    /// What our script shows in the panel beside the app. `more` stands behind the address of the frame, with its `&`.
+    #[allow(dead_code, reason = "the test with real containers uses the pages")]
+    pub async fn panel(&self, more: &str) -> String {
+        let around = self.our_page("app").await;
+        let view = between(&around, "src=\"http://", ".");
+        self.asks(&page(
+            &self.host("app"),
+            &format!("/wish?view={view}{more}"),
+            &self.session,
+        ))
+        .await
+    }
+
+    /// Types a wish into this form of the panel and sends it.
+    #[allow(dead_code, reason = "the test with real containers uses the pages")]
+    pub async fn wishes_in(&self, panel: &str, words: &str) -> String {
+        let host = self.host("app");
+        let body = filled(panel, "/wish", &[("words", words)]);
+        self.asks(&form(&host, "/wish", &self.session, &body)).await
+    }
+
     /// The same, if another website had the form.
     pub async fn sends_from(
         &self,
@@ -225,21 +265,7 @@ impl Browser {
         to: &str,
         fields: &[(&str, &str)],
     ) -> String {
-        let mut forms = page.split("<form").skip(1);
-        let form = forms.find(|form| form.contains(&format!("action=\"{to}\"")));
-        let form = form.unwrap_or_else(|| panic!("no form to {to} in {page}"));
-        let form = form.split("</form>").next().unwrap();
-        let hidden = form.split("<input").skip(1).map(|input| {
-            let input = input.split('>').next().unwrap();
-            assert!(input.contains("type=\"hidden\""), "{input}");
-            (
-                between(input, "name=\"", "\""),
-                between(input, "value=\"", "\""),
-            )
-        });
-        let all = hidden.chain(fields.iter().copied());
-        let all = all.map(|(name, value)| format!("{name}={}", encoded(value)));
-        let body = all.collect::<Vec<_>>().join("&");
+        let body = filled(page, to, fields);
         let host = self.host("manage");
         self.asks(&form_from(origin, &host, to, &self.session, &body))
             .await
