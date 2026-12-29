@@ -6,7 +6,7 @@ use crate::docker::StandIn;
 use crate::program::{PARROT, alive, settings};
 use crate::wish::{CAI, ELIA, ready, words};
 use demo::cast::{ANA, IONA, MIRA, TOMA};
-use demo::recorded::{NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS};
+use demo::recorded::{NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS, WITH_A_PLACE};
 use yours_core::access::Role;
 
 /// The script shows only what stands in this, so an answer without it is none for whoever sits there.
@@ -33,7 +33,8 @@ async fn any_other_wish_comes_back_in_the_panel_too() {
         (IONA, "", grades, grades, OTHER_WORDS),
         (IONA, "", hostile, safe, OTHER_WORDS),
         (IONA, "", &teacher, &teacher, OTHER_WORDS),
-        (IONA, place, &parent, &parent, OTHER_WORDS),
+        (IONA, place, &parent, &parent, WITH_A_PLACE),
+        (IONA, place, grades, grades, OTHER_WORDS),
         (MIRA, "", &teacher, &teacher, NOT_THE_NORMAL_APP),
         (ANA, "", &pupil, &pupil, NOT_THE_NORMAL_APP),
     ] {
@@ -44,7 +45,7 @@ async fn any_other_wish_comes_back_in_the_panel_too() {
         comes_back(&answer, why);
         assert!(answer.contains(shown), "{person}: {answer}");
         assert!(!answer.contains("<script"), "{answer}");
-        if why == OTHER_WORDS {
+        if person == IONA {
             let (_, below) = answer.split_once("the one that you can send").unwrap();
             assert!(below.contains(&parent), "what she can make: {answer}");
         }

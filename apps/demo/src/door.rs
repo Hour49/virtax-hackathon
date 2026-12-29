@@ -2,7 +2,9 @@
 //! wish that this demo can play goes on to `control`. Any other one comes back to whoever typed it, with the reason and with the
 //! one that they can send. Nothing is written down, and nobody pretends to work on it.
 
-use crate::recorded::{MOST_WISHES, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS, Recorded};
+use crate::recorded::{
+    MOST_WISHES, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS, Recorded, WITH_A_PLACE,
+};
 use control::frame::{Frame, ManagePage, Place, Says, escape};
 use control::manage::wishes::place::{PAGE, PLACE};
 use control::shell::site::{Answered, NoAnswer, Site};
@@ -85,9 +87,10 @@ impl Door {
                 can_send: None,
             }));
         }
-        if has_place || theirs != Some(typed) {
+        let is_theirs = theirs == Some(typed);
+        if has_place || !is_theirs {
             return Ok(Some(Back {
-                why: OTHER_WORDS,
+                why: if is_theirs { WITH_A_PLACE } else { OTHER_WORDS },
                 can_send: theirs.map(str::to_owned),
             }));
         }

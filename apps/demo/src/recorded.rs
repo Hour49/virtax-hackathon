@@ -14,6 +14,9 @@ pub const MOST_WISHES: usize = 6;
 
 /// Why a wish comes back before anybody works on it.
 pub const OTHER_WORDS: &str = "This demo can't play this wish. Nobody works on it.";
+/// The right words, but for a place that they have shown us in the app.
+pub const WITH_A_PLACE: &str =
+    "This demo can play this wish only as it is. Send it without a place.";
 pub const NOT_THE_NORMAL_APP: &str =
     "This demo plays a wish only for somebody who uses the normal app.";
 pub const NO_ROOM: &str =
