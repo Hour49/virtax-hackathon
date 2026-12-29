@@ -40,6 +40,12 @@ class Below(unittest.TestCase):
         self.assertEqual(len(below.the_kill()["steps"]), 12)
         self.assertEqual(below.against(), {"survived": [6, 10], "harmless": [7, 12, 20], "right": [2, 3, 10]})
 
+    def test_two_are_stopped_without_showing_by_what_and_one_was_never_tried(self):
+        held = [scene["held"] for scene in below.scenes() if scene["state"] == "not-shown"]
+        self.assertEqual(sorted(words.split(":")[0].split(",")[0] for words in held), ["Gets nothing", "Not tried", "Stopped"])
+        ran = [scene["virtax"] for scene in below.scenes() if not scene["held"].startswith("Not tried")]
+        self.assertEqual((ran.count(True), ran.count(False)), (15, 15))
+
     def test_an_attack_that_went_through(self):
         self.changed("GOLDEN", "    ok  NoPass, all defences on: gets nothing", "FAILED  NoPass, all defences on: gets nothing")
         with self.assertRaises(Exception) as caught:

@@ -76,7 +76,7 @@
     <p>So far all people and all data in it are invented.</p>
   </div>
   <ul class="ways">
-    <li><b>What the AI gets</b><div><p>Your words, exactly as you type them, and whether you are a teacher, a parent or a pupil. So write no names and nothing private.</p><details class="more"><summary>And for building</summary><p>It also gets the app’s code and a school with invented people.</p></details></div></li>
+    <li><b>What the AI gets</b><div><p>Your words, exactly as you type them, and whether you are a teacher, a parent or a pupil. So write no names and nothing private. With “Show us the place”, the name of that place in the app goes to the AI too.</p><details class="more"><summary>And for building</summary><p>It also gets the app’s code and a school with invented people.</p></details></div></li>
     <li><b>What it doesn’t get</b><div><p>The messages and hand-ins in your app.</p><details class="more"><summary>Also not when an update fails</summary><p>If a test of an update fails, the AI hears which step failed, and not what the page showed.</p></details></div></li>
     <li><b>Who can see what</b><div><p>Your version shows you only what you may see in the app anyway. The owner of the app can read your wish. If you let others use your change, they see your name and your sentence. If an update makes a page look different, the owner also sees up to four pages, before and after. They can be yours, with what stands on them.</p><p>Whoever runs the server can read everything in the app, as with any app.</p></div></li>
   </ul>
@@ -86,9 +86,9 @@
   <div class="tell">
     <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
     <p>The AI can make mistakes, or be tricked by a text in the app. So each version is locked in, and gets only what its own person may see and do. Bad code can still misuse that: it can save or send something in this person’s name. Before somebody joins a version, its whole code is shown to the owner of the app, who has to say yes. After an update, those who have joined get the new code before the owner has seen it.</p>
-    <p>We tried 31 attacks. 26 are stopped, and we can show by what. 2 still work. 3 were stopped or not tried, and we can’t show by what.</p>
+    <p>We wrote 31 attacks. 26 are stopped, and we can show by what. 2 still work. 2 more are stopped, and we can’t show by what. One was never tried.</p>
     <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
-    <p class="small">15 ran on virtax, 16 without it.</p>
+    <p class="small">15 ran on virtax, 15 without it.</p>
   </div>
   <div class="play">
     <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
@@ -121,7 +121,7 @@
 <section class="part light" id="against" aria-labelledby="against-title">
   <div class="tell">
     <h2 id="against-title">What doesn’t work yet</h2>
-    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then another one, on 28 December, passed too.</p>
+    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then another one, on 28 December, passed too. Before the first pass, seven runs did not pass.</p>
     <p>A shared branch has run once on virtax, with one person joining. An update of a shared branch has not run there yet, and a harmful change in one we have not tried at all.</p>
     <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
   </div>

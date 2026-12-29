@@ -21,7 +21,7 @@ export const STEPS: Step[] = [
   { id: 'build', name: 'Build', p: 3, phase: true, says: 'The AI writes the change, on a copy. Mira’s app stays as it is.' },
   { id: 'try', name: 'Try', p: 4, phase: true, says: 'Mira tries the copy, with real data. “No” leaves nothing behind.' },
   { id: 'keep', name: 'Keep', p: 5, phase: true, says: 'Mira said yes. Now it is Mira’s app, and nobody else’s has changed.' },
-  { id: 'others', name: 'Share', p: 6, phase: false, says: 'Others with the same role can use it too, each in a machine of their own. Mira, the owner of the app and whoever joins each have to say yes.' },
+  { id: 'others', name: 'Share', p: 6, phase: false, says: 'Others with the same role can use it, each in a machine of their own, if Mira, the owner and they say yes.' },
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
 export const MADE = 'A drawing with invented people. No person has made a wish with it yet, only our test programs.'
