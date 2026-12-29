@@ -646,13 +646,19 @@ def attack_scenes(root):
     names = ", ".join(name for _, name in ATTACK_PAGE)
     groups = [getattr(page, read)(root / name) for read, name in ATTACK_PAGE]
     states = [card.state for group in groups for card in group.cards]
-    on_virtax = sum(len(group.cards) for group in groups if group.recorded[0] == "Recorded on virtax")
+    # An attack that has rows in the stored file, and none with every defence on.
+    rows = [row for read, name in ATTACK_PAGE if read == "attacks" for row in data(root / name)["rows"]]
+    not_tried = {row["attack"] for row in rows} - {row["attack"] for row in rows if not row["without"]}
+    tried = [(group.recorded[0] == "Recorded on virtax", card.attack not in not_tried) for group in groups for card in group.cards]
     offline = ATTACK_PAGE[-1][1]
     whats = {row["what"] for row in data(root / offline)["rows"] if row["attack"] == "X11c"}
     machines = re.findall(rf"from each of ({NUMBER}) hostile machines", only(list(whats), "the attack X11c"))
     return [
         Count("{} attack scenes", [(len(states), "cards of the page", names)]),
-        Count("{} on virtax, {} without it", [(on_virtax, "cards that were recorded on virtax", names), (len(states) - on_virtax, "cards that were not", names)]),
+        Count("{} on virtax, {} without it, {} not tried in these runs", [
+            (tried.count((True, True)), "cards that were tried on virtax", names), (tried.count((False, True)), "cards that were tried elsewhere", names),
+            (sum(not was for _, was in tried), "cards of an attack without a row in which every defence is on", names),
+        ]),
         Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
         Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),

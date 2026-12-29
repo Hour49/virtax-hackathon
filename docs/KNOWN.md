@@ -429,12 +429,12 @@ State them plainly. The README and the video script are written from this file.
     Also not in the run: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
   - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
     pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
-    assignment. An owner reads its code before others get it. That lowers this and does not remove it: a review can miss code that hides well.
+    assignment. An owner is shown its code and has to say yes before others get it. That lowers this and does not remove it: a review can miss code that hides well.
     Letters that look like others, such as a Cyrillic "а" in a name, are not marked on the owner's page.
   - One hostile wish now gets several machines, and two are enough to hold every connection to the database (X11c). Before, that took two people with a wish each.
   - Only people with the author's role can use it. We look at both roles at each click that leads into the change. If a role changes while somebody uses it,
     without a click, nobody looks.
-  - After an update, whoever came along uses a build that no owner has read. The owner's page says how many they are, and nobody new gets it until the owner has read it.
+  - After an update, whoever came along uses a build that no owner has read. The owner's page says how many they are, and nobody new gets it until the owner has been shown it and said yes.
   - If the records of one person are lost in the test of an update, the new build fails for everybody who uses the change, its author too.
 - Several people in one machine is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
   rows in Postgres. The factory isn't built either, so no real version can get as far as the owner's yes to a shared machine.
@@ -541,7 +541,7 @@ State them plainly. The README and the video script are written from this file.
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: the pages for a machine that several people share, and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by our programs: most of them send requests to it, and in run 15, the filmed one, a script pressed its buttons in a browser. No person has used it there.
-- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
+- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and three times with a wish that had just been made in the product: once on 25 December, and in the two film runs of 28 December. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
   the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 18. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
@@ -563,11 +563,11 @@ State them plainly. The README and the video script are written from this file.
   was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. The fifth run had the first sentence again, with the question "Is it okay?" before the test, and a third person whose harmful wish was stopped there (above). A CI job of another project ran beside its start. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
+- **Three times, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks and 34 in Chromium; and twice on 28 December, the film runs, 40 checks and 16 in Chromium each; 0 failed): git's version broke a page, and the AI rebuilt it. These are three runs, with two sentences that we
   chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
 - Golden path 2 was started on virtax nineteen times: eighteen times on 24 and 25 December, two of them with planted mistakes, and once on 28 December (run 18). This does not count the updates of other tests: those in which we killed `control`
-  (`evidence/kill-switch/`, `evidence/copy-switch/`), and one on 25 December, in the installation where a wish
-  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+  (`evidence/kill-switch/`, `evidence/copy-switch/`), and three in an installation where a wish
+  had just been made, one on 25 December and the two film runs of 28 December: the AI rebuilt that wish each time, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). Three such runs are few. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed six times (runs 8, 10, 13, 14, 15 and 16), with 42, 46, 47, 47, 50 and 48 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was

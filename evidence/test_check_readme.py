@@ -305,6 +305,12 @@ def the_open_attack_is_stopped(result):
     next(row for row in result["rows"] if row["attack"] == "X11c")["seen"] = "stopped"
 
 
+def it_was_tried_too(result):
+    """The attack without a row in which every defence is on gets one."""
+    row = next(row for row in result["rows"] if row["attack"] == "X4b")
+    result["rows"].append(row | {"without": [], "expected": "stopped", "seen": "stopped"})
+
+
 def three_hostile_machines(result):
     row = next(row for row in result["rows"] if row["attack"] == "X11c")
     row["what"] = row["what"].replace("each of two hostile", "each of three hostile")
@@ -671,7 +677,8 @@ CHANGES = {
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
     "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),
-    "the live scenes ran without virtax too": ([SCENES], lambda: {LIVE: read(OFFLINE)}, [-9, 16]),
+    "the live scenes ran without virtax too": ([SCENES], lambda: {LIVE: read(OFFLINE)}, [-9, 15, 1]),
+    "the scene that was not tried was tried": ([SCENES], lambda: with_json(OFFLINE, it_was_tried_too), []),
     "a defence that did not matter": ([SCENES], lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
     "the attack that works is stopped": ([SCENES], lambda: with_json(OFFLINE, the_open_attack_is_stopped), [-1]),
     "more hostile machines": ([SCENES], lambda: with_json(OFFLINE, three_hostile_machines), []),
