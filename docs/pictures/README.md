@@ -17,14 +17,18 @@ has joined Mira's branch: sharing ran once on virtax, with another person's wish
 (`evidence/shared-branch/README.md`), and the picture says so under its fourth tree. Whose machine asks for whose
 rows in `request.svg` is our choice for the picture.
 
-`film.jpg` is no drawing of this folder. It is one frame of the film, its eleventh second in the cut of 28 December 2026, made
-smaller (1280 by 720), and the README shows it as the link to the film. Below its ground line that frame is a drawing, and the film says so there.
+`film.jpg` is no drawing of this folder. It is one frame of the film, 150.5 s into the cut of 28 December 2026 (174.9 s long),
+made smaller (1280 by 720), and the README shows it as the link to the film. The tree in that frame is a drawing. The window
+beside it shows the app as it was recorded on virtax that day, after an update in the same run, where a test program typed and
+clicked (`evidence/golden-1/results/film-2026-12-28-203254.txt`). The frame's own line says "drawing" and which take is in the window.
+For another cut, the last command below makes the frame again: change the second, and this paragraph.
 
 ```bash
 python3 docs/pictures/draw.py             # draws the three files again
 python3 docs/pictures/draw.py --check     # says which stored file differs, and changes nothing
 python3 docs/pictures/test_draw.py
 node docs/pictures/shapes.mjs --check     # says whether shapes.json is still what the website's two drawings give
+ffmpeg -ss 150.5 -i FILM.mp4 -frames:v 1 -vf scale=1280:720:flags=lanczos -q:v 4 docs/pictures/film.jpg   # the README's frame of the film
 ```
 
 `draw.py` needs only Python. It reads the tree and the diagrams from `shapes.json`, which `shapes.mjs` writes with
