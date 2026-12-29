@@ -208,7 +208,7 @@ class Attacks(unittest.TestCase):
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
 
     def test_it_says_at_the_top_how_many_attacks_were_not_tried(self):
-        for made, says in ((everything(), "One attack was not tried."), (Made("--attacks", ON_VIRTAX), "")):
+        for made, says in ((everything(), "One attack was not tried in these runs."), (Made("--attacks", ON_VIRTAX), "")):
             lead = next(e for e in made.page.tags("p") if e.attributes.get("class") == "lead").text
             with self.subTest(says=says):
                 self.assertIn(says, lead)
