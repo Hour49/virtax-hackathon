@@ -8,6 +8,7 @@ use crate::homes::Homes;
 use crate::recorded::{Player, Recorded, note};
 use crate::school::school;
 use crate::versions::{Finished, RELEASE};
+use control::frame::Place;
 use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Waiting};
@@ -232,14 +233,14 @@ impl Product {
     /// `first`: the containers of `homes` that are there already, each with its line. All of them have to be up.
     /// `recorded`: the wishes that can be made. `owner_checks` run on each of them. `Err` says what failed.
     pub async fn open(
-        door: TcpListener,
+        visitors: TcpListener,
         first: Vec<(Arc<Container>, Line)>,
         homes: Homes,
         versions: Vec<Finished>,
         recorded: Vec<Recorded>,
         owner_checks: Vec<Check>,
     ) -> Result<Self, String> {
-        let port = door.local_addr().map_err(text)?.port();
+        let port = visitors.local_addr().map_err(text)?.port();
         let release = ReleaseId::new(RELEASE).map_err(text)?;
         let outside = Outside::new(&release).await?;
         let main = outside.main_app(&release, homes).await?;
@@ -261,14 +262,20 @@ impl Product {
         );
         let mounted = mounted.await.map_err(text)?;
         let mut sites = mounted.sites;
-        sites.manage = Arc::new(Door {
-            behind: sites.manage,
-            frame: mounted.frame,
-            live: outside.live.clone(),
-            ledger: outside.ledger.clone(),
-            recorded,
-            before,
-        });
+        // Both addresses that take a wish: the form on `manage`, and the panel beside the app.
+        let door = |place, behind| {
+            Arc::new(Door {
+                behind,
+                place,
+                frame: mounted.frame.clone(),
+                live: outside.live.clone(),
+                ledger: outside.ledger.clone(),
+                recorded: recorded.clone(),
+                before,
+            })
+        };
+        sites.manage = door(Place::Manage, sites.manage);
+        sites.app = door(Place::App, sites.app);
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;
         let data = Data {
@@ -288,7 +295,7 @@ impl Product {
             background: Background::start(mounted.work, LIMITS.restarts),
             public: Waiting::start(
                 Entrance {
-                    door: Box::new(door),
+                    door: Box::new(visitors),
                     site: Arc::new(Public::new(HOST, sites)),
                 },
                 LIMITS,
