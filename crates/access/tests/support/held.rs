@@ -16,7 +16,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::live::*;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::ledger::FakeLedger;
@@ -178,6 +178,7 @@ impl Ledger for Held<FakeLedger> {
         fn shared_wish(family: &'a FamilyId) -> Answer<'a, Option<SharedWish>, LedgerError>;
         fn set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> Answer<'a, (), LedgerError>;
         fn add_joined(family: &'a FamilyId, person: &'a PersonId) -> Answer<'a, (), LedgerError>;
+        fn change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> Answer<'a, (), LedgerError>;
         fn save_update(update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
         fn replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
         fn update(id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;

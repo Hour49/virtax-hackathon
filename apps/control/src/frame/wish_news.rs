@@ -20,22 +20,24 @@ use yours_wishes::build::{self, End, Look, No, NotYet};
 pub(super) enum Line {
     Update(Notice),
     Ready,
+    /// They try the change of somebody else (spec 13).
+    Tries,
     /// This wish came to nothing, and this browser has not said it yet.
     NotBuilt(VersionId),
 }
 
 impl Line {
     /// The first that fits. What is not said this time waits for the next one. `latest` is the wish that they made
-    /// last, if we know it.
+    /// last, if we know it. `trial`: `Ready` or `Tries`, if one runs.
     pub(super) fn choose(
         update: Option<News>,
-        is_ready: bool,
+        trial: Option<Self>,
         latest: Option<&VersionRecord>,
         headers: &HeaderMap,
     ) -> Option<Self> {
         match update {
             Some(News::First(notice)) => Some(Self::Update(notice)),
-            _ if is_ready => Some(Self::Ready),
+            _ if trial.is_some() => trial,
             Some(News::Again(notice)) => Some(Self::Update(notice)),
             None => latest
                 .filter(|wish| wish.state == WishState::NotBuilt)
@@ -57,6 +59,33 @@ pub(super) fn was_said(answer: &mut Answer, wish: &VersionRecord) {
 }
 
 impl Frame {
+    /// The line while this version is tried.
+    pub(super) async fn line_of_a_trial(&self, person: &PersonId, tried: &VersionId) -> Line {
+        match self.is_anothers(person, tried).await {
+            Ok(true) => Line::Tries,
+            Ok(false) => Line::Ready,
+            Err(error) => {
+                tracing::warn!(%error, "our bar can't say whose change is tried");
+                Line::Ready
+            }
+        }
+    }
+
+    /// Somebody else has made it and offered it to others (spec 13).
+    async fn is_anothers(
+        &self,
+        person: &PersonId,
+        version: &VersionId,
+    ) -> Result<bool, LedgerError> {
+        let ledger = &self.outside.ledger;
+        let version = ledger.version(version).await?;
+        let Some(version) = version.filter(|version| version.author != *person) else {
+            return Ok(false);
+        };
+        let wish = ledger.shared_wish(&version.family).await?;
+        Ok(wish.is_some_and(|wish| wish.open.is_some()))
+    }
+
     /// The wish that they made last. `Ok(None)`: they have never made one. An update makes a new version of an
     /// older wish in the same family, and that is no new wish.
     pub(super) async fn latest_wish(
@@ -72,10 +101,22 @@ impl Frame {
     /// As markup. It has no words of the wish: somebody may look over their shoulder.
     pub(super) async fn line(&self, line: &Line) -> String {
         let (says, link) = match line {
+            Line::Update(Notice::TakenBack) => {
+                let to = format!("{}/?app", self.origin("manage"));
+                (
+                    news::sentence(Notice::TakenBack),
+                    Some((to, "Choose your app")),
+                )
+            }
             Line::Update(notice) => (news::sentence(*notice), None),
             Line::Ready => {
                 let link = (self.try_address(), "Try it");
                 ("Your wish is ready.".to_owned(), Some(link))
+            }
+            Line::Tries => {
+                let link = (self.try_address(), "Try it");
+                let says = "You are trying a change that somebody else has made.";
+                (says.to_owned(), Some(link))
             }
             Line::NotBuilt(wish) => {
                 let (says, text) = if self.can_do_it_already(wish).await {
@@ -88,7 +129,8 @@ impl Frame {
             }
         };
         // The widget says how a wish stands, and nothing about an update.
-        let is_old = if link.is_some() { OLD } else { "" };
+        let is_update = matches!(line, Line::Update(_));
+        let is_old = if is_update { "" } else { OLD };
         let link = link.map(|(to, text)| format!(" <a href=\"{}\">{text}</a>", escape(&to)));
         format!(
             "<p class=\"notice {is_old}\" role=\"status\">{}{}</p>",
@@ -109,8 +151,8 @@ impl Frame {
         }
     }
 
-    /// For the bar of a trial, as markup. The name comes from the AI's check, so it is a text from outside.
-    pub(super) async fn where_to_look(&self, version: &VersionId) -> String {
+    /// For the bar of a trial and the strip of the widget, as markup. The name comes from the AI's check, so it is a text from outside.
+    pub async fn where_to_look(&self, version: &VersionId) -> String {
         let link = match build::look(&*self.outside.ledger, version).await {
             Ok(Look::Ended(End::Checked(checked))) => checked.look_at,
             // An update made this version, say.

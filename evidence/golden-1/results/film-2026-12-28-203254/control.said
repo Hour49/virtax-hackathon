@@ -1,0 +1,15 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="5fb3c14b1772" prompt="wish-okay" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=2794 output_tokens=12 cost_micro_dollars=11416 spent_micro_dollars=11416
+ INFO yours_adapter_llm: asked the AI question="a0f942bfadb2" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28645 output_tokens=1666 cost_micro_dollars=147900 spent_micro_dollars=159316
+ INFO yours_adapter_llm: asked the AI question="27f0be1e7752" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27778 output_tokens=2576 cost_micro_dollars=162632 spent_micro_dollars=321948
+ INFO yours_wishes::build::code: a test ran with the change wish=a0c484e82fe4a49f1cfa6e1a86a4d3d2 try_number=1 own=true steps=13 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=a0c484e82fe4a49f1cfa6e1a86a4d3d2 try_number=1 own=true steps=13 passed=true
+ INFO yours_adapter_llm: asked the AI question="70e44151a783" prompt="wish-cards" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27970 output_tokens=2657 cost_micro_dollars=165020 spent_micro_dollars=486968
+ INFO yours_wishes::build::cards: the cards of a wish wish=a0c484e82fe4a49f1cfa6e1a86a4d3d2 shown=3 missing=[]
+ INFO control::updates: an update begins update=c42ff09998ae0c5aeb6f64a06d926960 release=release-2
+ INFO yours_updates::record: the plain new app was recorded twice steps=143 seconds=8 bytes=[1720980, 1720980]
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=a0c484e82fe4a49f1cfa6e1a86a4d3d2 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="fa54311cde23" prompt="wish-code" prompt_version=3 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=32966 output_tokens=1600 cost_micro_dollars=163864 spent_micro_dollars=650832
+ INFO control::updates: the update waits for the owner update=c42ff09998ae0c5aeb6f64a06d926960 state=Migrated questions=1
+ INFO control::updates: the update goes on update=c42ff09998ae0c5aeb6f64a06d926960
+ INFO control::updates: the update is over update=c42ff09998ae0c5aeb6f64a06d926960 switched=true

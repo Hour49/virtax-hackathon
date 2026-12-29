@@ -16,7 +16,7 @@ pub struct Page {
     pub path: String,
     /// After so many seconds the browser loads it again.
     pub again_after: Option<u64>,
-    policy: String,
+    pub policy: String,
     pub html: String,
 }
 

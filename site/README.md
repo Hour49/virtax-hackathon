@@ -1,6 +1,6 @@
 # The website
 
-From top to bottom: one wish on one tree beside the app with its button (`#wish`), one diagram of how it works (`#how`), the walls with the 31 attacks (`#safe`), a second example that plays two stored runs on virtax machine by machine (`#run`), and what we have besides. No server is needed: it is a folder of files.
+From top to bottom, first for everybody: one wish on one tree beside the app with its button (`#wish`), what an update does to a version (`#update`), one diagram of how it works (`#how`), what the AI gets and who can see what (`#info`), the walls with the 31 attacks (`#safe`), a second app (`#any`) and what doesn't work (`#against`). Then for engineers (`#engineers`): two stored runs on virtax, machine by machine (`#run`), a kill of our server (`#kill`), and how to check us and run it (`#yours`). No server is needed: it is a folder of files.
 
     cd site && npm ci --ignore-scripts
     npm run build                     # types, then dist/
@@ -10,7 +10,7 @@ From top to bottom: one wish on one tree beside the app with its button (`#wish`
 
 - `src/one-tree.js` and `src/one-diagram.js` draw both, for this page and for the film. Each is a pure function of the step and imports nothing. There is one version of each.
 - `src/walls.ts` has the attacks in plain words. The two that still work get nobody's data, so their lines end behind the wall, with what they do.
-- `src/phases.ts` has all words and the settings of what isn't merged: `SHARED` (others use a wish: `next` is dashed, `real` solid), `WIDGET_IS_IN` (the button in the app) and `OKAY_IS_IN` (the wish check, spec 11: then it is phase 2 everywhere, the first wall and in the headline of Safety; its words are ready, and `test_sentences.py` wants their sources from then on). The numbers of the phases are counted.
+- `src/phases.ts` has all words and two settings: `SHARED` (others use a wish: `next` draws three people, dashed; `real`, set since the run of 28 December, draws the one who joined, solid) and `OKAY_IS_IN` (the wish check, spec 11: phase 2 everywhere, the first wall and in the headline of Safety; `test_sentences.py` wants the sources of its words while it is on). The numbers of the phases are counted. At the step "Share" the small line and "Where it comes from" are `SHARED_MADE` and `SHARED_FROM`, because that run was with another wish than the one on the tree.
 - `src/widget.ts` is the button and popup of the app, with the app's own words and look. Change them there first.
 - Mira's page before and after the update are the ones that the update run kept. The normal app as Mira sees it is drawn by the school app itself: `normal.py`. `page.ts` scrolls Mira's page until the first name in the table is in sight, so that one sees the answer to the sentence.
 - `#step=try` in the address opens a step of the wish. `src/start.ts` fetches everything below the diagram after the first screen.

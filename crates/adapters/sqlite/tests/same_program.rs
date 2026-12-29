@@ -22,7 +22,7 @@ use yours_core::formats::release::{AppSource, AssetPath};
 use yours_core::ids::{BuildHash, Hash, UpdateId};
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
-use yours_core::sharing::{FactoryPart, FactoryReport, Outcome, SharedWish};
+use yours_core::sharing::{FactoryPart, FactoryReport, Open, Outcome, SharedWish};
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, UpdateState, WishState};
 use yours_testkit::build::{Visitor, asked, at, family, machine, person, point, release, version};
 
@@ -156,11 +156,12 @@ enum Write {
     AddSharedWish,
     SetFactoryReport,
     AddJoined,
+    ChangeOpen,
 }
 
 use Write::*;
 
-const ALL: [Write; 19] = [
+const ALL: [Write; 20] = [
     AddMachine,
     SaveMachine,
     MachineIsGone,
@@ -180,6 +181,7 @@ const ALL: [Write; 19] = [
     AddSharedWish,
     SetFactoryReport,
     AddJoined,
+    ChangeOpen,
 ];
 
 fn a_machine(id: &str, state: MachineState) -> MachineRecord {
@@ -238,6 +240,7 @@ fn a_shared_wish(id: &str) -> SharedWish {
         wishes: Vec::new(),
         joined: [person("ana")].into(),
         factory: None,
+        open: None,
     }
 }
 
@@ -252,7 +255,7 @@ impl Write {
             AddMachine | AddVersion | AddUpdate | AddApproval | AddBase | AddSharedWish => "new",
             SaveMachine | MachineIsGone | SaveVersion | ReplaceVersion | SetSharing
             | SaveUpdate | ReplaceUpdate | ApproveAgain | TakeBack | SaveBase | RemoveBase
-            | SetFactoryReport | AddJoined => "there",
+            | SetFactoryReport | AddJoined | ChangeOpen => "there",
         }
     }
 
@@ -297,6 +300,13 @@ impl Write {
                     ledger.set_factory_report(&family(id), &report).await
                 }
                 AddJoined => ledger.add_joined(&family(id), &person("ben")).await,
+                ChangeOpen => {
+                    let now = Open {
+                        offered: Some(at(9)),
+                        ..Open::default()
+                    };
+                    ledger.change_open(&family(id), None, &now).await
+                }
             }
         })
     }
@@ -328,7 +338,7 @@ impl Write {
                 Box::pin(async move { ledger.base(&release(id)).await.map(debug) }),
                 Box::pin(async move { ledger.bases().await.map(debug) }),
             ],
-            AddSharedWish | SetFactoryReport | AddJoined => vec![
+            AddSharedWish | SetFactoryReport | AddJoined | ChangeOpen => vec![
                 Box::pin(async move { ledger.shared_wish(&family(id)).await.map(debug) }),
                 Box::pin(async move { ledger.shared_wishes().await.map(debug) }),
             ],

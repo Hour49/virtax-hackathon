@@ -552,7 +552,7 @@ def page(attack_groups, kill_groups, fault_group=None):
     bad = states.count(NOT_AS_EXPECTED) + sum(not kill.held for group in kill_groups for kill in group.cards)
     bad += sum(len(group.wrong) for group in (*attack_groups, *kill_groups))
     not_tried = sum(not card.was_tried for card in cards)
-    not_tried = {0: "", 1: " One attack was not tried."}.get(not_tried, f" {not_tried} attacks were not tried.")
+    not_tried = {0: "", 1: " One attack was not tried in these runs."}.get(not_tried, f" {not_tried} attacks were not tried in these runs.")
     counts = [
         count("scenes", len(cards), "attack scenes"),
         count(STOPPED, states.count(STOPPED), "stopped, and we show by what", "stopped"),
@@ -567,13 +567,13 @@ def page(attack_groups, kill_groups, fault_group=None):
     hostile = [group_html(group, [card_html(card, next(numbers)) for card in group.cards]) for group in attack_groups]
     if any(group.has_x10 for group in attack_groups):
         x10 = ("One person's page can be shown to the next one (X10 in our list of attacks) in a machine that several people "
-               "share. That is why sharing will need a review first. It is not open yet.")
+               "share. That is why whoever uses another person's change gets a machine of their own.")
         hostile.append(f'<p class="note" data-note="shared">{x10}</p>')
     if kill_groups:
         killed = ["<p>Our controller moves everybody to a new release at once. A test program with the same code moved everybody, "
                   "and we killed it with <code>kill -9</code> around that moment. Then we started our controller and checked "
                   "what people had saved. The stored run does not show a pause that our switch has since then: the live database stands still while its backup is taken. "
-                  "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them.</p>"]
+                  "On 28 December 2026 our script killed the real server on virtax in that pause, just before the backup was asked for. We chose that moment, and the script had stopped the server first. No AI took part. Each answered save was there once.</p>"]
         killed += [group_html(group, [kill_html(kill) for kill in group.cards]) for group in kill_groups]
     else:
         killed = ["<p>This page was made without a run with kills.</p>"]

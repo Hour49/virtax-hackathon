@@ -298,18 +298,18 @@ class TheFilmItself(unittest.TestCase):
     def test_the_phases_are_the_ones_of_the_one_explanation_in_their_order(self):
         every = film.read_film(every=True)
         named = lambda scene: [line["phase"] for line in next(s for s in every["scenes"] if s["id"] == scene)["lines"] if "phase" in line]
-        self.assertEqual(named("wish"), ["Ask", "Is it okay?", "The test first", "Build", "Try", "Keep"])
+        self.assertEqual(named("wish"), ["Ask", "Checking your wish", "The test first", "Build", "Try", "Keep"])
         self.assertEqual(named("update") + named("switch"), ["Copy", "Move", "Compare", "Decide", "Switch"])
-        # "Is it okay?" is not said as existing before it is: it comes and goes with its setting
-        okay = next(line for scene in every["scenes"] for line in scene["lines"] if line.get("phase") == "Is it okay?")
+        # "Checking your wish" is not said as existing before it is: it comes and goes with its setting
+        okay = next(line for scene in every["scenes"] for line in scene["lines"] if line.get("phase") == "Checking your wish")
         self.assertEqual(okay["if"], {"okay": True})
-        self.assertNotIn("Is it okay?", [line.get("phase") for scene in self.film["scenes"] for line in scene["lines"]] if not self.film["with"]["okay"] else [])
+        self.assertNotIn("Checking your wish", [line.get("phase") for scene in self.film["scenes"] for line in scene["lines"]] if not self.film["with"]["okay"] else [])
 
     def test_the_shared_branch_is_next_until_its_setting_says_real(self):
         every = film.read_film(every=True)
         own = {str(line.get("if")): line["sub"] for line in next(s for s in every["scenes"] if s["id"] == "own")["lines"]}
         self.assertIn("That is not open yet.", own["{'shared': 'next'}"])
-        self.assertIn("each with a machine of their own", own["{'shared': 'real'}"])
+        self.assertIn("each in a machine of their own", own["{'shared': 'real'}"])
 
 
 class ThePlan(unittest.TestCase):
@@ -342,6 +342,36 @@ class ThePlan(unittest.TestCase):
             shown = re.findall(r'class="wt-origin(?: two)?">([^<]+)<', html)
             with self.subTest(name):
                 self.assertEqual(['"' + line.strip() + '"' for line in shown], [row[4]])
+
+
+class TheTake(unittest.TestCase):
+    """The first shot shows pieces of one take. What the scene plays, and what its line of origin says of it: a piece
+    that moves, comes or goes turns these red until the line says the same."""
+
+    def setUp(self):
+        html = (film.HERE / "compositions" / "app.html").read_text(encoding="utf-8").split("<template>", 1)[1]
+        found = re.findall(r'<video [^>]*src="([^"]+)" data-start="([\d.]+)" data-duration="([\d.]+)" data-media-start="([\d.]+)"', html)
+        self.pieces = [(src, float(start), float(length), float(at)) for src, start, length, at in found]
+        (self.origin,) = re.findall(r'class="wt-origin(?: two)?">([^<]+)<', html)
+        self.scene = next(scene for scene in film.read_film()["scenes"] if scene["id"] == "app")
+
+    def test_the_pieces_are_of_one_file_and_fill_the_shot_without_a_hole(self):
+        self.assertEqual({src for src, *_ in self.pieces}, {"assets/takes/mira.mp4"})
+        at = 0.0
+        for _, start, length, _ in self.pieces:
+            self.assertAlmostEqual(start, at)
+            at = start + length
+        self.assertAlmostEqual(at, self.scene["length"])
+
+    def test_the_line_of_origin_says_how_many_pieces_what_is_left_out_between_them_and_which_run(self):
+        in_words = {2: "two", 3: "three", 4: "four"}
+        self.assertIn(f"{in_words[len(self.pieces)]} pieces of one take", self.origin)
+        left_out = [later[3] - (earlier[3] + earlier[2]) for earlier, later in zip(self.pieces, self.pieces[1:])]
+        self.assertTrue(all(seconds > 0 for seconds in left_out), left_out)  # no second of the take comes twice
+        said = [int(n) for n in re.findall(r"(\d+) s ", self.origin.split("left out:", 1)[1].split(" · ")[0])]
+        self.assertEqual(said, [round(seconds) for seconds in left_out])
+        (run,) = re.findall(r"· run (\S+)$", self.origin.strip())
+        self.assertIn(run + ".mp4", self.scene["take"])
 
 
 class TheNumbers(unittest.TestCase):
@@ -445,6 +475,31 @@ class TheNumbers(unittest.TestCase):
                 self.assertTrue(logs)
                 self.assertEqual([log.failed for log in logs], [0] * len(logs))
                 self.assertTrue(all(log.checks for log in logs))
+
+    def test_the_check_ran_on_virtax_in_the_runs_that_the_wishs_line_of_origin_says(self):
+        every = film.read_film(every=True)
+        (name,) = [line["phase"] for scene in every["scenes"] for line in scene["lines"] if line["id"] == "o1"]
+        in_words = {"one": 1, "two": 2, "three": 3}
+        ((runs, day),) = re.findall(
+            rf'the phase "{re.escape(name)}": in (\w+) runs on virtax, (\d+) December 2026, one of them the first shot’s take ·', self.scene("wish")
+        )
+        # a stored run on virtax in which the AI was asked whether the wish is okay, and that passed
+        asked = [
+            path
+            for path in sorted((self.root / "evidence").rglob("*.txt"))
+            if '"prompt":"wish-okay"' in (said := path.read_text(encoding="utf-8")) and re.search(r"^virtax:", said, re.M)
+        ]
+        self.assertEqual(len(asked), in_words[runs])
+        for path in asked:
+            with self.subTest(path.name):
+                self.assertIn(f"-2026-12-{day}-", path.name)
+                said = path.read_text(encoding="utf-8")
+                self.assertTrue(said.endswith("\nended with: 0\n"))
+                # the script's own count and the one of the people in Chromium, which it prints apart
+                self.assertEqual(re.findall(r"^\d+ checks(?: in chromium)?, (\d+) failed", said, re.M), ["0", "0"])
+        # and the take of the first shot is one of them
+        (take,) = re.findall(r"· run (\S+)<", self.scene("app"))
+        self.assertIn(take + ".txt", [path.name for path in asked])
 
 
 if __name__ == "__main__":

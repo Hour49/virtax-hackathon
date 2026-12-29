@@ -15,7 +15,10 @@ use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
-use yours_core::sharing::{FactoryPart, FactoryReport, NamedWish, Outcome, SharedWish};
+use yours_core::sharing::{
+    FactoryPart, FactoryReport, NamedWish, Open as OpenToOthers, Outcome, OwnersNo, OwnersYes,
+    SharedWish,
+};
 use yours_core::version::{
     Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
     Sharing, Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict,
@@ -61,6 +64,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_change_of_sharing_is_not_lost_to_an_older_row
         a_family_has_one_shared_wish
         a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone
+        who_may_use_a_wish_changes_alone_and_only_from_what_we_saw
         updates_are_listed_oldest_first
     }
 }
@@ -617,6 +621,7 @@ fn a_shared_wish(id: &str) -> SharedWish {
         wishes: vec![named("another", "pupil-2"), named(id, "pupil-1")],
         joined: [person("pupil-3")].into(),
         factory: None,
+        open: None,
     }
 }
 
@@ -666,6 +671,53 @@ async fn a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone(setup: Setup) 
             ledger.add_joined(&wish.family, &name).await.unwrap();
             wish.joined.insert(name);
         }
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![wish, other]));
+}
+
+/// Two people press at the same moment. The second one has not seen what the first one did, so nothing happens.
+async fn who_may_use_a_wish_changes_alone_and_only_from_what_we_saw(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (mut wish, other) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    let offered = OpenToOthers {
+        offered: Some(at(1)),
+        ..OpenToOthers::default()
+    };
+    let nobody = ledger.change_open(&wish.family, None, &offered).await;
+    assert_eq!(nobody, Err(LedgerError::Missing));
+    ledger.add_shared_wish(&wish).await.unwrap();
+    ledger.add_shared_wish(&other).await.unwrap();
+
+    let opened = OpenToOthers {
+        approved: Some(OwnersYes {
+            build: BuildHash(Hash::of(b"steps")),
+            by: person("teacher-1"),
+            at: at(2),
+        }),
+        ..offered.clone()
+    };
+    let taken_back = OpenToOthers {
+        taken_back: Some(OwnersNo {
+            by: person("teacher-2"),
+            at: at(3),
+        }),
+        ..opened.clone()
+    };
+    let (mut was, never) = (None, OpenToOthers::default());
+    for now in [&offered, &opened, &taken_back] {
+        let late = ledger.change_open(&wish.family, Some(&never), now).await;
+        assert_eq!(late, Err(LedgerError::Changed));
+        ledger.change_open(&wish.family, was, now).await.unwrap();
+        // The same click again has read what isn't there any more.
+        let again = ledger.change_open(&wish.family, was, now).await;
+        assert_eq!(again, Err(LedgerError::Changed));
+        was = Some(now);
+        wish.open = Some(now.clone());
+        let name = person("somebody");
+        ledger.add_joined(&wish.family, &name).await.unwrap();
+        wish.joined.insert(name);
     }
     drop(ledger);
     let ledger = (setup.open)().await;

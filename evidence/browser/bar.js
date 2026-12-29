@@ -13,7 +13,7 @@ const ONE_LINE = 56;
 const PHONES = [390, 360];
 // With scripts, the widget (spec 12) takes the place of some of these links. `widget.js` looks at it.
 const NO_SCRIPTS = { javaScriptEnabled: false };
-const LINKS = ["Normal app", "Try your new version", "My wishes", "Open again"];
+const LINKS = ["The normal app", "Try your new version", "My wishes", "Open again"];
 
 // Somebody who has never made a wish: the button for it has to be there without a click, also on a phone.
 async function stranger(browser, app, name) {

@@ -19,7 +19,7 @@ const COPY_FIRST: &str = "What you typed is below. Copy it before you press \"Op
 const NOTHING_SAVED: &str = "Nothing was saved.";
 
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
-     link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
+     link \"The normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
 const REFUSED: (&str, &str) = (
     "This is not allowed",
@@ -33,6 +33,11 @@ const NOT_OPEN: (&str, &str) = (
 const TOO_MANY_SAVES: (&str, &str) = (
     "Too much was saved today",
     "This version has saved too much today. Your last change was not saved.",
+);
+
+const NO_SUCH_PLACE: (&str, &str) = (
+    "There is no such place",
+    "We don't know a name for this place.",
 );
 
 /// True for a message, for a tick of an older wish, and for a form that also changes something of the new wish. So it
@@ -118,6 +123,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
         OurPage::NotInATrial { .. } => NOT_IN_A_TRIAL,
         OurPage::GivenBack { why, .. } => given_back(*why),
+        OurPage::NoSuchPlace => NO_SUCH_PLACE,
     };
     (title, text.into())
 }
@@ -130,6 +136,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::TooSlow
         | OurPage::Moved
         | OurPage::SlowData { .. }
+        | OurPage::NoSuchPlace
         | OurPage::AfterUpdate { .. } => None,
         OurPage::SignedOut { typed }
         | OurPage::Starting { typed }
@@ -181,6 +188,7 @@ impl OurPages for Pages {
             | OurPage::SlowData { .. }
             | OurPage::TooManySaves { .. }
             | OurPage::NotInATrial { .. }
+            | OurPage::NoSuchPlace
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

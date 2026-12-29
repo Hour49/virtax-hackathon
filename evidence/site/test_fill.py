@@ -560,18 +560,28 @@ class Writes(unittest.TestCase):
             self.assertEqual((filled.code, filled.page), (2, None), filled.said)
             self.assertIn("the check of put-away proves nothing", filled.said)
 
-    def test_the_pause_that_three_pages_tell_of_is_done_in_the_ledger_of_the_run(self):
-        """The run's output has no line about it. Its ledger has the steps of the switch, each with "done" or not."""
-        said = "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them."
-        for page in ("end-it/build", "break-it/page", "site/index.template.html"):
+    def test_the_kill_in_the_pause_that_three_pages_tell_of_is_in_the_ledger_of_that_kill(self):
+        """The ledger as it was at the kill: the database stood still, and no backup was asked for yet."""
+        for page, said in (("end-it/build", "in that pause, just before the snapshot was asked for. We chose that moment, and the script had stopped the server first."),
+                           ("break-it/page", "in that pause, just before the backup was asked for. We chose that moment, and the script had stopped the server first."),
+                           ("site/index.template.html", "in that pause, just before the backup was asked for, and the script had stopped the server first.")):
             self.assertEqual((EVIDENCE / page).read_text(encoding="utf-8").count(said), 1, page)
-        for run in ("072530", "091235"):
-            with closing(sqlite3.connect(f"file:{EVIDENCE}/golden-2/results/golden-2-2026-12-25-{run}.ledger?mode=ro&immutable=1", uri=True)) as ledger:
-                [(state, rest)] = ledger.execute("SELECT state, rest FROM operations WHERE kind = 'updates/switch'")
-            steps = json.loads(rest)["steps"]
-            names = [step["name"] for step in steps]
-            self.assertEqual(names[4:8], ["stand still", "take the point", "wait for the point", "go on"], run)
-            self.assertEqual((state, [name for name, step in zip(names, steps) if "done" not in step["state"]]), ("done", []), run)
+        with closing(sqlite3.connect(f"file:{EVIDENCE}/kill-switch/results/kill-switch-2026-12-28-194438-killed-pause.ledger?mode=ro&immutable=1", uri=True)) as ledger:
+            [(state, rest)] = ledger.execute("SELECT state, rest FROM operations WHERE kind = 'updates/switch'")
+        steps = [(step["name"], step["state"]) for step in json.loads(rest)["steps"]]
+        self.assertEqual((state, len(steps)), ("open", 12))
+        self.assertEqual(steps[4:8], [("stand still", "started"), ("take the point", "waiting"), ("wait for the point", "waiting"), ("go on", "waiting")])
+
+    def test_the_third_run_with_kills_says_the_numbers_of_the_page(self):
+        run = (EVIDENCE / "kill-switch/results/kill-switch-2026-12-28-194438.txt").read_text(encoding="utf-8")
+        page = (EVIDENCE / "site/index.template.html").read_text(encoding="utf-8")
+        self.assertRegex(run, r"(?m)^ended with: 0$")
+        saves = [re.findall(rf"(?m)^    ok  after {way}: each of (\d+) answered saves is there once: ", run) for way in ("the pause", "going back", "going forward")]
+        self.assertEqual([len(found) for found in saves], [1, 1, 1])
+        self.assertIn("We counted after each restart, and each answered save was there once: {}, then {}, then {} in all.".format(*(found[0] for found in saves)), page)
+        self.assertEqual([len(re.findall(rf"(?m)^    ok  after {way}: everybody has the version that they had: ", run)) for way in ("the pause", "going back", "going forward")], [1, 1, 0])
+        self.assertEqual(run.count("THE SCRIPT STOPPED control FIRST (SIGSTOP)"), 1)
+        self.assertEqual(run.count("THE SCRIPT HOLDS THE DATABASE at the step"), 2)
 
     def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
         lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))

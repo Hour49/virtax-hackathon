@@ -13,6 +13,7 @@ mod docker;
 mod eight;
 mod ends;
 mod later;
+mod panel;
 mod program;
 mod together;
 mod wish;

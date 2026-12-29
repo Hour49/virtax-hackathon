@@ -3,8 +3,13 @@
 //! The states are those of `Now`, and the sentences are those of the pages on `manage` where they say the same. Text from
 //! outside becomes markup only in `words::parts`, or goes through `escape` right here.
 
+pub mod others;
+
+use self::others::Places;
 use super::forms::{Decision, Deed};
+use super::place::{NoList, PAGE, PLACE, Spot};
 use super::stands::{At, NotHere, Now, Page};
+use super::words::NO_SUCH_PLACE;
 use super::words::first::{apps, heading, in_line, judged, once_more};
 use super::words::parts::{
     act, bright, card_lines, deed_field, hidden, in_a_field, press, quote, sentence, to_copy,
@@ -14,6 +19,7 @@ use super::words::{Around, CARD, NUMBER, NotSent, Shows, VERSION, WORDS, says};
 use super::{USE, VIEW, WISH};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES, escape};
 use yours_core::ids::VersionId;
+use yours_core::secret::Secret;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::OwnerChecks;
@@ -26,7 +32,7 @@ pub const AGAIN: &str = "again";
 
 const MAKE: &str = "Make a wish";
 const BUILDING: &str = "Building";
-const IS_IT_OKAY: &str = "Is it okay?";
+const CHECKING: &str = "Checking your wish";
 const READY: &str = "Ready: try it";
 const WHAT: &str = "What should be different?";
 pub const NO_AI: &str = "Wishes need an AI, and none is set up here. Everything else works.";
@@ -36,7 +42,13 @@ pub const NO_ANSWER: &str = "Something went wrong on our side, and we don't know
                          Send it again: it counts only once.";
 const GO_ON: &str = "<p class=\"quiet\">It can take a while. You can close this and go on. The button at the side tells \
                      you when it is ready.</p>";
-const YOURS: &str = "<p>Only your own app changed. You can go back at any time, here under \"Which app do you use?\".</p>";
+const YOURS: &str = "<p>Only your own app changed. You can go back at any time: press \"Make a wish\" and choose \"The normal app\".</p>";
+
+/// `/wish?list` has the names of the places on the page that is open.
+pub const LIST: &str = "list";
+/// `/wish?point` begins a pointing, and `/wish?pointed` asks what was clicked.
+pub const POINT: &str = "point";
+pub const POINTED: &str = "pointed";
 
 /// So many seconds later the script asks again. Starting value.
 const SECONDS: u8 = 10;
@@ -48,13 +60,36 @@ pub struct Ways<'a> {
     pub manage: &'a str,
     /// `Asks::view`. It goes along in each link, so that the next answer is about the same frame.
     pub view: &'a str,
+    /// The place that the next wish is about.
+    pub spot: Option<&'a Spot>,
+    pub can_point: bool,
 }
 
 impl Ways<'_> {
     /// `/wish` for this frame. Markup, and more can follow behind an `&amp;`.
     fn wish(&self) -> String {
-        format!("{WISH}?{VIEW}={}", escape(self.view))
+        wish_in(self.view)
     }
+
+    /// To the places of the page beside the panel, if there is a page that can have some.
+    fn show_us(&self) -> String {
+        let text = match self.spot {
+            Some(_) => "Another place",
+            None => "Show us the place",
+        };
+        if self.can_point {
+            format!(
+                "<p><a class=\"inline\" href=\"{}&amp;{POINT}\">{text}</a></p>",
+                self.wish()
+            )
+        } else {
+            String::new()
+        }
+    }
+}
+
+fn wish_in(view: &str) -> String {
+    format!("{WISH}?{VIEW}={}", escape(view))
 }
 
 /// One answer: the piece, and what the script has to know about it.
@@ -72,6 +107,8 @@ pub struct Piece {
     goes: Option<&'static str>,
     /// The button has a dot until somebody has read it.
     is_news: bool,
+    /// The script opens the second frame with it.
+    code: Option<Secret<String>>,
 }
 
 impl Piece {
@@ -90,6 +127,7 @@ impl Piece {
             changes: false,
             goes: None,
             is_news: false,
+            code: None,
         }
     }
 
@@ -98,6 +136,12 @@ impl Piece {
             changes: true,
             ..self
         }
+    }
+
+    /// What they asked for did not work, and this is there all the same.
+    pub fn but(mut self, why: &str) -> Self {
+        self.below.insert_str(0, &problem(why));
+        self
     }
 
     /// To `app`, after a change.
@@ -138,8 +182,11 @@ impl Piece {
         let goes = self.goes.map(|to| format!(" data-goes=\"{to}\""));
         let goes = goes.unwrap_or_default();
         let news = if self.is_news { " data-news" } else { "" };
+        let code = self.code.as_ref();
+        let code = code.map(|code| format!(" data-code=\"{}\"", escape(code.expose())));
+        let code = code.unwrap_or_default();
         format!(
-            "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}>\
+            "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}{code}>\
              <h2 id=\"wish-title\" tabindex=\"-1\">{}</h2>{}</section>",
             self.state, self.button, self.heading, self.below
         )
@@ -150,28 +197,81 @@ fn problem(text: &str) -> String {
     format!("<p class=\"problem\">{}</p>", escape(text))
 }
 
-/// Who reads the words. With a `note` of whoever runs this, only that one says it.
+/// What a wish changes, and who reads the words.
 fn who_reads(around: &Around<'_>) -> String {
-    let ours = match around.note {
-        Some(_) => "",
-        None => "An AI reads your words and builds it. ",
-    };
     format!(
-        "<p class=\"quiet\">{ours}Only your own app changes. You try it first, and you can always go back.</p>{}",
+        "<p class=\"quiet\">Only your own app changes, and you try it first.</p>{}",
         where_they_go(around.note)
     )
 }
 
-/// The form for a wish on `app`. `label` is only heard, because the heading says it.
-fn form(label: &'static str, typed: &str, around: &Around<'_>) -> String {
+/// The form for a wish on `app`. `label` is only heard, because the heading says it. If they have shown us a place, they read
+/// here what we make of it.
+fn form(label: &'static str, typed: &str, ways: Ways<'_>, around: &Around<'_>) -> String {
     let number = around.number;
+    let (mut line, mut names) = (String::new(), String::new());
+    if let Some(spot) = ways.spot {
+        line = format!("<p class=\"said\"><bdi>{}</bdi></p>", escape(&spot.line()));
+        names = hidden(PLACE, &spot.place);
+        names += &spot
+            .page
+            .as_ref()
+            .map_or_else(String::new, |page| hidden(PAGE, page));
+    }
     format!(
-        "<form method=\"post\" action=\"{WISH}\">{}{}{}<button class=\"main wide\">Send</button></form>{}",
+        "{line}<form method=\"post\" action=\"{WISH}\">{}{}{names}{}<button class=\"main wide\">Send</button></form>{}{}",
         deed_field(&Deed::Wish { number }, around),
         hidden(NUMBER, number),
         field(label, WORDS, typed),
+        ways.show_us(),
         who_reads(around),
     )
+}
+
+/// `write`, or `note` with a place.
+fn asks_for_words(ways: Ways<'_>) -> &'static str {
+    if ways.spot.is_some() { "note" } else { "write" }
+}
+
+/// While they point at a place in the second frame. `code`: only the first answer has one, so the script opens that frame once.
+pub fn point(code: Option<Secret<String>>, ways: Ways<'_>) -> Piece {
+    let list = format!(
+        "<a class=\"inline\" href=\"{}&amp;{LIST}\">Choose from a list</a>",
+        ways.wish()
+    );
+    let below = format!(
+        "<p class=\"quiet\">Click something underlined.</p>{}",
+        act(&[list, back("Stop", ways)])
+    );
+    Piece {
+        code,
+        ..Piece::new("point", MAKE, "Click what you mean", below)
+    }
+}
+
+/// Each name is a link, so a choice changes nothing yet.
+pub fn list(spots: &[Spot], view: &str) -> Piece {
+    let wish = wish_in(view);
+    let lines = spots.iter().map(|spot| {
+        let (to, name) = (spot.query(), escape(&spot.place));
+        format!("<li><a class=\"button wide\" href=\"{wish}{to}\">{name}</a></li>")
+    });
+    let lines: String = lines.collect();
+    let below = format!(
+        "<p class=\"quiet\">These names stand on the page that is open.</p>\
+         <ul class=\"places\" role=\"list\">{lines}</ul><p><a class=\"inline\" href=\"{wish}\">Without a place</a></p>"
+    );
+    Piece::new("list", MAKE, "Which place do you mean?", below)
+}
+
+pub fn no_list(why: NoList) -> &'static str {
+    match why {
+        NoList::NotOpen => {
+            "There is no page open that we could look at. Write which place you mean."
+        }
+        NoList::Failed => "We can't look at the page right now. Write which place you mean.",
+        NoList::NoName => "We don't know a name on this page. Write which place you mean.",
+    }
 }
 
 fn field(label: &'static str, name: &'static str, typed: &str) -> String {
@@ -203,37 +303,45 @@ pub fn not_here_says(why: NotHere) -> &'static str {
 }
 
 /// The form, or the reason why there is none. Then the words stand there to be copied.
-fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> String {
+fn form_or_why(
+    label: &'static str,
+    typed: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    around: &Around<'_>,
+) -> String {
     match why_none(page.not_here, around) {
-        None => form(label, typed, around),
+        None => form(label, typed, ways, around),
         Some(why) if typed.is_empty() => format!("<p>{why}</p>"),
         Some(why) => format!("<p>{why}</p>{}", to_copy(typed)),
     }
 }
 
 /// On `app`, everything that a page about a wish can show.
-pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let write = |says, why: &str, below: String| {
-        Piece::new("write", MAKE, WHAT, problem(why) + &below).says(says)
+        Piece::new(asks_for_words(ways), MAKE, WHAT, problem(why) + &below).says(says)
     };
     match *shows {
         Shows::First {
             page, problem: why, ..
         } => {
-            let mut piece = about(page, ways, around);
+            let mut piece = about(page, ways, places, around);
             if let Some(why) = why {
                 piece.below.insert_str(0, &problem(&why.to_string()));
             }
             piece.says(says(why))
         }
-        Shows::OnlyTheApp { page } => about(page, ways, around),
+        Shows::OnlyTheApp { page } => about(page, ways, places, around),
         Shows::NotSent { typed, why } => {
             let (says, why) = not_sent(why);
-            write(says, why, form(WHAT, typed, around))
+            write(says, why, form(WHAT, typed, ways, around))
         }
-        Shows::OneAtATime { typed } => {
-            write(Says::NotPossible, ONE_AT_A_TIME, form(WHAT, typed, around))
-        }
+        Shows::OneAtATime { typed } => write(
+            Says::NotPossible,
+            ONE_AT_A_TIME,
+            form(WHAT, typed, ways, around),
+        ),
         Shows::NotHere { typed, why } => {
             write(Says::NotPossible, not_here_says(why), to_copy(typed))
         }
@@ -270,6 +378,7 @@ fn not_sent(why: NotSent) -> (Says, &'static str) {
         NotSent::Empty => (Says::NotUnderstood, "Write your wish first."),
         NotSent::TooLong => (Says::NotUnderstood, TOO_LONG),
         NotSent::Unseen => (Says::NotUnderstood, UNSEEN),
+        NotSent::NoSuchPlace => (Says::NotPossible, NO_SUCH_PLACE),
         NotSent::TooOld => (
             Says::NotPossible,
             "This page was too old, so your wish was not sent. Send it again.",
@@ -292,15 +401,15 @@ fn back(text: &'static str, ways: Ways<'_>) -> String {
     format!("<a class=\"inline\" href=\"{}\">{text}</a>", ways.wish())
 }
 
-fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+fn about(page: &Page, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let mut piece = match &page.now {
-        Now::NoWish => write(WHAT, "", page, around),
+        Now::NoWish => write(WHAT, "", page, ways, around),
         Now::Again { words, card } => {
             let typed = match card {
                 Some(card) => not_like_this(words.as_str(), card.as_str()),
                 None => words.as_str().to_owned(),
             };
-            write(WHAT, &typed, page, around)
+            write(WHAT, &typed, page, ways, around)
         }
         Now::InLine { words, before } => {
             let below = quote(words) + &in_line(*before) + GO_ON;
@@ -330,48 +439,79 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
             Piece::new("ready", READY, READY, below)
         }
         Now::Own { .. } | Now::Normal => {
-            Piece::new("mine", MAKE, WHAT, form_or_why(WHAT, "", page, around))
+            let below = form_or_why(WHAT, "", page, ways, around);
+            Piece::new(ways.spot.map_or("mine", |_| "note"), MAKE, WHAT, below)
         }
         Now::Over { words } => {
             let told = "<p>The trial changed nothing in your own app.</p>";
-            again("over", told, SAY_IT, words, page, around)
+            again(("over", SAY_IT), told, words, page, ways, around)
         }
         Now::NotBuilt { words, no } => {
             let told = sentence(no) + judged(no);
-            again("no", &told, once_more(no), words, page, around)
+            again(("no", once_more(no)), &told, words, page, ways, around)
         }
         Now::OutOfDate { words } => {
             let told = sentence(&Problem::Changed);
-            again("old", &told, "Your wish", words, page, around)
+            again(("old", "Your wish"), &told, words, page, ways, around)
         }
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
     if !page.now.is_open() {
-        piece.below += &apps(&page.apps, Some(&(ways.wish() + "&amp;")), around);
-        if !page.earlier.is_empty() {
-            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", ways));
-        }
+        piece.below += &below_the_form(piece.state, page, ways, places, around);
     }
     piece
 }
 
+fn below_the_form(
+    state: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    places: &Places,
+    around: &Around<'_>,
+) -> String {
+    // Somebody who reads why their own wish came to nothing gets no other one offered.
+    let others = if ["write", "mine"].contains(&state) {
+        places.others.as_str()
+    } else {
+        ""
+    };
+    let again = ways.wish() + "&amp;";
+    let apps = apps(&page.apps, Some(&again), &places.share, around);
+    let earlier = if page.earlier.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}</p>", to_manage("Earlier wishes", ways))
+    };
+    format!("{others}{apps}{earlier}")
+}
+
 const SAY_IT: &str = "Say it another way";
 
-fn write(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> Piece {
-    let below = form_or_why(label, typed, page, around);
-    Piece::new("write", MAKE, WHAT, below)
+fn write(
+    label: &'static str,
+    typed: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    around: &Around<'_>,
+) -> Piece {
+    let below = form_or_why(label, typed, page, ways, around);
+    Piece::new(asks_for_words(ways), MAKE, WHAT, below)
 }
 
 /// What became of a wish (`told` is markup), and the form with its words, so nobody has to type them twice.
 fn again(
-    state: &'static str,
+    (state, label): (&'static str, &'static str),
     told: &str,
-    label: &'static str,
     words: &WishWords,
     page: &Page,
+    ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
-    let form = form_or_why(label, words.as_str(), page, around);
+    let form = form_or_why(label, words.as_str(), page, ways, around);
+    // They have read what became of it, and now they write.
+    if ways.spot.is_some() {
+        return Piece::new("note", MAKE, WHAT, form);
+    }
     let below = format!("{told}<h2>{label}</h2>{form}");
     Piece::new(state, MAKE, heading(page, around), below)
 }
@@ -381,7 +521,7 @@ fn steps(at: At, asks_if_okay: bool) -> String {
     // Not "okay": a later step can still say no.
     let was_asked = asks_if_okay.then_some((DONE, "We checked what your wish is for"));
     let (okay, building) = match at {
-        At::AsksIfOkay => (Some((NOW, IS_IT_OKAY)), (LATER, BUILDING)),
+        At::AsksIfOkay => (Some((NOW, CHECKING)), (LATER, BUILDING)),
         At::WritesTest | At::WritesCode | At::RunsTest | At::GetsReady => {
             (was_asked, (NOW, BUILDING))
         }
@@ -405,17 +545,32 @@ pub fn not_like_this(words: &str, because: &str) -> String {
     format!("{words}\n\nNot like this: {because}")
 }
 
+/// Whether somebody can keep what they try. **Nobody keeps what they haven't seen.**
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keep {
+    Now,
+    /// The frame has not shown the change yet.
+    NotYet,
+    /// The version can't start, and the frame has the normal app.
+    Never,
+}
+
+const NOT_YET: &str = "You can keep it as soon as you see it here.";
+/// What each of the two buttons does.
+const YES_SAYS: &str = "Keep it: from then on it can save and send in your name. You can go back to the normal app at any time.";
+const NO_SAYS: &str =
+    "<p class=\"quiet\">No: it goes away for you, with what you saved while you tried it.</p>";
+
 /// The small strip on `try`, so that the change can be seen. **What a yes changes stands above the button,** because there is
-/// no second question.
+/// no second question. `look`: where the change is, as `Frame::where_to_look` says it. Markup.
 pub fn trying(
     words: &WishWords,
     it: &Trying,
-    why: Option<&Problem>,
-    can_keep: bool,
+    look: &str,
+    can_keep: Keep,
     ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
-    let why_not = why.map(|why| problem(&why.to_string()));
     let update = match &it.owner_checks {
         OwnerChecks::Fails { .. } => format!(
             "<p>This will probably not come along with the next update. {}</p>",
@@ -439,21 +594,25 @@ pub fn trying(
             card_lines(&it.cards, &card_of),
         ),
     };
-    let (says_so, act) = if can_keep {
-        let yes = "If you keep it: from then on it can save and send in your name.";
-        (yes, act(&[no, keep]))
-    } else {
-        let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
-        (cant, act(&[no]))
+    let (says_so, act) = match can_keep {
+        Keep::Now => (YES_SAYS, act(&[no, keep])),
+        Keep::NotYet => (NOT_YET, act(&[no])),
+        Keep::Never => {
+            let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
+            (cant, act(&[no]))
+        }
+    };
+    // The normal app has nothing new.
+    let look = match can_keep {
+        Keep::Now | Keep::NotYet => format!("<p>{look}</p>"),
+        Keep::Never => String::new(),
     };
     let below = format!(
-        "{}<p>{says_so}</p>{update}{act}\
-         <details><summary>More{decided}</summary>{}{}</details>",
-        why_not.unwrap_or_default(),
+        "{look}{NO_SAYS}<p>{says_so}</p>{update}{act}\
+         <details><summary>More{decided}</summary>{}{cards}</details>",
         quote(words),
-        cards,
     );
-    Piece::new("trying", "Keep it?", "You are trying it", below).says(says(why))
+    Piece::new("trying", "Keep it?", "You are trying it", below)
 }
 
 /// The frame beside the panel is not what the panel would be about: somebody else has signed in since, they try another version, or

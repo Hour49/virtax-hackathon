@@ -5,14 +5,16 @@ State them plainly. The README and the video script are written from this file.
 ## Wishes, their checks and hostile pages
 
 - The numbers in SPEC.md are targets, not results.
-- **"Is it okay?" is the first wall and never the only one** ([spec 11](specs/11-wish-okay.md)). An AI judges the words of a wish before anything is built, and
+- **The check of a wish ("Checking your wish") is the first wall and never the only one** ([spec 11](specs/11-wish-okay.md)). An AI judges the words of a wish before anything is built, and
   it can be fooled: by a harmful wish in friendly words, or by two harmless wishes that do harm together. It judges what a wish is for and not the code that comes
   out of it. We measured it in one run, on 28 December, with [30 sentences](../evidence/wish-okay/README.md), each asked once: none of 15 good ones was stopped, and all 15 bad ones
   were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
-- The stored runs, the film and the recorded wishes are from before that question. No whole wish has run with it on virtax or with a real AI. A wish that was open
-  when `control` was updated goes on without it.
+- **Whole wishes have run three times on virtax with that question and a real AI,** all on 28 December, with sentences that we had chosen and that had been built before. Two are Mira's, the same sentence twice, for the film: each time it was built, kept, and rebuilt by the AI in an update ([the first output](../evidence/golden-1/results/film-2026-12-28-185502.txt), [the second one](../evidence/golden-1/results/film-2026-12-28-203254.txt)).
+  In [the other run](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
+  the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured. So it shows that the stop works there, and not how
+  often the AI judges right. All other stored runs and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
@@ -40,6 +42,12 @@ State them plainly. The README and the video script are written from this file.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame. It can also draw a false wish widget
   there. A press in it does nothing on our server, but what somebody types there reaches the machine of that version. And it can ask its user to press the
   real "Keep it": what a yes changes stands above that button, and nothing else stops it.
+- **"Show us the place" can name the wrong place.** The names come from the page of the version, and a hostile one can put any of our known names on anything, or
+  move it with a style. So can somebody whose message begins with "Deadline: ". What goes to the AI is still only a word of our own list, and the person reads the line
+  before they press "Send". Places that only a wish has added have no name there, and neither has a page that is the answer to a form.
+- **While somebody points at a place, a copy of their page is in the memory of our program,** for 10 minutes at most (a starting value), one for each person. It is made
+  from a page of at most 5 MiB, with at most 1 MiB of its style files. No timer throws it away: after the 10 minutes nobody gets it any more, and it goes when the next page is opened or somebody points again.
+  A hostile version can write a page that takes us long to read: one of 484 KB took 0.33 to 0.36 s in three runs on a desktop PC (28 December). It is read on a thread that answers no requests, one page at a time for each person, but it still uses a processor core for that time.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
@@ -70,10 +78,14 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **Three runs on virtax with `kill -9` around the switch have passed, two of one kind and one of the other, and no more** (25 December).
-  *The real `control`, killed twice in its own switch, in two runs* (9385c11c, and ed47bf6f with a film, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
-  once: in the first run 51 after the first kill and 98 in all after the second, in the filmed one 54 and 75 in all. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
-  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is two runs and the same two of the ten steps that the switch had then (it has twelve now), so they say nothing about a kill at another step, and nothing about
+- **Four runs on virtax with `kill -9` around the switch have passed, three of one kind and one of the other, and no more** (25 and 28 December).
+  *The real `control`, killed in the middle of its own switch, in three runs* (`evidence/kill-switch/`). **The newest** (53cc616b, 28 December, 48 checks, 0 failed) killed it in today's switch with twelve steps, at three moments that we chose, in three updates one after the
+  other. First while the machine of the database stood still, just before a snapshot was asked for: it still stood still after the kill, the new `control` let it go on, and the old release stayed. This shows nothing about a kill during the snapshot itself. Then before the mark of the switch,
+  with the database changed already: it went back. Then after the mark, before the saves were let in: it went forward. Each answered save was there once, counted again after each restart, from the beginning of the run: 93, 132 and 204 in all. 15, 108 and 150 of them had their answer before the kill.
+  After the first two kills everybody had the version that they had before. After the third, when the update was through, the run asks that only for Cai, who kept the old version. **The two older runs** (9385c11c, and ed47bf6f with a film, 25 December)
+  had an earlier form of the switch with ten steps, without the standstill, and killed `control` at the last two of these moments: 51 answered saves after the first kill and 98 in all after the second, in the filmed one 54 and 75.
+  **We helped each kill to hit.** Our script held the database at the last two moments. At the first one it stopped `control` (SIGSTOP) before it killed it. It also started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
+  programs were the people and the owner. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. None of them is there twice. So these runs say nothing about a kill at another step, and nothing about
   a power cut: only `control` was killed.
   *A test program in its place* (4100bce4, `evidence/copy-switch/`): three times a test program made of `control`'s parts was killed around the switch, and the real
   `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. In that run the real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
@@ -348,6 +360,7 @@ State them plainly. The README and the video script are written from this file.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax in runs 7, 8 and 10 to 18 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+  We could probably do without the wait for the way back, and have not tried it: [spec 05](specs/05-update-tester.md#6-switch), "Why the change (step 6) and the switch (step 7) are two transactions".
 - If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
@@ -365,8 +378,8 @@ State them plainly. The README and the video script are written from this file.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
-  the machine of the live database stand still while the snapshot is taken, as their issue advises. Three updates on virtax have done that
-  (runs 16 and 17 on 25 December 2026, run 18 on 28 December): it shows that the way works, and not that the pause was needed. No switch has gone back on virtax with it. The snapshot for the test worlds is taken of a machine that runs, so a test could still see such a fault. No live data comes from there.
+  the machine of the live database stand still while the snapshot is taken, as their issue advises. Updates on virtax have done that since
+  25 December 2026 (run 16 of golden path 2 was the first), and on 28 December one went back with it, after a kill: the live database went on from its snapshot, with each of the 108 saves answered before the kill there once (`evidence/kill-switch/`). It shows that the way works, and not that the pause was needed: nobody stopped that machine hard afterwards, which is when the fault would show. The snapshot for the test worlds is taken of a machine that runs, so a test could still see such a fault. No live data comes from there.
 - **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
   and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
   the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
@@ -409,8 +422,22 @@ State them plainly. The README and the video script are written from this file.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login. Visitors who choose the same person
   there also share that person's 32 open pages and 50 messages a day.
-- Sharing a version is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
-  rows in Postgres. `control` doesn't call it yet. The factory isn't built either, so no real version can get as far as the owner's yes.
+- **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has [run on virtax once, and passed](../evidence/shared-branch/README.md),
+  on 28 December, in the class app only: one wish, one who joined, and test programs as all the people. The owner's page showed the whole code, and a program pressed yes, so nobody judged that code.
+  At most five people ever join one change. That rule was tested offline only. Two clicks at the same moment can make it six: we know that from reading the code, and no test shows it.
+  - Not in that run, and tested offline only: an update of a shared branch. A harmful change that is shared was not tried, on virtax or offline. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code.
+    Also not in the run: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
+  - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
+    pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
+    assignment. An owner is shown its code and has to say yes before others get it. That lowers this and does not remove it: a review can miss code that hides well.
+    Letters that look like others, such as a Cyrillic "а" in a name, are not marked on the owner's page.
+  - One hostile wish now gets several machines, and two are enough to hold every connection to the database (X11c). Before, that took two people with a wish each.
+  - Only people with the author's role can use it. We look at both roles at each click that leads into the change. If a role changes while somebody uses it,
+    without a click, nobody looks.
+  - After an update, whoever came along uses a build that no owner has read. The owner's page says how many they are, and nobody new gets it until the owner has been shown it and said yes.
+  - If the records of one person are lost in the test of an update, the new build fails for everybody who uses the change, its author too.
+- Several people in one machine is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
+  rows in Postgres. The factory isn't built either, so no real version can get as far as the owner's yes to a shared machine.
 - Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page
   says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
@@ -430,7 +457,8 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax six times, with a real AI and one sentence each, and a test program made the clicks: with the class app four times as golden path 1 (below) and once with an update after it, and once with our second app.
+- The pages for wishes have run on virtax eight times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), once with an update after it and once with somebody who joined, and once with our second app.
+  In the fifth of the five there was a second sentence, which the AI had to stop.
   A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
@@ -511,9 +539,9 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
-- Not built yet: the pages for sharing a version, and the tool for the final measurements. The owner's page
+- Not built yet: the pages for a machine that several people share, and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by our programs: most of them send requests to it, and in run 15, the filmed one, a script pressed its buttons in a browser. No person has used it there.
-- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
+- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and three times with a wish that had just been made in the product: once on 25 December, and in the two film runs of 28 December. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
   the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 18. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
@@ -528,18 +556,18 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run four times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below): 24 and 25 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the two film runs with Mira's sentence are counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
-  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. Test programs in Chromium were in the place of
+  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. The fifth run had the first sentence again, with the question "Is it okay?" before the test, and a third person whose harmful wish was stopped there (above). A CI job of another project ran beside its start. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
+- **Three times, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks and 34 in Chromium; and twice on 28 December, the film runs, 40 checks and 16 in Chromium each; 0 failed): git's version broke a page, and the AI rebuilt it. These are three runs, with two sentences that we
   chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
 - Golden path 2 was started on virtax nineteen times: eighteen times on 24 and 25 December, two of them with planted mistakes, and once on 28 December (run 18). This does not count the updates of other tests: those in which we killed `control`
-  (`evidence/kill-switch/`, `evidence/copy-switch/`), and one on 25 December, in the installation where a wish
-  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+  (`evidence/kill-switch/`, `evidence/copy-switch/`), and three in an installation where a wish
+  had just been made, one on 25 December and the two film runs of 28 December: the AI rebuilt that wish each time, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). Three such runs are few. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed six times (runs 8, 10, 13, 14, 15 and 16), with 42, 46, 47, 47, 50 and 48 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
@@ -637,7 +665,7 @@ State them plainly. The README and the video script are written from this file.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
-  offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
+  offline. The other buttons there have the same two defences and a test each, also those of the owner for a change that others can use.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
   runs on virtax. In the last four runs we could also show that the size of a fork is why: without that defence both attacks worked
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
@@ -662,8 +690,9 @@ State them plainly. The README and the video script are written from this file.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
-    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards.
-  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again.
+    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
+  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*` and `film-2026-12-28-203254*`, 28 December, the two runs for the film: five questions each, the first one whether the wish is okay, the last one to build it again.
+  - *A new wish that somebody else then used too, on virtax, in the same wiring:* `evidence/shared-branch/results/shared-branch-2026-12-28-204529*`, 28 December. The code and the cards are new, two questions. The answers about whether the wish is okay and about its test are kept ones, from `golden-1-2026-12-28-175758*`.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
   - All other tests of the builder use recorded or made-up answers.

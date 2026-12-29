@@ -5,6 +5,7 @@ really killed. The database, virtax and the owner are stand-ins. So this says no
 triggers: crates/adapters/postgres/tests/cases/concurrency.rs runs those in a real Postgres.
 """
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -15,11 +16,11 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA = HERE.parents[2] / "crates/adapters/sqlite/src/schema.sql"
-STEPS = ["change the database", "switch", "let saves in"]
+STEPS = ["take the point", "change the database", "switch", "let saves in"]
 SCRIPT = r"""set -euo pipefail
 HERE=$1 work=$2 bin=$2/bin PUBLIC=127.0.0.1:1 OWNER=teacher-2 RUN=kill-x LONGEST=${LONGEST:-20}
 die() { echo "die: $*"; exit 1; }
-trap 'kill -9 $control 2>/dev/null || true; touch "$work/answers.stop"; rm -f "$work/lock"' EXIT
+trap 'kill -9 $control $events $watcher 2>/dev/null || true; touch "$work/answers.stop"; rm -f "$work/lock"' EXIT
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
 . "$HERE/take-hooks.sh"
@@ -32,7 +33,16 @@ program_() { case $1 in owner-begins) does begins; touch "$work/begun"; echo "be
 live_database() { echo db-1; if [ -n "${NO_ANSWER:-}" ] && [ -e "$work/begun" ]; then echo no-answer; return 1; fi; [ ! -e "$work/begun" ] || [ -n "${NO_COPY:-}" ] || echo db-copy; }
 is_alive() { kill -0 "$control" 2>/dev/null; }
 # The lock is a file. The statement of `control` waits while it is there.
-vx() { touch "$work/lock"; while [ -e "$work/lock" ]; do command sleep 0.02; done; }
+vx() {
+    case "$1 $2" in
+    "cluster events") [ -z "${NO_EVENTS:-}" ] || { echo "no answer" >&2; return 1; }; exec tail -n +1 -f "$work/happens" ;; # `exec`, so that a kill of this ends `tail`
+    "machine get") does "looks at $3, control is $(state)"; at=$(<"$work/machine"); [ -z "${GOES_ON:-}" ] || is_alive || at="running running"
+        echo "{\"phase\": \"${at% *}\", \"wanted\": \"${at#* }\"}" ;;
+    *) is_held_here ;;
+    esac
+}
+state() { if is_alive; then sed 's/.*) \(.\).*/\1/' "/proc/$control/stat"; else echo dead; fi; }
+is_held_here() { touch "$work/lock"; while [ -e "$work/lock" ]; do command sleep 0.02; done; }
 sql() {
     case $2 in
     *"CREATE FUNCTION"*) does "trigger on $(sed -n 's/.*BEFORE UPDATE ON \([a-z]*\).*/\1/p' <<<"$2") in $1" ;;
@@ -43,6 +53,7 @@ sql() {
     *concat_ws*) echo "$ROW" ;;
     esac
 }
+touch "$work/happens"
 start_control
 ready
 """
@@ -156,6 +167,75 @@ echo 'ready again'""", control=COUNTS)
                 self.assertIn(says, said)
                 self.assertNotIn("control ended by kill -9", said)
                 self.assertNotIn("lets go of db-1, control is dead", calls)
+
+
+# `control` in a switch, as far as virtax's events show it. It never goes on by itself, so no test depends on who is quicker. LATE: virtax
+# told us only when the machine ran again. OVER: nobody told us, and the update went through. NEVER: the
+# switch does not come. FORGETS: the next start doesn't wake it.
+PAUSES = r"""w=${0%/*}; trap 'exit 0' TERM
+says() { echo '{"what":"machine-phase","machine":"'$1'","to":"'$2'","time":"2026-12-28T19:00:0'$3'.250000000Z"}' >>"$w/happens"; }
+[ ! -e "$w/begun" ] || [ -n "${FORGETS:-}" ] || { echo running running >"$w/machine"; says db-1 running 3; }
+again=$([ ! -e "$w/begun" ] || echo yes)
+echo ready
+until [ -e "$w/begun" ]; do sleep 0.02; done
+[ -z "${OVER:-}" ] || { echo 'the update is over' >&2; again=yes; }
+[ -n "$again" ] || [ -n "${NEVER:-}" ] || { echo ${LATE:-paused paused} >"$w/machine"; says db-copy paused 1; says db-1 paused 1; }
+while :; do sleep 0.02; done"""
+IN_THE_PAUSE = "begins_and_is_killed_in_the_pause\nstarts_again\nstop_answers\nwent_on"
+
+
+class KillInThePause(unittest.TestCase):
+    def test_it_stops_then_looks_then_kills_and_the_next_start_lets_the_machine_go_on(self):
+        said, calls = run(f"{IN_THE_PAUSE}\npython3 \"$HERE/kill_switch/ledger.py\" \"$work/killed/pause/live.ledger\" step", control=PAUSES, at="take the point")
+        self.assertIn("take the point: started\nfailed: 0\n", said)
+        self.assertEqual(calls, ["begins", "looks at db-1, control is T", "looks at db-1, control is dead"], said)
+        order = [said.index(one) for one in ("THE SCRIPT STOPPED control FIRST (SIGSTOP)", "control ended by kill -9", 'the ledger was at "take the point: started"',
+                                             "THE SCRIPT STARTS control AGAIN", "it stood still for 2000 ms, by virtax's clock")]
+        self.assertEqual(order, sorted(order))
+
+    def test_a_kill_that_comes_too_late_is_not_hit_and_never_passes(self):
+        for why, killed, options in (("the machine runs again", False, {"LATE": "running running"}), ("the machine is on its way", False, {"LATE": "paused running"}),
+                                     ("nobody heard it", False, {"OVER": "yes"}), ("the switch was further", True, {"at": "change the database"})):
+            with self.subTest(why):
+                said, _ = run(IN_THE_PAUSE, **{"control": PAUSES, "at": "take the point"} | options)
+                self.assertIn("die: NOT HIT, so this run says nothing", said)
+                self.assertEqual("control ended by kill -9" in said, killed, said)
+                self.assertNotIn("STARTS control AGAIN", said)
+                self.assertNotIn("failed: 0", said)
+
+    def test_a_machine_that_nobody_or_somebody_else_wakes_is_red(self):
+        for red, options in (("after the kill the machine of the database still stands still", {"GOES_ON": "yes"}),
+                             ("the machine of the database stood still once, and went on", {"FORGETS": "yes"})):
+            with self.subTest(red):
+                said, _ = run(IN_THE_PAUSE, control=PAUSES, at="take the point", **options)
+                self.assertRegex(said, f"FAILED  {red}")
+                self.assertIn("failed: 1\n", said)
+
+    def test_it_waits_for_as_long_as_the_machine_has_not_stood_still(self):
+        said, calls = run(IN_THE_PAUSE, control=PAUSES, NEVER="yes", LONGEST="1")
+        self.assertIn("die: not in time: is_stopped", said)
+        self.assertEqual(calls, ["begins"], said)
+
+    def test_without_the_events_of_virtax_it_ends(self):
+        said, _ = run(IN_THE_PAUSE, control=PAUSES, NO_EVENTS="yes")
+        self.assertRegex(said, "die: nobody hears virtax's events any more: (?s:.*)no answer")
+        self.assertNotIn("control ended by kill -9", said)
+
+    def test_only_the_pause_of_this_machine_stops_the_program_and_only_once(self):
+        pause = {"what": "machine-phase", "machine": "db-1", "to": "paused"}
+        others = [json.dumps(pause | change) for change in ({"machine": "db-2"}, {"to": "running"}, {"what": "another"})] + ["error: no answer", "[]"]
+        for lines, stops in ((others, False), ([*others, json.dumps(pause), json.dumps(pause | {"at": 2})], True)):
+            with self.subTest(stops=stops), tempfile.TemporaryDirectory() as folder, subprocess.Popen(["sleep", "60"]) as program:
+                try:
+                    subprocess.run(["python3", HERE / "kill_switch/stops_at_the_pause.py", str(program.pid), "db-1", f"{folder}/events", f"{folder}/stopped"],
+                                   input="".join(f"{line}\n" for line in lines), text=True, check=True, timeout=30)
+                    self.assertEqual(pathlib.Path(folder, "events").read_text().splitlines(), lines)
+                    stopped = pathlib.Path(folder, "stopped")
+                    self.assertEqual(stopped.read_text() if stopped.exists() else None, f"{lines[-2]}\n" if stops else None)
+                    if stops:
+                        self.assertTrue(os.WIFSTOPPED(os.waitpid(program.pid, os.WUNTRACED)[1]))
+                finally:
+                    program.kill()
 
 
 # demo/record/kill-take.sh, as far as the run sees it. ENTER and DARK can be left out.

@@ -2,8 +2,9 @@
 // oneDiagram(state, p, { narrow }) gives the inside of an <svg>, viewBox from boxOf(narrow).
 // state 'wish': p 1 Ask · 2 The test first · 3 Build · 4 Try · 5 Keep.   state 'update': p 1 Copy · 2 Move · 3 Compare · 4 Decide · 5 Switch.
 // p may lie between two steps: the part that belongs to a step is drawn as far as p has come into it.
-// `okay: true` is the setting of the phase "Is it okay?": it stands at p = 1.5 at our server, is number 2, and the others move up by one.
+// `okay: true` is the setting of the phase "Checking your wish": it stands at p = 1.5 at our server, is number 2, and the others move up by one.
 // `name: 'Mira'` says whose app it is, in place of "you" and "your app".
+// `owner: true` names the person of an update "the owner" at every step, for a picture that stands still. Without it only while step 4, Decide, is drawn.
 // `words: false` leaves out all words but the numbers. spots(state, { narrow }) says where they belong, for whoever sets them in letters of their own.
 const C = { sky: '#dce8ee', line: '#1b2340', earth: '#1e2140', ground: '#2a2e55', band: '#383d6b', on: '#eceffa', quiet: '#b3b9da', dim: '#7880b0', wish: '#f2b134', update: '#6fb1f7', data: '#eceffa', app: '#f4f7f8', good: '#bcdc9b', bad: '#ff7a66' }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t) }
@@ -21,7 +22,7 @@ const numbers = (L, isUpdate) => {
   const [ax, ay, aw, ah] = L.app, [, sy, , sh] = L.server, [tx, ty, tw, th] = L.test, [mx, my, mw] = L.machine, y1 = (ay + ah + sy) / 2 + (L === NARROW ? 2 : 0), y2 = (sy + sh + my) / 2
   return isUpdate ? [[(L.db[0] + L.copy[0]) / 2, L.db[1]], [mx + mw * 0.24, y2], [(tx + tw + mx) / 2, ty + th * 0.55], [L.you[0], (L.sky + sy) / 2], [mx + mw * 0.76, y1]] : [[ax + aw * 0.3, y1], [tx + tw / 2, y2], [mx + mw * 0.24, y2], [mx + mw * 0.76, y2], [(L.you[0] + 34 + ax) / 2, L.you[1]]]
 }
-export function oneDiagram(state, p, { narrow = false, words = true, okay = false, name = '' } = {}) {
+export function oneDiagram(state, p, { narrow = false, words = true, okay = false, name = '', owner = false } = {}) {
   const L = narrow ? NARROW : WIDE, now = Math.min(5, Math.max(1, Math.ceil(p - 0.001))), isUpdate = state === 'update', asks = okay && !isUpdate, hue = isUpdate ? C.update : C.wish, judged = asks && p > 1.02 && p <= 1.5, on = (n) => asks && n === 2 ? ease((p - 1.5) * 2) : ease(p - n + 1), lit = (n) => !judged && now === n
   const text = (x, y, words, { size = L.t, weight = 640, fill = C.on, anchor = 'start' } = {}) => !words ? '' : `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${words}</text>`
   const box = ([x, y, w, h], fill, stroke, r = 12, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.4" ${more}/>`
@@ -45,7 +46,7 @@ export function oneDiagram(state, p, { narrow = false, words = true, okay = fals
   }
   // 1 the person, 2 the app with the button
   const kept = isUpdate ? 1 : ease(p - 4), moved = isUpdate ? ease(p - 4) : 0
-  o += person(...L.you, narrow ? 0.8 : 1, isUpdate && lit(4) ? C.update : C.app) + text(L.you[0] + (narrow ? 0 : 42), L.you[1] + (narrow ? -38 : 34), isUpdate && lit(4) ? 'the owner' : name || 'you', { ...dark, anchor: narrow ? 'middle' : 'start' })
+  o += person(...L.you, narrow ? 0.8 : 1, isUpdate && lit(4) ? C.update : C.app) + text(L.you[0] + (narrow ? 0 : 42), L.you[1] + (narrow ? -38 : 34), isUpdate && (owner || lit(4)) ? 'the owner' : name || 'you', { ...dark, anchor: narrow ? 'middle' : 'start' })
   o += box(L.app, C.app, C.line) + page([ax, ay, aw, ah], moved > 0.5 ? C.update : '#cdd6e0', kept) + text(ax + 14, ay + ah - (narrow ? 9 : 11), name ? `${name}’s app` : 'your app', dark) + `<rect x="${ax + aw - (narrow ? 13 : 17)}" y="${ay + ah * 0.26}" width="${narrow ? 13 : 17}" height="${ah * 0.42}" rx="5" fill="#0b57c2"/>`
   // 3 our server
   o += box(L.server, C.band, C.band) + text(sx + (narrow ? 14 : 26), sy + sh / 2 + 6, 'our server')
@@ -65,8 +66,8 @@ export function oneDiagram(state, p, { narrow = false, words = true, okay = fals
   o += `<path d="M${dx} ${dy}H${mid - gap}V${dy + dh}H${dx}ZM${mid + gap} ${dy}H${dx + dw}V${dy + dh}H${mid + gap}Z" fill="${C.band}" stroke="${C.quiet}" stroke-width="2"/>` + (narrow ? text(dx - 10, dy + dh - 5, 'the door', { anchor: 'end' }) : text(dx + dw + 14, dy + dh - 6, 'the door'))
   o += drum(bx, by, L.r, C.data) + text(bx + L.r + 12, by + 7, narrow ? 'data' : 'the database')
   if (isUpdate) { const [cx, cy] = L.copy, k = on(1); if (k > 0.02) o += `<g opacity="${k.toFixed(2)}">${drum(cx, cy, L.r, C.ground, C.data, 'stroke-dasharray="7 6"')}${narrow ? text(cx, cy + L.r + 14, 'snapshot', { size: L.s, anchor: 'middle' }) : text(cx, cy + L.r + 18, 'snapshot: a photo of it', { size: L.s, anchor: 'middle' })}</g>` }
-  // Is it okay? A gate at our server, before anything else begins.
-  if (asks && p > 1.02) { const x = sx + sw * (narrow ? 0.6 : 0.62), y = sy + sh / 2, k = ease((p - 1) * 2); o += `<g opacity="${k.toFixed(2)}">${text(x + (narrow ? 20 : 28), y + 6, 'is it okay?')}<circle cx="${x}" cy="${y}" r="${narrow ? 13 : 17}" fill="${judged ? hue : C.on}" stroke="${C.line}" stroke-width="2.4"/><text x="${x}" y="${y + (narrow ? 5 : 6)}" text-anchor="middle" font-size="${narrow ? 14 : 17}" font-weight="700" fill="${C.line}">2</text></g>` }
+  // Checking your wish: a gate at our server, before anything else begins.
+  if (asks && p > 1.02) { const x = sx + sw * (narrow ? 0.5 : 0.62), y = sy + sh / 2, k = ease((p - 1) * 2); o += `<g opacity="${k.toFixed(2)}">${text(x + (narrow ? 20 : 28), y + 6, 'checking your wish')}<circle cx="${x}" cy="${y}" r="${narrow ? 13 : 17}" fill="${judged ? hue : C.on}" stroke="${C.line}" stroke-width="2.4"/><text x="${x}" y="${y + (narrow ? 5 : 6)}" text-anchor="middle" font-size="${narrow ? 14 : 17}" font-weight="700" fill="${C.line}">2</text></g>` }
   // The switch: one moment for everybody.
   if (isUpdate && p > 4.02) { const k = ease((p - 4) * 1.5), x = mx + mw * 0.76 + (narrow ? 20 : 28); o += `<g opacity="${k.toFixed(2)}">${text(x, sy + sh / 2 + 6, 'at one moment', { size: L.s, anchor: narrow ? 'end' : 'start' }).replace(`x="${x}"`, `x="${narrow ? x - 46 : x}"`)}</g>` }
   // The numbers stand on the ways.

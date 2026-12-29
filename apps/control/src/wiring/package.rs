@@ -225,6 +225,14 @@ impl AppPackage {
         &before.last().unwrap_or(&self.first).names
     }
 
+    /// What the app of this contract calls things. `None`: that of the first one.
+    pub(super) fn names_of(&self, contract: Option<ContractVersion>) -> &str {
+        let its = self
+            .said()
+            .filter(|said| Some(said.contract.number) <= contract);
+        &its.last().unwrap_or(&self.first).names
+    }
+
     fn said(&self) -> impl Iterator<Item = &Said> {
         std::iter::once(&self.first).chain(&self.later)
     }

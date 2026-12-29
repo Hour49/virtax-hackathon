@@ -1,9 +1,11 @@
 /* The first screen, the diagram, the walls. The rest is in style.css. */
-.first { --pad: clamp(16px, 4vw, 56px); --made: 330px; position: relative; background: var(--sky); display: grid; grid-template-columns: minmax(0, 704fr) minmax(0, 600fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 24px; height: calc(100svh - 46px); min-height: 640px; max-height: 1040px; }
+.first { --pad: clamp(16px, 4vw, 56px); --made: 400px; position: relative; background: var(--sky); display: grid; grid-template-columns: minmax(0, 704fr) minmax(0, 600fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 24px; height: calc(100svh - 46px); min-height: 640px; max-height: 1040px; }
 .first .bar { position: relative; inset: auto; grid-column: 1 / -1; }
 .first .tell { grid-column: 1; padding-left: var(--pad); z-index: 2; }
 .first h1 { font-size: clamp(34px, 3.4vw, 50px); }
-.lead { font-size: 19px; line-height: 1.34; margin: 12px 0 18px; max-width: 40em; text-wrap: pretty; }
+.for { font-size: 16px; line-height: 1.35; margin-bottom: 16px; color: var(--on-sky-quiet); }
+.for a { color: inherit; text-underline-offset: .22em; }
+.lead { font-size: 19px; line-height: 1.34; margin: 12px 0 8px; max-width: 40em; text-wrap: pretty; }
 .first .tree { grid-column: 2; grid-row: 2 / 4; width: 100%; height: 100%; min-height: 0; padding-right: calc(var(--pad) * .5); font-family: Familjen, sans-serif; display: block; overflow: visible; }
 .window { grid-column: 1; grid-row: 3; margin: 0 0 26px var(--pad); min-height: 0; display: flex; flex-direction: column; border-radius: 13px; background: #faf9f5; box-shadow: 0 0 0 1.5px var(--on-sky); overflow: hidden; }
 .window figcaption { flex: none; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; background: #f3f5f8; border-bottom: 1px solid #c9ced6; color: #16191d; font: 14px/1 system-ui, sans-serif; white-space: nowrap; }
@@ -38,6 +40,9 @@
 .popups .tab.calm { background: white; color: #0b57c2; }
 .popups .tab .ring { width: 1.1em; height: 1.1em; }
 .popups .panel:not(.strip) > .quiet { margin: .8em 0 0; }
+.popups .panel:not(.strip) > .names { margin-top: .4em; }
+.popups .strip .quiet { margin-bottom: .4em; }
+@container (min-width: 521px) { .popups .strip:has(.apart) { width: min(33em, 100% - 2em); } }
 .popups .row { display: flex; flex-wrap: wrap; gap: .5em .75em; }
 .popups .apart { justify-content: space-between; }
 .field-of { min-height: 4.4em; padding: .6em .75em; border: 1px solid #767e8b; border-radius: .5em; }
@@ -60,12 +65,12 @@
 @container (max-width: 520px) {
   .popups .tab { top: auto; right: 1em; bottom: 1em; transform: none; writing-mode: horizontal-tb; border-right: 1px solid #0b57c2; border-radius: 2em; padding: .5em 1.1em; }
   .popups .panel, .popups .strip { left: 0; right: 0; bottom: 0; width: auto; border-radius: 1em 1em 0 0; border-width: 1px 0 0; }
-  .popups .panel:not(.strip) > .quiet { display: none; }
+  .popups .panel:not(.strip) > .quiet:not(.names) { display: none; }
   .popups .strip { padding: .55em 1em .7em; }
   .popups .strip .quiet { line-height: 1.3; margin-bottom: .45em; }
   .field-of { min-height: 3.6em; }
 }
-@container (max-height: 330px) { .popups .panel:not(.strip) > .quiet { display: none; } .field-of { min-height: 3.6em; } }
+@container (max-height: 330px) { .popups .panel:not(.strip) > .quiet:not(.names) { display: none; } .field-of { min-height: 3.6em; } }
 
 .hold { grid-column: 1 / -1; background: var(--earth); color: var(--on-earth); padding: 18px var(--pad) 50px; }
 .hold :focus-visible { outline-color: var(--on-earth); }
@@ -87,8 +92,25 @@
 .hold .go { margin: 0; white-space: nowrap; background: var(--on-earth); color: var(--earth); min-width: 118px; }
 .hold .go:hover { background: white; }
 .hold .now { max-width: calc(100% - var(--made) - 32px); }
-.made { position: absolute; right: var(--pad); bottom: 62px; width: var(--made); font-size: 14px; line-height: 1.34; color: var(--on-earth-quiet); background: var(--earth); }
-.how .cue { top: -34px; color: var(--on-earth); }
+.made { position: absolute; right: var(--pad); bottom: 44px; width: var(--made); font-size: 14px; line-height: 1.34; color: var(--on-earth-quiet); background: var(--earth); }
+.made :focus-visible { outline-color: var(--on-earth); }
+.made details[open] > summary::after { content: none; }
+/* Opened, it needs more room than the ground has on a low screen, so it goes up over the sky. */
+@media (min-width: 901px) { .made:has([open]) { bottom: 8px; z-index: 4; border-radius: 10px; box-shadow: 0 0 0 10px var(--earth); } }
+.made summary { width: fit-content; padding: 4px 0; font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
+#update .cue { top: -34px; color: var(--on-earth); }
+
+/* Short answers, one under the other: an update, and "Your information". */
+.part.short { min-height: 0; align-items: start; padding-block: 72px; }
+.ways { list-style: none; margin: 0; padding: 0; }
+.ways li { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 640px); gap: 4px 32px; padding: 18px 0 20px; border-top: 3px solid var(--earth-3); }
+.ways b { font-size: 21px; line-height: 1.25; font-weight: 640; letter-spacing: -.01em; }
+.ways p { margin: 0 0 6px; }
+.ways .more { margin: 0; }
+#engineers { border-top: 1.5px solid #b9cbd6; }
+#engineers p { max-width: 640px; }
+#engineers h3 { font-size: 27px; line-height: 1.1; letter-spacing: -.02em; font-weight: 640; padding-top: 18px; }
+#engineers .ways li { border-color: #b9cbd6; }
 
 .part.how { grid-template-columns: clamp(270px, 27vw, 390px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px clamp(32px, 4vw, 64px); }
 .how .tell { align-self: end; }
@@ -137,15 +159,18 @@ details[open] > summary::after { content: "–"; }
 .intro p { font-size: 19px; line-height: 1.38; }
 #title { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.07; letter-spacing: -.03em; font-weight: 640; text-wrap: balance; }
 
-@media (max-width: 1320px) { .first { --made: 270px; } .made { font-size: 13px; } .phases button { font-size: 16px; gap: 7px; } }
+@media (min-width: 1200px) { .for { white-space: nowrap; } }
+@media (max-width: 1480px) { .first { --made: 340px; } }
+@media (max-width: 1320px) { .first { --made: 330px; } .made { font-size: 13px; } .phases button { font-size: 16px; gap: 7px; } }
 .eight button { font-size: 16px; gap: 7px; }
 .eight li + li::before { width: 10px; margin: 0 4px; }
 @media (max-width: 1420px) { .eight button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } }
-@media (max-width: 1160px) { .phases button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .phases li + li::before { width: 20px; } }
+@media (max-width: 1160px) { .phases button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .phases li + li::before { width: 12px; } }
 @media (min-width: 901px) and (max-height: 800px) {
   .first h1 { font-size: 34px; max-width: 20em; }
   .first .bar { padding-block: 14px 8px; }
-  .lead { font-size: 17px; margin: 8px 0 12px; }
+  .lead { font-size: 17px; margin: 8px 0 6px; }
+  .for { font-size: 15px; margin-bottom: 10px; }
   .window { margin-bottom: 16px; }
   .hold { padding-top: 10px; }
   .hold .now { margin-top: 6px; }
@@ -158,7 +183,9 @@ details[open] > summary::after { content: "–"; }
   .first .bar { padding-bottom: 8px; }
   .first .tell { padding-right: var(--pad); }
   .first h1 { font-size: clamp(27px, 7.6vw, 44px); }
-  .lead { font-size: 16.5px; line-height: 1.32; margin: 8px 0 12px; }
+  .lead { font-size: 16.5px; line-height: 1.32; margin: 8px 0 6px; }
+  .for { font-size: 14px; line-height: 1.3; margin-bottom: 10px; }
+  .for span { display: none; }
   .window { margin: 0 var(--pad); height: 256px; position: relative; z-index: 2; }
   .window figcaption { height: 32px; font-size: 13px; }
   .first .tree { width: 100%; height: clamp(272px, 40vw, 420px); margin: 0 0 -1px; padding: 0 var(--pad); }
@@ -167,12 +194,16 @@ details[open] > summary::after { content: "–"; }
   .phases li + li::before { content: none; }
   .phases button { padding: 2px; min-height: 36px; font-size: 16px; }
   .phases i { width: 28px; height: 28px; font-size: 15px; }
+  .phases button { gap: 6px; }
+  .phases [aria-current] span { max-width: 4.7em; white-space: normal; text-wrap: balance; text-align: left; font-size: 15px; line-height: 1.05; }
   .phases .after button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .hold .now { max-width: none; gap: 14px; margin-top: 2px; }
   .hold .now p { flex: 1; font-size: 17px; line-height: 1.24; min-height: 3.72em; }
   .hold .go { min-width: 0; padding: 10px 14px 11px; font-size: 16px; }
   .made { position: static; width: auto; background: var(--earth); padding: 0 var(--pad) 16px; font-size: 13px; }
-  .how .cue { display: none; }
+  #update .cue { display: none; }
+  .part.short { padding-block: 44px; }
+  .ways li { grid-template-columns: minmax(0, 1fr); padding: 14px 0 16px; }
   .part.how { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; padding-top: 34px; }
   .how .read, .how .picture { grid-column: 1; grid-row: auto; }
   .how .picture svg { max-height: none; }
@@ -183,6 +214,7 @@ details[open] > summary::after { content: "–"; }
   .walls p { font-size: 16.5px; }
   .intro { padding-top: 40px; }
 }
+@media (max-width: 520px) and (min-height: 801px) { .first .tree { height: 238px; } }
 /* On a low phone the crown stands behind the app's window, so that the wish is in sight. */
 @media (max-width: 900px) and (max-height: 800px) { .first .tree { margin-top: -84px; } }
 @media (max-width: 379px) { .abouts { gap: 14px; } .hold .now p { font-size: 16px; } }

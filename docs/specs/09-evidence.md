@@ -300,16 +300,17 @@ They are also the examples that the form shows to each of them. The start prints
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
 - **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 and 28 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
-- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
+- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. The panel beside the app sends its wish to `app` and not to `manage`, so the demo stands there too, and answers with the same as a piece for the panel ([spec 12](12-wish-widget.md)). Until 29 December 2026 it didn't: any other wish from the panel was begun, and its maker read that we had asked the AI three times. Nothing is written down. Four reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
 |---|---|
 | Other words, or the wish of another role | This demo can't play this wish. Nobody works on it. |
+| The right words, with a place that they have shown in the panel | This demo can play this wish only as it is. Send it without a place. |
 | They use a version, so the recorded change doesn't fit | This demo plays a wish only for somebody who uses the normal app. |
 | Six wishes were made in this run | This run has made six wishes, and that is all it has room for. Start the demo again. |
 
-- What they typed is shown only if the form came from our own page on `manage`, and as text, never as markup. Whoever isn't signed in, and every form that isn't ours, goes on to `control`, which has its own answers.
-- Spaces and line ends around the words don't count. Everything else does.
+- What they typed is shown only if the form came from our own page on the same address, and as text, never as markup. Whoever isn't signed in, and every form that isn't ours, goes on to `control`, which has its own answers.
+- Spaces and line ends around the words don't count. Everything else does, also a place that they have shown in the panel: `control` writes a line about it in front of the words, and nobody has recorded that.
 - **Six is a guess.** Each one takes containers, memory and time. The number comes from the ledger, so the same form sent twice counts once.
 
 #### Containers for new versions
@@ -320,7 +321,7 @@ A new set of files gets its container when the first page is asked for, usually 
 
 Nothing in them is copied or changed after they are made. Two things have to hold:
 
-1. **A new, optional text in `Ai`,** in place of "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
+1. **A new, optional text in `Ai`,** in place of "An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
 2. The form for a wish stays a `POST` to `/wish` with the field `words`, the two answers stay at `/trial/yes` and `/trial/no`, and the way back at `/use`.
 
 #### What the start prints for it
@@ -424,9 +425,9 @@ with its version or "without virtax" with what the file says about the fake, the
   and the last count of the answered saves is as expected.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
   "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
-- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
-  will need a review first, and that sharing is not open yet.
-- **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
+- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why
+  whoever uses another person's change gets a machine of their own ([13](13-shared-branch.md)).
+- **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried in these runs.
   Its title is "Try to break it · Wishtree".
 - **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. Under "A broken version" it leads to `/past-us/`, and says that the database was a stand-in and nothing there is virtax. It has no others.
 
@@ -540,8 +541,8 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
 one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
-"Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them." is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. `evidence/site/test_fill.py` looks for the two
-steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). A third update has had it since, run 18 on 28 December; the sentence names its day, so it stays true. **No test notices when a kill run with the pause is stored:** then this sentence and the one before it go from all three.
+After it stands what the kill run of 28 December 2026 showed (`evidence/kill-switch/`): our script killed the real server in that pause, just before a snapshot was asked for. It is fixed text in `evidence/end-it/build` and `evidence/break-it/page`, and `evidence/site/index.template.html` tells of the whole run.
+`evidence/site/test_fill.py` compares all three with the ledger of that kill. The sentence about the `--kills` file stays, because that older run has no pause. **No page may say "during the snapshot":** no run shows a kill there.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
@@ -805,7 +806,7 @@ compared only where the command knows the sentence, because most of them are no 
 is written in digits. The help text of the command says so too. If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
 changes its words in the command. A number is found also in "14MiB", "_14_" and "(14)". Not read: code, notes in `<!-- -->`, days, years and the marks 1 to 4 of the picture in brackets, versions, "release 2", and what a computer needs
 ("4 GB", "4 processors"), also where such a number would be a result. Counted there: how often the update and the way from a sentence to a
-yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the merges of three older projects (`evidence/others/`, typed from the figure of a paper and not measured by us), the faults, how often a finished save had to be on a page of the last update (`evidence/history/check.py` on its files, and the command in the README has to name the same run), how many planted faults we expected to notice (`EXPECTED-3.md`, set) and how many the first run of the forty did, the latest save in a copy of the database, what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages), and of the one stored run of everybody-home the people whose machines slept, what virtax held and what its storage used (`evidence/everybody-home/results/`, the middle of five looks). A second run of that kind, or one that did not pass, turns the sentence red: its words are for one.
+yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the merges of three older projects (`evidence/others/`, typed from the figure of a paper and not measured by us), the faults, how often a finished save had to be on a page of the last update (`evidence/history/check.py` on its files, and the command in the README has to name the same run), how many planted faults we expected to notice (`EXPECTED-3.md`, set) and how many the first run of the forty did, the latest save in a copy of the database, what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages), and of the one stored run of everybody-home the people whose machines slept, what virtax held and what its storage used (`evidence/everybody-home/results/`, the middle of five looks). A second run of that kind, or one that did not pass, turns the sentence red: its words are for one. The same goes for the one stored run in which somebody else used a change (`evidence/shared-branch/results/`): its checks, and who joined, by its ledger. It is red too if somebody had approved a machine for several people there, because the sentence says that each has their own.
 
 **Not compared, and written in words:** that two of the seven false alarms come from a page that is new in the release. That is a judgement and stands in no raw file. And that the page of #334 met one of its three conditions: the script that judged it is only in the branch of #334 (`evidence/faults/README.md`).
 

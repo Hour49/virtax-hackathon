@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishtree: ask for a change, and the app changes only for you</title>
-<meta name="description" content="One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.">
+<meta name="description" content="Type what you want different. An AI builds it, and you try it before you keep it. Everybody else’s app stays as it is.">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wishtree.bogdantruta.com/">
 <meta property="og:title" content="Wishtree: ask for a change, and the app changes only for you">
-<meta property="og:description" content="One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.">
+<meta property="og:description" content="Type what you want different. An AI builds it, and you try it before you keep it. Everybody else’s app stays as it is.">
 <meta property="og:image" content="https://wishtree.bogdantruta.com/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,8 @@
   <header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a class="film" href="/film/">Watch the film, 3 minutes</a><a href="#how">How it works</a><a href="#safe">Safety</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
   <div class="tell">
     <h1 id="headline">Ask for a change, and the app changes only for you.</h1>
-    <p class="lead">An AI writes the change, and nobody reads its code. So every version runs locked in, in a virtual machine of its own, with virtax.</p>
+    <p class="lead">Type what you want different. An AI builds it, and you try it before you keep it. Everybody else’s app stays as it is.</p>
+    <p class="for"><a href="#engineers">For engineers</a>: each version is a virtual machine of its own, on virtax. <span><a href="/end-it/">End our server</a> · <a href="/break-it">31 attacks</a> · <a href="/past-us/">Fool our comparison</a></span></p>
   </div>
   <figure class="window" aria-label="The school app, as Mira sees it">
     <figcaption><b id="app-now">The normal app</b><span>You are <b>Mira Lumen</b></span></figcaption>
@@ -36,14 +37,27 @@
     <ol class="phases" id="phases" aria-label="The phases of a wish"></ol>
     <div class="now"><p id="says" aria-live="polite"></p><button type="button" class="go" id="go">Next</button></div>
   </div>
-  <p class="made" id="made"></p>
+  <div class="made" id="made"><p id="made-says"></p><details><summary>Where it comes from</summary><p id="made-from"></p></details></div>
+</section>
+
+<section class="part short" id="update" aria-labelledby="update-title">
+  <a class="cue" href="#update">When the app gets an update <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7.5 6 6 6-6"/></svg></a>
+  <div class="tell">
+    <h2 id="update-title">When the app gets an update</h2>
+    <p>We try your change in a copy of the new app and test it again.</p>
+    <p class="small"><a href="#how" id="see-update">Look at an update, phase by phase</a></p>
+  </div>
+  <ol class="ways">
+    <li><b>It still works</b><p>Your change comes along. If a page looks different, the owner of the app decides.</p></li>
+    <li><b>It no longer fits</b><p>The AI writes it again, three tries at most.</p></li>
+    <li><b>It still fails</b><p>You keep your old version, if that is safe with the new data. If not, you get the normal app, and your wish is kept.</p></li>
+  </ol>
 </section>
 
 <section class="part how" id="how" aria-labelledby="how-title">
-  <a class="cue" href="#how">How it works <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7.5 6 6 6-6"/></svg></a>
   <div class="tell">
     <h2 id="how-title">How it works</h2>
-    <p>virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.</p>
+    <p>You write one sentence, an AI writes the change, we test it in a machine of its own, and you try it before it becomes your app.</p>
     <fieldset class="views"><legend>What happens</legend><label><input type="radio" name="state" value="wish" checked><span>A wish</span></label><label><input type="radio" name="state" value="update"><span>An update</span></label></fieldset>
   </div>
   <div class="picture"><svg id="diagram" aria-hidden="true"></svg></div>
@@ -56,13 +70,25 @@
   </div>
 </section>
 
+<section class="part short" id="info" aria-labelledby="info-title">
+  <div class="tell">
+    <h2 id="info-title">Your information</h2>
+    <p>So far all people and all data in it are invented.</p>
+  </div>
+  <ul class="ways">
+    <li><b>What the AI gets</b><div><p>Your words, exactly as you type them, and whether you are a teacher, a parent or a pupil. So write no names and nothing private. With “Show us the place”, the name of that place in the app goes to the AI too.</p><details class="more"><summary>And for building</summary><p>It also gets the app’s code and a school with invented people.</p></details></div></li>
+    <li><b>What it doesn’t get</b><div><p>The messages and hand-ins in your app.</p><details class="more"><summary>Also not when an update fails</summary><p>If a test of an update fails, the AI hears which step failed, and not what the page showed.</p></details></div></li>
+    <li><b>Who can see what</b><div><p>Your version shows you only what you may see in the app anyway. The owner of the app can read your wish. If you let others use your change, they see your name and your sentence. If an update makes a page look different, the owner also sees up to four pages, before and after. They can be yours, with what stands on them.</p><p>Whoever runs the server can read everything in the app, as with any app.</p></div></li>
+  </ul>
+</section>
+
 <section class="part deeper safe" id="safe" aria-labelledby="safe-title">
   <div class="tell">
     <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
-    <p>The AI can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.</p>
-    <p>We tried 31 attacks. 26 are stopped, and we can show by what. 2 still work. 3 were stopped or not tried, and we can’t show by what.</p>
+    <p>The AI can make mistakes, or be tricked by a text in the app. So each version is locked in, and gets only what its own person may see and do. Bad code can still misuse that: it can save or send something in this person’s name. Before somebody joins a version, its whole code is shown to the owner of the app, who has to say yes. After an update, those who have joined get the new code before the owner has seen it.</p>
+    <p>We wrote 31 attacks. 26 are stopped, and we can show by what. 2 still work. 2 more are stopped, and we can’t show by what. One was not tried in these runs.</p>
     <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
-    <p class="small">15 ran on virtax, 16 without it.</p>
+    <p class="small">15 ran on virtax, 15 without it.</p>
   </div>
   <div class="play">
     <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
@@ -70,10 +96,57 @@
   </div>
   <ol class="walls">
     <li><details name="wall" data-wall="room" open><summary><b>A locked room</b></summary><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></details></li>
-    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. One attack here still works: two hostile versions together can hold up everybody else.</p></details></li>
-    <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: a teacher’s click sends a pupil’s form.</p></details></li>
+    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. Not solved yet: two machines with bad code can together make everybody else wait.</p></details></li>
+    <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. Not solved yet: a pupil can hide a form in a hand-in. If a teacher’s version shows it carelessly, the teacher’s next click on a button sends it in the teacher’s name. In our test that set an assignment. It can do only what the teacher may do.</p></details></li>
     <li><details name="wall"><summary><b>The test, and you</b></summary><p>The test checks what the AI understood, and you try it before your yes.</p></details></li>
   </ol>
+</section>
+
+<section class="part light" id="any" aria-labelledby="any-title">
+  <div class="tell">
+    <h2 id="any-title">It isn’t only for a school app</h2>
+    <p>An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:</p>
+    <p class="note">On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.</p>
+    <button type="button" class="go" id="any-make">Make this wish</button>
+    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, in containers.</p>
+    <details class="more"><summary>Another wish failed once before it passed, and an update five times</summary><p class="small">On virtax another wish of this app passed at the second run, with test programs as the people. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p></details>
+  </div>
+  <figure class="wipe" id="wipe">
+    <div><img src="/tidewater-before.webp" width="1440" height="900" loading="lazy" alt="The People page: 19 people by name, each with their job and team."><i><img src="/tidewater-after.webp" width="1440" height="900" loading="lazy" alt="The same page with the wish: under each job stands a line such as 5 open, 1 late, and whoever has the most open tasks comes first."></i><b class="tag with">With the wish</b><b class="tag without">Before</b><u class="knob"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5 3 10l4.5 4.5M12.5 5.5 17 10l-4.5 4.5"/></svg></u></div>
+    <input type="range" id="any-at" min="0" max="100" step="1" value="0" aria-label="From the page before the wish to the page with it">
+    <p class="small">Drag the line to compare. These are two pictures from the stored run of 28 December.</p>
+  </figure>
+</section>
+
+<section class="part light" id="against" aria-labelledby="against-title">
+  <div class="tell">
+    <h2 id="against-title">What doesn’t work yet</h2>
+    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then another one, on 28 December, passed too. Before the first pass, seven runs did not pass.</p>
+    <p>A shared branch has run once on virtax, with one person joining. An update of a shared branch has not run there yet, and a harmful change in one we have not tried at all.</p>
+    <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
+  </div>
+  <ul class="counts" id="counts">
+    <li><b>6 of 10</b><span class="units" data-units="survived"></span><p>wishes survived our first update test. We wanted 9.</p></li>
+    <li><b>7 of 20</b><span class="units" data-units="harmless"></span><p>harmless changes were stopped by mistake. A person is asked about 12 more.</p></li>
+    <li><b>2 or 3 of 10</b><span class="units" data-units="right"></span><p>wishes from our own builder were right in every line. Two AI judges counted.</p></li>
+    <li><b>2 of 31</b><span class="units" data-units="attacks"></span><p>attacks still work.</p></li>
+  </ul>
+</section>
+
+<section class="part light short" id="engineers" aria-labelledby="engineers-title">
+  <div class="tell"><h2 id="engineers-title">For engineers</h2></div>
+  <div>
+    <p>The machines, the tests and the numbers. You don’t need any of it to understand the idea.</p>
+    <p>virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.</p>
+    <p class="doors"><a href="/end-it/">End our server</a> · <a href="/break-it">31 attacks</a> · <a href="/past-us/">Fool our comparison</a></p>
+  </div>
+  <h3>Why not containers?</h3>
+  <ul class="ways">
+    <li><b>Kernel</b><p>Each version has a kernel of its own. Containers share one.</p></li>
+    <li><b>Start</b><p>A version starts warm, as a copy of a running app. A container usually starts anew.</p></li>
+    <li><b>Copy of the database</b><p>virtax copies the running database with its memory. With containers one usually takes a disk snapshot. That might do for our update tests, but we haven’t tried it.</p></li>
+    <li><b>Memory</b><p>We compared only this. The first copy costs about as much as a whole machine, and each further one 22 MiB. A container needs less, 14 MiB. Measured with a stand-in app, in three runs, with virtax itself in a virtual machine.</p></li>
+  </ul>
 </section>
 
 <section class="run" id="run" aria-labelledby="run-title">
@@ -110,42 +183,12 @@
     <h2 id="kill-title">Kill our server in the middle</h2>
     <p>The switch is the last phase of an update, and it has twelve steps. Choose where our server dies. Before the new app is live, it goes back. After that, it goes on.</p>
     <button type="button" class="go" id="kill-it">Kill it here</button>
-    <p class="small">On virtax we killed it at two of them. The other places ran only on stand-ins. <a href="/end-it/">Do it with our real update code, on stand-ins</a></p>
+    <p class="small">In three runs on virtax our script killed our own server in the middle of a switch and started it again. In the newest, at three moments that we chose, in today’s switch with twelve steps. Each save that was answered is there once. We helped the kills to hit, and no AI took part. <a href="/end-it/">Do it with our real update code, on stand-ins</a></p>
   </div>
   <div class="play">
     <div class="field low"><canvas id="switching" aria-hidden="true"></canvas><input type="range" id="place" min="1" max="12" step="1" value="10" aria-label="The step at which our server dies"></div>
     <div class="said"><p class="words-of" id="kill-step"></p><p id="kill-said" aria-live="polite"></p></div>
   </div>
-</section>
-
-<section class="part light" id="any" aria-labelledby="any-title">
-  <div class="tell">
-    <h2 id="any-title">It isn’t only for a school app</h2>
-    <p>An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:</p>
-    <p class="note">On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.</p>
-    <button type="button" class="go" id="any-make">Make this wish</button>
-    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, in containers.</p>
-    <details class="more"><summary>Another wish failed once before it passed, and an update five times</summary><p class="small">On virtax another wish of this app passed at the second run, with test programs as the people. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p></details>
-  </div>
-  <figure class="wipe" id="wipe">
-    <div><img src="/tidewater-before.webp" width="1440" height="900" loading="lazy" alt="The People page: 19 people by name, each with their job and team."><i><img src="/tidewater-after.webp" width="1440" height="900" loading="lazy" alt="The same page with the wish: under each job stands a line such as 5 open, 1 late, and whoever has the most open tasks comes first."></i><b class="tag with">With the wish</b><b class="tag without">Before</b><u class="knob"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5 3 10l4.5 4.5M12.5 5.5 17 10l-4.5 4.5"/></svg></u></div>
-    <input type="range" id="any-at" min="0" max="100" step="1" value="0" aria-label="From the page before the wish to the page with it">
-    <p class="small">Drag the line to compare. These are two pictures from the stored run of 28 December.</p>
-  </figure>
-</section>
-
-<section class="part light" id="against" aria-labelledby="against-title">
-  <div class="tell">
-    <h2 id="against-title">What doesn’t work yet</h2>
-    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then the newest one, on 28 December, passed too.</p>
-    <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
-  </div>
-  <ul class="counts" id="counts">
-    <li><b>6 of 10</b><span class="units" data-units="survived"></span><p>wishes survived our first update test. We wanted 9.</p></li>
-    <li><b>7 of 20</b><span class="units" data-units="harmless"></span><p>harmless changes were stopped by mistake. A person is asked about 12 more.</p></li>
-    <li><b>2 or 3 of 10</b><span class="units" data-units="right"></span><p>wishes from our own builder were right in every line. Two AI judges counted.</p></li>
-    <li><b>2 of 31</b><span class="units" data-units="attacks"></span><p>attacks still work.</p></li>
-  </ul>
 </section>
 
 <section class="part light last" id="yours" aria-labelledby="check-title">

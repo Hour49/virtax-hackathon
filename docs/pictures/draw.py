@@ -5,14 +5,15 @@
     python3 docs/pictures/draw.py --check    says which stored file is not what it would write, and changes nothing
 
 It needs only Python. The letters come from letters.json (letters.py writes it, and says why they are outlines). The
-numbers of the update's picture are counted here from the ledger of that run, never typed in.
+tree and the two diagrams are the website's own drawings, from shapes.json (shapes.mjs writes it, with node).
 
 One look: above the ground line is what people see, below it what runs. Colour says whose a thing is, shape says what
 it is: a rounded square is an app's machine, a cylinder a database, an outline alone a snapshot. Red is what was
-stopped: a try that did not pass, a kill, a refused request. The colours are those of site/src/tokens.json."""
+refused, and the test that fails without the wish. A strip of paper is a wish, as its person wrote it. The colours are those of site/src/tokens.json."""
 import json
 import math
 import pathlib
+import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -20,7 +21,6 @@ HERE = pathlib.Path(__file__).resolve().parent
 SKY, ON_SKY, ON_SKY_QUIET = "#dce8ee", "#1b2340", "#4a5573"
 EARTH, EARTH_2, EARTH_3, ON_EARTH, ON_EARTH_QUIET = "#1e2140", "#2a2e55", "#383d6b", "#eceffa", "#b3b9da"
 WHOSE = {"mira": "#f2b134", "iona": "#f08aa6", "cai": "#a394f2", "elia": "#5cc8a8", "everyone": "#f4f7f8", "database": "#6fb1f7"}
-LEAVES = ("#cfe6b0", "#bcdc9b", "#dcedc4")
 PAGE, PAGE_LINE, PAGE_HEAD = "#ffffff", "#c9d2d6", "#235b45"
 
 # letters.py sets this to a set, and then every text that a picture asks for is noted instead of drawn.
@@ -38,14 +38,15 @@ class Sheet:
 
     def __init__(self, width, height, title, says):
         self.width, self.height, self.title, self.says = width, height, title, says
-        self.parts, self.glyphs = [], {}
+        self.parts, self.glyphs, self.defs, self.texts = [], {}, [], []
         self.stored = json.loads((HERE / "letters.json").read_text(encoding="utf-8")) if (HERE / "letters.json").is_file() else {"glyphs": {}, "texts": {}}
 
     def add(self, *parts):
         self.parts.extend(parts)
 
-    def words(self, x, y, text, size, font="w7", fill=ON_SKY, anchor="start", tight=0.0):
-        """A line of text as outlines, with its baseline at y. Returns its width."""
+    def outline(self, x, y, text, size, font="w7", fill=ON_SKY, anchor="start", tight=0.0, more=""):
+        """A line of text as outlines, with its baseline at y: what to draw, and its width."""
+        self.texts.append(text)
         entry = self.stored["texts"].get(f"{font}|{text}")
         if WANTED is not None:
             WANTED.add((font, text))
@@ -60,24 +61,20 @@ class Sheet:
         for place, (glyph, at) in enumerate(letters):
             self.glyphs[glyph] = self.stored["glyphs"][glyph]
             uses.append(f'<use href="#{glyph}" x="{n(at + place * tight * 1000)}"/>')
-        self.add(f'<g transform="translate({n(left)} {n(y)}) scale({scale:.4f} -{scale:.4f})" fill="{fill}">{"".join(uses)}</g>')
-        return width
+        return f'<g transform="translate({n(left)} {n(y)}) scale({scale:.4f} -{scale:.4f})" fill="{fill}"{more}>{"".join(uses)}</g>', width
 
-    def counted(self, x, y, pieces, size, font="w5", fill=ON_SKY):
-        """A line in which a number is counted from a file: it is drawn digit by digit, so any number has its letters."""
-        for piece in pieces:
-            for part in str(piece) if isinstance(piece, int) else [piece]:
-                x += self.words(x, y, part, size, font=font, fill=fill)
-            if WANTED is not None and isinstance(piece, int):
-                WANTED.update((font, digit) for digit in "0123456789")
-        return x
+    def words(self, x, y, text, size, font="w7", fill=ON_SKY, anchor="start", tight=0.0):
+        """Draws a line of text. Returns its width."""
+        drawn, width = self.outline(x, y, text, size, font, fill, anchor, tight)
+        self.add(drawn)
+        return width
 
     def svg(self):
         defs = "".join(f'<path id="{name}" d="{d}"/>' for name, d in sorted(self.glyphs.items()))
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" width="{self.width}" height="{self.height}" '
             f'role="img" aria-labelledby="title says">\n<title id="title">{self.title}</title>\n<desc id="says">{self.says}</desc>\n'
-            f'<defs><clipPath id="card"><rect width="{self.width}" height="{self.height}" rx="22"/></clipPath>{defs}</defs>\n'
+            f'<defs><clipPath id="card"><rect width="{self.width}" height="{self.height}" rx="22"/></clipPath>{"".join(self.defs)}{defs}</defs>\n'
             f'<g clip-path="url(#card)">\n' + "\n".join(self.parts) + "\n</g>\n</svg>\n"
         )
 
@@ -115,39 +112,6 @@ def wood(line, wide, narrow, fill):
         left.append(f"{n(x + nx * half)} {n(y + ny * half)}")
         right.append(f"{n(x - nx * half)} {n(y - ny * half)}")
     return f'<path d="M{"L".join(left)}L{"L".join(reversed(right))}Z" fill="{fill}"/>'
-
-
-class Chance:
-    """The film's own row of numbers, from a fixed beginning: the same leaves in every drawing."""
-
-    def __init__(self, seed=20261228):
-        self.seed = seed
-
-    def next(self):
-        self.seed = (self.seed * 1664525 + 1013904223) % 4294967296
-        return self.seed / 4294967296
-
-
-def leaves(line, whose, chance, size):
-    points = curve(line, 200)
-    count = 9 if whose == "everyone" else 11
-    out = []
-    for i in range(count):
-        at = min(199, int(200 * (0.3 + 0.7 * (i + chance.next() * 0.6) / count)))
-        (x, y), (bx, by) = points[at], points[at + 1]
-        turn = math.degrees(math.atan2(by - y, bx - x)) + (1 if i % 2 else -1) * (48 + chance.next() * 30)
-        s = size * (15 + chance.next() * 9) / 15
-        fill = LEAVES[i % 3] if whose == "everyone" else WHOSE[whose]
-        out.append(
-            f'<path d="M0 0C{n(s * 0.5)} {n(-s * 0.7)} {n(s * 1.5)} {n(-s * 0.7)} {n(s * 2.1)} 0C{n(s * 1.5)} {n(s * 0.7)} {n(s * 0.5)} {n(s * 0.7)} 0 0Z" '
-            f'transform="translate({n(x)} {n(y)}) rotate({n(turn)})" fill="{fill}" stroke="{ON_SKY}" stroke-width="1.6"/>'
-        )
-    return out
-
-
-def moved(numbers, move):
-    """The film's line (eight numbers of its 1920 by 1080 picture) in this picture's place."""
-    return [move(numbers[i], numbers[i + 1]) for i in range(0, 8, 2)]
 
 
 # Things that every picture shares.
@@ -196,288 +160,235 @@ def strip(sheet, cx, top, whose, lines, turn, width=200, size=19):
 
 
 def view(sheet, right, y, name, ink, above):
-    """Which of the two views this is, as the film says it in every shot: a line above its name, or one below."""
+    """Which of the two views this is, as the film says it in every shot: a line above its name, or one below.
+    Returns where it begins."""
     wide = sheet.words(right, y, name, 18, fill=ink, anchor="end")
     sheet.add(f'<path d="M{n(right - wide - 34)} {n(y - (11 if above else 0))}h24" stroke="{ink}" stroke-width="3.5"/>')
+    return right - wide - 34
 
 
-# The top picture: the tree on its ground line, and under it the machines as its roots.
+# The website's two drawings (shapes.json, written by shapes.mjs from site/src/one-tree.js and one-diagram.js).
 
-TREE = (
-    # the film's opening (demo/film/compositions/hook.html): a branch, how wide it begins and ends, whose it is
-    ((956, 300, 900, 120, 520, 78, 288, 170), (22, 7), "elia"),
-    ((958, 380, 930, 230, 830, 176, 728, 176), (22, 7), "mira"),
-    ((962, 380, 990, 230, 1090, 176, 1192, 176), (22, 7), "cai"),
-    ((964, 300, 1010, 150, 1200, 84, 1372, 112), (22, 5), "everyone"),
-    ((960, 240, 950, 170, 900, 96, 820, 60), (22, 5), "everyone"),
-    ((960, 220, 968, 150, 1010, 80, 1080, 40), (22, 5), "everyone"),
-)
-# The trunk and its root stand straight on the ground line here (the film's lean a little there), so that they meet.
-TRUNK = (960, 940, 960, 700, 968, 420, 960, 150)
-ROOTS = (
-    ((944, 20, 900, 130, 430, 30, 288, 124), (16, 7), "elia"),
-    ((950, 30, 930, 100, 770, 56, 728, 124), (16, 7), "mira"),
-    ((970, 30, 990, 100, 1150, 56, 1192, 124), (16, 7), "cai"),
-    ((960, 0, 960, 44, 964, 86, 960, 126), (64, 24), "everyone"),
-)
-THIN = (
-    ((288, 330, 296, 440, 780, 350, 944, 438), (9, 5), "elia"),
-    ((728, 330, 734, 396, 910, 376, 952, 438), (9, 5), "mira"),
-    ((1192, 330, 1186, 396, 1010, 376, 968, 438), (9, 5), "cai"),
-    ((960, 330, 958, 366, 962, 402, 960, 438), (14, 9), "everyone"),
-)
-WISHES = (
-    ("elia", 288, ("At the top of my home", "page, tell me how many", "of my tasks I have", "handed in."), -2.2),
-    ("mira", 728, ("Show me who has", "missed two deadlines", "in a row."), 1.6),
-    ("cai", 1192, ("Show me one page", "with everything for", "this week."), -1.4),
-)
-PEOPLE = (("elia", 288, "Élia’s version"), ("mira", 728, "Mira’s version"), ("everyone", 960, "the app for all"), ("cai", 1192, "Cai’s version"))
+# The phase "Checking your wish" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
+# use that list's names and numbers.
+OKAY = True
+
+TEXT = re.compile(r"<text ([^>]*)>([^<]*)</text>")
+# The website sets Familjen Grotesk at many weights. letters.py knows a font "wNNN" as that weight.
+WEIGHTS = {"700": "w7", "500": "w5"}
 
 
-def wishtree():
-    width, height, ground = 1200, 740, 340
+def shapes():
+    return json.loads((HERE / "shapes.json").read_text(encoding="utf-8"))
+
+
+def lettered(sheet, markup):
+    """A drawing of the website with each of its texts as outlines: the same place, size, weight and colour."""
+
+    def one(found):
+        has = dict(re.findall(r'([\w-]+)="([^"]*)"', found.group(1)))
+        other = set(has) - {"x", "y", "font-size", "font-weight", "fill", "text-anchor", "opacity"}
+        if other or "&" in found.group(2):
+            sys.exit(f"a text of the drawing that draw.py can't set as outlines: {found.group(0)}")
+        more = f' opacity="{has["opacity"]}"' if "opacity" in has else ""
+        font = WEIGHTS.get(has["font-weight"], "w" + has["font-weight"])
+        return sheet.outline(float(has["x"]), float(has["y"]), found.group(2), float(has["font-size"]), font=font, fill=has["fill"], anchor=has.get("text-anchor", "start"), more=more)[0]
+
+    made = TEXT.sub(one, markup)
+    if "<text" in made:
+        sys.exit("a text of the drawing is left that draw.py can't set as outlines")
+    return made
+
+
+# The steps, with the names of the README's lists "A wish" and "An update", and a few words for each.
+STEPS = {
+    "wish": (
+        ("Ask", "Mira writes one sentence"),
+        ("The test first", "it fails without the wish"),
+        ("Build", "an AI writes the change"),
+        ("Try", "Mira tries it, on a copy"),
+        ("Keep", "only Mira’s app changes"),
+    ),
+    "update": (
+        ("Copy", "a snapshot of the database"),
+        ("Move", "the wish, on the new app"),
+        ("Compare", "with the wish, and without it"),
+        ("Decide", "the owner, if pages differ"),
+        ("Switch", "everybody at one moment"),
+    ),
+}
+OKAY_STEP = ("Checking your wish", "a first wall: it can be fooled")
+# Mira's wish, as the README has it.
+WISH = ("Show me who has", "missed two deadlines", "in a row.")
+DIM = "#7880b0"
+# How high the sky of the website's diagram is: the ground line of a picture is that far below the diagram's top.
+SKY_OF_DIAGRAM = 168
+
+
+def steps(kind, okay=False):
+    """The steps of a picture in their order: (number, name, a few words)."""
+    named = list(STEPS[kind])
+    if okay and kind == "wish":
+        named.insert(1, OKAY_STEP)
+    return [(place + 1, name, words) for place, (name, words) in enumerate(named)]
+
+
+def disc(sheet, x, y, number, fill, ink, edge, r=14, size=17):
+    sheet.add(f'<circle cx="{n(x)}" cy="{n(y)}" r="{n(r)}" fill="{fill}" stroke="{edge}" stroke-width="2.4"/>')
+    sheet.words(x, y + size * 0.36, str(number), size, fill=ink, anchor="middle")
+
+
+def listed(sheet, x, y, kind, lit, hue, okay=False):
+    """The steps beside a diagram. Each number looks as it does on the diagram's ways: done, the one that is drawn, still to come."""
+    all_of = steps(kind, okay)
+    pitch = 66 if len(all_of) < 6 else 58
+    for number, name, words in all_of:
+        if number == lit:
+            disc(sheet, x + 15, y - 8, number, hue, ON_SKY, ON_EARTH)
+        elif number < lit:
+            disc(sheet, x + 15, y - 8, number, ON_EARTH, ON_SKY, DIM)
+        else:
+            disc(sheet, x + 15, y - 8, number, EARTH, ON_EARTH_QUIET, DIM)
+        sheet.words(x + 42, y, name, 23, fill=ON_EARTH)
+        sheet.words(x + 42, y + 23, words, 16.5, font="w5", fill=ON_EARTH_QUIET)
+        y += pitch
+
+
+def sky_and_earth(sheet, ground):
+    sheet.add(f'<rect width="{sheet.width}" height="{ground}" fill="{SKY}"/>', f'<rect y="{ground}" width="{sheet.width}" height="{sheet.height - ground}" fill="{EARTH}"/>')
+
+
+def diagram(sheet, drawn, markup, x, y):
+    """The diagram on the sheet's own sky and earth. Its own two grounds are left out: under a picture that is shown
+    smaller, their edges would stand as a thin line in the sheet's sky."""
+    wide, high = drawn["diagram"]["box"]
+    own = f'<rect width="{wide}" height="{high}" fill="{EARTH}"/><rect width="{wide}" height="{SKY_OF_DIAGRAM}" fill="{SKY}"/>'
+    if not markup.startswith(own):
+        sys.exit("the diagram no longer begins with its earth and its sky as draw.py knows them: look at diagram() in draw.py")
+    sheet.add(f'<g transform="translate({n(x)} {n(y)})">{lettered(sheet, markup[len(own):])}</g>')
+
+
+# The top picture: one wish on the tree, in its stages from left to right, and under the ground the diagram of a wish.
+
+
+def wishtree(okay=None):
+    okay = OKAY if okay is None else okay
+    drawn = shapes()
+    tree, (wide, high) = drawn["tree"], drawn["tree"]["box"]
+    all_of = steps("wish", okay)
+    number = {name: at for at, name, _ in all_of}
+    width, top, line = 1200, 50, 333  # where the trees begin, and the line that they stand on
+    k = (line - top) / high
+    down, sky = 436, drawn["diagram"]["box"]  # where the diagram begins, under the three lines of the second tree
+    ground = down + SKY_OF_DIAGRAM
+    height = down + sky[1]
+    phases = tree["stages"]["4"]["places_okay" if okay else "places"]["phases"]
+    on_the_twig = [f"{phase['n']} {phase['name']}" for phase in phases]
+    said = ", ".join(f"{at} {name}" for at, name, _ in all_of)
+    copied = ", on a copy of the app, a fork"
     sheet = Sheet(
         width,
         height,
-        "Wishtree: the tree above the ground line, and the machines below it",
-        "A drawing. Above the ground line, what people see: a tree whose trunk is the app that everybody has. Three branches carry a "
-        "wish each, on a strip of paper: “At the top of my home page, tell me how many of my tasks I have handed in.”, “Show me "
-        "who has missed two deadlines in a row.” and “Show me one page with everything for this week.” Below the ground line, what "
-        "runs behind it: our server, which sends each person to their own version; a virtual machine for Élia’s version, for "
-        "Mira’s, for Cai’s and for the app for all, each at the tip of a root; the doorman, the one door to the data; and the database.",
+        "A wish: one wish on the tree, in four stages, and what runs below the ground",
+        "A drawing, in two parts. Above the ground line, what you see: the same tree four times, from left to right. Its trunk is the "
+        f"app that everybody uses. First, Mira’s wish is a thin twig: step 1, Ask{'' if okay else copied}. Second, the twig "
+        f"carries the numbers of the next steps, {', '.join(on_the_twig)}{copied if okay else ''}: it is tested, and tried. Third, "
+        f"step {number['Keep']}, Keep: Mira’s version is a branch of its own, full of leaves. Fourth: others can use it, a shared branch, "
+        f"with one more person on it, in a box of their own, which is a machine of their own. That ran once on virtax: one person joined, with another person’s wish. Below the trees stand Mira and Mira’s app, and beside the app the wish on a strip of paper, with a thin line to the "
+        f"button where it is typed: “{' '.join(WISH)}” "
+        "Below the ground line, what runs behind it, on virtax: our server; the test, which fails without the wish and passes with it; the wish’s own machine; the door; and the database. "
+        f"Numbers on the ways say where each step happens: {said}. Ask goes from Mira’s app to our server"
+        + (", where an AI checks the wish before anything is built" if okay else "")
+        + ". The test first goes from our server to the test. Build goes from our server to the wish’s own machine. Try goes from "
+        "that machine up to Mira’s app, and down through the door to the database. Keep is between Mira and the app.",
     )
-    # The film's tree has a long trunk, for the windows under it. Here the crown keeps its shape and the trunk is short.
-    above = lambda x, y: (600 + (x - 960) * 0.6, 22 + (y - 40) * 0.6 if y <= 400 else 238 + (y - 400) * (ground - 238) / 540)
-    top, door = ground + 78, ground + 260  # where the machines begin, and the doorman
-    under = lambda x, y: (600 + (x - 960) * 0.6, ground + y * (top - ground + 3) / 124)
-    low = lambda x, y: (600 + (x - 960) * 0.6, top + 124 + (y - 330) * (door - top - 124) / 108)
+    sky_and_earth(sheet, ground)
+    title = sheet.words(28, 38, "A wish", 30, tight=-0.02)
+    sheet.words(28 + title + 16, 38, "Mira asks for a change, and the app changes only for Mira", 18.5, font="w5", fill=ON_SKY_QUIET)
+    begins = view(sheet, 1172, 38, "what you see", ON_SKY, above=True)
+    sheet.words(begins - 20, 38, "a drawing", 16.5, font="w5", fill=ON_SKY_QUIET, anchor="end")
 
-    sheet.add(f'<rect width="{width}" height="{ground}" fill="{SKY}"/>')
-    chance = Chance()
-    green, branches = [], []
-    for line, (wide, narrow), whose in TREE:
-        line = moved(line, above)
-        green += leaves(line, whose, chance, 9.5)
-        branches += [wood(line, 18, 8.4 if whose != "everyone" else 7.2, ON_SKY), wood(line, wide * 0.6, narrow * 0.6, WHOSE[whose])]
-    for whose, x, lines, turn in WISHES:
-        tip = above(x, 172)
-        sheet.add(f'<path d="M{n(tip[0])} {n(tip[1])}V{n(tip[1] + 22)}" stroke="{ON_SKY}" stroke-width="2"/>')
-    sheet.add(*green, *branches)
-    trunk = moved(TRUNK, above)
-    sheet.add(wood(trunk, 47, 20, ON_SKY), wood(trunk, 41, 15, WHOSE["everyone"]))
-    for whose, x, lines, turn in WISHES:
-        strip(sheet, above(x, 0)[0], above(x, 172)[1] + 20, whose, lines, turn)
-    sheet.words(880, 150, "Wishtree", 70, tight=-0.03)
-    sheet.words(882, 190, "apps that become yours", 26, font="w5", fill=ON_SKY_QUIET)
-    view(sheet, 1160, ground - 22, "what you see", ON_SKY, above=True)
+    # One tree, four times: the wish behind the trunk, the tree, and what grows in front of it.
+    sheet.defs += [f'<clipPath id="box"><rect width="{wide}" height="{high}"/></clipPath>', f'<g id="tree">{tree["crown"]}</g>']
+    # With "Checking your wish" nothing is copied at Ask: the copy comes after that phase, as in the website's tree.
+    # Its name is long, so it has a line of its own under the second tree.
+    twig = [f"{number['Ask']} Ask · a thin twig" + ("" if okay else ": a copy (a fork)")]
+    tried = [" · ".join(on_the_twig)] if not okay else [on_the_twig[0], " · ".join(on_the_twig[1:]), "on a copy (a fork)"]
+    stages = (
+        ("1", "Mira’s wish", twig),
+        ("4", "Tested, and tried", tried),
+        ("5", "Mira’s version", [f"{number['Keep']} Keep · a branch of its own"]),
+        ("6", "Others can use it", ["a shared branch", "ran once on virtax: one person joined,", "with another person’s wish"]),
+    )
+    for place, (stage, name, lines) in enumerate(stages):
+        left = 22 + place * 291
+        # the drawing has 60 empty units at its left, and the next panel begins in them
+        x = left - 60 * k
+        at = lambda px, py: (x + px * k, top + py * k)
+        sheet.add(
+            f'<g transform="translate({n(x)} {n(top)}) scale({k:.4f})" clip-path="url(#box)">{tree["stages"][stage]["wish"]}<use href="#tree"/>{tree["stages"][stage]["front"]}</g>',
+            f'<path d="M{left} {line}h283" stroke="{ON_SKY}" stroke-width="3"/>',
+        )
+        if stage == "1":
+            tx, ty = at(tree["stages"][stage]["places"]["trunk"]["x"] + 8, tree["stages"][stage]["places"]["trunk"]["y"] - 10)
+            sheet.words(tx, ty, "the app that", 15.5)
+            sheet.words(tx, ty + 18, "everybody uses", 15.5)
+        if stage == "4":
+            for phase in phases:
+                px, py = at(phase["x"], phase["y"])
+                if phase["above"]:
+                    # "Checking your wish" stands close to the next number on the twig, so it is lifted above it
+                    sheet.add(f'<path d="M{n(px)} {n(py)}v-22" stroke="{ON_SKY}" stroke-width="2"/>')
+                    py -= 30
+                disc(sheet, px, py, phase["n"], WHOSE["everyone"], ON_SKY, ON_SKY, r=12, size=15)
+        sheet.words(left, line + 29, name, 21)
+        for row, words in enumerate(lines):
+            sheet.words(left, line + 53 + row * 21, words, 16.5, font="w5", fill=ON_SKY_QUIET)
 
-    sheet.add(f'<rect y="{ground}" width="{width}" height="{height - ground}" fill="{EARTH}"/>')
-    for line, (wide, narrow), whose in ROOTS:
-        sheet.add(wood(moved(line, under), 41 if whose == "everyone" else wide * 0.55, narrow * 0.55, WHOSE[whose]))
-    for line, (wide, narrow), whose in THIN:
-        sheet.add(wood(moved(line, low), wide * 0.6, narrow * 0.6, WHOSE[whose]))
-    for whose, x, name in PEOPLE:
-        machine(sheet, above(x, 0)[0] - 62, top, 124, whose, name)
-    # our server lies right under the ground line, and the trunk goes through it
-    sheet.add(
-        f'<path d="M0 {ground}H576.5V{ground + 44}H0ZM623.5 {ground}H{width}V{ground + 44}H623.5Z" fill="{EARTH_2}"/>',
-        f'<path d="M0 {ground}H576.5V{ground + 6}H0ZM623.5 {ground}H{width}V{ground + 6}H623.5Z" fill="{EARTH_3}"/>',
-    )
-    sheet.words(40, ground + 32, "our server", 20, fill=ON_EARTH)
-    sheet.words(1160, ground + 31, "sends each person to their own version", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    # the doorman, and the one door in it
-    sheet.add(
-        f'<rect x="80" y="{door}" width="1040" height="34" rx="8" fill="{EARTH_3}"/>',
-        f'<rect x="578" y="{door - 3}" width="44" height="40" fill="{EARTH}"/>',
-        f'<path d="M578 {door}V{door + 34}M622 {door}V{door + 34}" stroke="{ON_EARTH}" stroke-width="3"/>',
-        wood([(600, door), (598, door + 20), (602, door + 40), (600, door + 62)], 12, 10, WHOSE["database"]),
-    )
-    sheet.words(100, door + 24, "the doorman", 19, fill=ON_EARTH)
-    sheet.words(1100, door + 23, "one door to the data", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    database(sheet, 600, door + 68, 96, 46, "the database")
-    # a save on its way down each root
-    for (line, _, _), share in zip(THIN, (0.55, 0.4, 0.62, 0.5)):
-        x, y = curve(moved(line, low), 100)[int(share * 100)]
-        sheet.add(f'<circle cx="{n(x)}" cy="{n(y)}" r="5.5" fill="{ON_EARTH}" stroke="{EARTH}" stroke-width="2.5"/>')
-    sheet.words(880, top + 54, "Behind it", 46, fill=ON_EARTH, tight=-0.025)
-    sheet.words(882, top + 86, "the same second, opened up", 20, font="w5", fill=ON_EARTH_QUIET)
+    diagram(sheet, drawn, drawn["diagram"]["wish"]["okay" if okay else "plain"], 22, down)
+    # What Mira wrote, beside the app, with a thin line to the blue button at the app's side, where it is typed. The
+    # button stands at 0.47 of the app's height in the website's diagram.
+    app = drawn["diagram"]["app"]
+    sheet.add(f'<path d="M{n(22 + app["x"] + app["w"] / 2 + 3)} {n(down + app["y"] + app["h"] * (0.47 - 0.5))}L800 {n(down + 76)}" stroke="{ON_SKY}" stroke-width="2" stroke-linecap="round"/>')
+    strip(sheet, 912, down + 32, "mira", WISH, 1.6, width=238, size=21)
+    view(sheet, 1172, ground + 40, "behind it", ON_EARTH, above=False)
+    listed(sheet, 900, ground + 112, "wish", len(all_of), WHOSE["mira"], okay)
     return sheet
 
 
-# The update: what happens behind the app when it gets a new release, with the numbers of one run.
+# The update: the diagram of an update, at the step in which the same clicks run in every machine.
 
-RUN = "evidence/golden-2/results/golden-2-2026-12-25-072530"
-AUTHORS = {"teacher-1": "mira", "parent-1": "iona", "parent-2": "cai", "pupil-3": "elia"}
-# How each wish ended in that run: whose, the name in the run's files, the tries that did not pass, whether it came
-# along, and the words. The test compares this with the run's own row of the update.
-ENDS = (
-    ("elia", "handed-in", 0, True, "Élia’s", "came along: merged, and nobody asked the AI"),
-    ("mira", "missed-deadlines", 1, True, "Mira’s", "written again by the AI, and the owner said yes"),
-    ("iona", "put-away", 0, True, "Iona’s", "written again by the AI, and the owner said yes"),
-    ("cai", "this-week", 3, False, "Cai’s", "he keeps his old version, tested with the new data"),
-)
-WORLDS = (("old", "everyone"), ("old again", "everyone"), ("old + wish", "mira"), ("new", "everyone"), ("new + wish", "mira"))
+
+def update():
+    drawn = shapes()
+    width, down = 1200, 64
+    ground, height = down + SKY_OF_DIAGRAM, down + drawn["diagram"]["box"][1]
+    said = ", ".join(f"{at} {name}" for at, name, _ in steps("update"))
+    sheet = Sheet(
+        width,
+        height,
+        "An update, behind Mira’s app: copy, move, compare, decide, switch",
+        "A drawing of what runs behind Mira’s app when the app that everybody uses gets a new release, on virtax. Above the ground "
+        "line: the owner of the app, and Mira’s app. Below it: our server; the test; four machines where the wish’s own machine stood, the old app, the "
+        "new app, the old app with the wish and the new app with the wish; the door; the database, and beside it its snapshot, a "
+        f"dashed outline. Numbers on the ways say where each step happens: {said}. Copy goes from the database to its snapshot, a "
+        "photo of it. Move goes from our server to the wish’s machine: the wish is put on the new app. Compare is the step that the "
+        "drawing shows: the same clicks in all machines. Of the five worlds that are compared it shows four: the old app runs twice, "
+        "and what differs between those two is noise. Decide goes from the test up through our server to the owner: if pages look "
+        "different, the owner says yes or no. Switch goes from the machine up to Mira’s app: everybody moves at one "
+        "moment, or nobody.",
+    )
+    sky_and_earth(sheet, ground)
+    title = sheet.words(28, 42, "An update", 30, tight=-0.02)
+    sheet.words(28 + title + 16, 42, "the app itself changes, and Mira’s wish should come along", 18.5, font="w5", fill=ON_SKY_QUIET)
+    begins = view(sheet, 1172, 42, "behind it", ON_SKY, above=False)
+    sheet.words(begins - 20, 42, "a drawing", 16.5, font="w5", fill=ON_SKY_QUIET, anchor="end")
+    diagram(sheet, drawn, drawn["diagram"]["update"], 22, down)
+    listed(sheet, 900, ground + 96, "update", 3, WHOSE["database"])
+    return sheet
+
+
 FAILED = "#ff7a66"
-
-
-def machines_of(root):
-    """Every machine in the ledger of the run, in its order: what it is, whose, and whether it still ran at the end."""
-    import sqlite3
-
-    # never written to: the ledger is evidence
-    ledger = sqlite3.connect(f"file:{root / (RUN + '.ledger')}?mode=ro&immutable=1", uri=True)
-    try:
-        authors = {name: json.loads(rest)["author"] for name, rest in ledger.execute("select id, rest from versions")}
-        found = []
-        for state, rest in ledger.execute("select state, rest from machines order by place"):
-            purpose = json.loads(rest)["purpose"]
-            if purpose == "database":
-                found.append(("database", "database", state == "running"))
-            elif "workspace" in purpose:
-                found.append(("workspace", None, state == "running"))
-            else:
-                version = purpose["app"].get("version")
-                found.append(("app", AUTHORS[authors[version]] if version else "everyone", state == "running"))
-        return found
-    finally:
-        ledger.close()
-
-
-def tick(x, y, passed):
-    if passed:
-        return f'<path d="M{n(x)} {n(y + 1)}l5 5.5 9-12" fill="none" stroke="{ON_EARTH}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    return f'<path d="M{n(x + 1)} {n(y - 6)}l12 12m0-12l-12 12" fill="none" stroke="{FAILED}" stroke-width="3.2" stroke-linecap="round"/>'
-
-
-def heading(sheet, x, y, number, name):
-    sheet.add(f'<circle cx="{n(x + 13)}" cy="{n(y - 8)}" r="14" fill="{ON_EARTH}"/>')
-    sheet.words(x + 13, y - 2, str(number), 17, fill=EARTH, anchor="middle")
-    sheet.words(x + 38, y, name, 23, fill=ON_EARTH)
-
-
-def grounds(sheet, ground):
-    sheet.add(
-        f'<rect width="{sheet.width}" height="{ground}" fill="{SKY}"/>',
-        f'<rect y="{ground}" width="{sheet.width}" height="{sheet.height - ground}" fill="{EARTH}"/>',
-        f'<rect y="{ground}" width="{sheet.width}" height="6" fill="{EARTH_3}"/>',
-    )
-
-
-def small_app(sheet, x, y, size, whose):
-    sheet.add(
-        f'<rect x="{n(x)}" y="{n(y)}" width="{size}" height="{size}" rx="{n(size * 0.2)}" fill="{WHOSE[whose]}"/>',
-        f'<rect x="{n(x + size * 0.14)}" y="{n(y + size * 0.14)}" width="{n(size * 0.72)}" height="{n(size * 0.5)}" rx="{n(size * 0.1)}" fill="{PAGE}"/>',
-        f'<rect x="{n(x + size * 0.24)}" y="{n(y + size * 0.3)}" width="{n(size * 0.4)}" height="{n(size * 0.1)}" rx="2" fill="{ON_SKY}"/>',
-    )
-
-
-def update(root=None):
-    root = root or HERE.parents[1]
-    found = machines_of(root)
-    made, running = len(found), sum(1 for *_, runs in found if runs)
-    width, height, ground = 1200, 780, 96
-    sheet = Sheet(
-        width,
-        height,
-        "An update, behind the app: snapshot, five worlds, each wish's end, the switch",
-        "A drawing of what runs when the app gets a new release, with the numbers of one update run on virtax, 25 December 2026, in "
-        "which all people were test programs. 1, Snapshot: virtax takes a snapshot of the running database, with its disk and memory, "
-        "and saves wait for that moment. 2, Five worlds, each a fork of the snapshot, and the same clicks are played in each: the old "
-        "app, the old app again, the old app with the wish, the new app, and the new app with the wish. What differs between the "
-        "first two is noise. 3, Each wish gets its end: Élia’s came along, merged, and nobody asked the AI. Mira’s failed once, was "
-        "written again by the AI, and the owner said yes. Iona’s was written again by the AI, and the owner said yes. Cai’s failed "
-        "three times, and he keeps his old version, tested with the new data. 4, The switch: everybody moves at one moment, or "
-        f"nobody. Killed before the mark, it goes back to release 1; killed after it, forward to release 2: both kills were made in other runs. Below, every machine of "
-        f"this run as one mark: {made} were made, {made - running} removed again, and {running} still ran at the end.",
-    )
-    grounds(sheet, ground)
-    sheet.words(40, 52, "Release 2", 38, tight=-0.025)
-    sheet.words(42, 80, "the app itself changes, and every wish should come along", 19, font="w5", fill=ON_SKY_QUIET)
-    view(sheet, 1160, 46, "behind it", ON_SKY, above=False)
-    sheet.words(1160, 78, "a drawing · one update run on virtax, 25 December 2026 · all people are test programs", 15.5, font="w5", fill=ON_SKY_QUIET, anchor="end")
-
-    # 1: the snapshot
-    heading(sheet, 40, 150, 1, "Snapshot")
-    database(sheet, 118, 208, 60, 54, size=16)
-    blue = WHOSE["database"]
-    sheet.add(
-        f'<path d="M212 208V262A60 10 0 0 0 332 262V208" fill="none" stroke="{blue}" stroke-width="3" stroke-dasharray="7 6"/>',
-        f'<ellipse cx="272" cy="208" rx="60" ry="10" fill="none" stroke="{blue}" stroke-width="3" stroke-dasharray="7 6"/>',
-        f'<path d="M184 236h20m-7-6l7 6-7 6" fill="none" stroke="{ON_EARTH_QUIET}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
-    )
-    sheet.words(118, 300, "the running database", 16, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(272, 300, "its snapshot:", 16, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(272, 320, "disk and memory", 16, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(118, 320, "saves wait a moment", 16, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-
-    # 2: five worlds, each a fork of it
-    heading(sheet, 400, 150, 2, "Five worlds, each a fork of the snapshot")
-    for place, (name, whose) in enumerate(WORLDS):
-        cx = 480 + place * 148
-        sheet.add(wood([(334, 234), (374, 216 - place * 11), (cx - 78, 210 - place * 11), (cx - 30, 223)], 6, 3, blue))
-    for place, (name, whose) in enumerate(WORLDS):
-        cx = 480 + place * 148
-        database(sheet, cx - 30, 232, 24, 30)
-        small_app(sheet, cx + 2, 220, 50, whose)
-        sheet.words(cx, 302, name, 18, fill=ON_EARTH, anchor="middle")
-    bracket = lambda a, b: f'<path d="M{a} 314v8H{b}v-8" fill="none" stroke="{ON_EARTH_QUIET}" stroke-width="2" stroke-linejoin="round"/>'
-    sheet.add(bracket(436, 672), bracket(880, 1116))
-    sheet.words(554, 346, "the same app twice: what differs is noise", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(998, 346, "what differs only here is the wish’s doing", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-
-    # 3: how each wish ended
-    heading(sheet, 40, 418, 3, "Each wish gets its end")
-    for row, (whose, _, failed, came, name, words) in enumerate(ENDS):
-        y = 468 + row * 40
-        sheet.add(f'<rect x="44" y="{y - 17}" width="22" height="22" rx="5.5" fill="{WHOSE[whose]}"/>')
-        sheet.words(80, y, name, 18, fill=ON_EARTH)
-        marks = [False] * failed + ([True] if came else [])
-        sheet.add(*(tick(150 + place * 25, y - 6, passed) for place, passed in enumerate(marks)))
-        sheet.words(232, y, words, 17, font="w5", fill=ON_EARTH)
-
-    # 4: the switch, and its mark
-    heading(sheet, 700, 418, 4, "The switch")
-    sheet.words(738, 444, "everybody moves at one moment, or nobody", 16, font="w5", fill=ON_EARTH_QUIET)
-    sheet.add(
-        f'<path d="M712 536H1148" stroke="{EARTH_3}" stroke-width="10" stroke-linecap="round"/>',
-        f'<path d="M930 506V566" stroke="{ON_EARTH}" stroke-width="4.5" stroke-linecap="round"/>',
-        f'<path d="M902 524C880 478 760 478 738 522m-1-13l1 13 12-4" fill="none" stroke="{ON_EARTH}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
-        f'<path d="M958 548C980 594 1100 594 1122 550m1 13l-1-13-12 4" fill="none" stroke="{ON_EARTH}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
-        f'<circle cx="902" cy="536" r="11" fill="{FAILED}"/><path d="M897 531l10 10m0-10l-10 10" stroke="{EARTH}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<circle cx="958" cy="536" r="11" fill="{FAILED}"/><path d="M953 531l10 10m0-10l-10 10" stroke="{EARTH}" stroke-width="2.6" stroke-linecap="round"/>',
-    )
-    sheet.words(930, 496, "the mark", 16, fill=ON_EARTH, anchor="middle")
-    sheet.words(820, 474, "killed before it: back", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(1040, 612, "killed after it: forward", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
-    sheet.words(1148, 474, "the two kills: in other runs", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    sheet.words(712, 566, "release 1", 15, fill=ON_EARTH)
-    sheet.words(1148, 520, "release 2", 15, fill=ON_EARTH, anchor="end")
-
-    # every machine of the run, in the ledger's order
-    sheet.words(40, 668, "Every machine of this run", 19, fill=ON_EARTH)
-    sheet.counted(292, 668, (made, " made · ", made - running, " removed again · ", running, " still running"), 17, fill=ON_EARTH_QUIET)
-    legend = 1160
-    for name, kind in (("workspace", "workspace"), ("database", "database"), ("app", "app")):
-        legend -= sheet.words(legend, 668, name, 15, font="w5", fill=ON_EARTH_QUIET, anchor="end") + 8
-        sheet.add(mark(legend - 8, 662, kind, ON_EARTH_QUIET, True))
-        legend -= 30
-    per_row = 56
-    for place, (kind, whose, runs) in enumerate(found):
-        x = 49 + (place % per_row) * 20
-        y = 698 + (place // per_row) * 25
-        sheet.add(mark(x, y, kind, WHOSE[whose] if whose else ON_EARTH_QUIET, runs))
-    return sheet
-
-
-def mark(x, y, kind, colour, runs):
-    """One machine of the band: a square is an app, a circle a database, a diamond a workspace. Full: it still runs."""
-    look = f'fill="{colour}" stroke="{colour}"' if runs else f'fill="none" stroke="{colour}" stroke-opacity="0.8"'
-    look += ' stroke-width="2"'
-    if kind == "database":
-        return f'<circle cx="{n(x)}" cy="{n(y)}" r="6" {look}/>'
-    if kind == "app":
-        return f'<rect x="{n(x - 6)}" y="{n(y - 6)}" width="12" height="12" rx="3.4" {look}/>'
-    return f'<path d="M{n(x)} {n(y - 7)}l7 7-7 7-7-7Z" {look}/>'
 
 
 # One request: who is calling, and what a hostile version gets.
@@ -493,7 +404,7 @@ def request():
         "short pass for each page. Below it the machine of Mira’s version: AI-written code that nobody reviews, with no key, no "
         "internet and no database connection. Each data request goes to the doorman, which asks virtax which machine is calling and "
         "passes that on. Our server checks the pass against that machine, and it alone talks to the database, which holds each "
-        "person’s rows. Mira’s rows, asked for with her pass, come through. The same machine asks for Iona’s rows, and our server "
+        "person’s rows. Mira’s rows, asked for with Mira’s pass, come through. The same machine asks for Iona’s rows, and our server "
         "refuses. On virtax, a hostile version asked in six ways and got nothing: "
         "51 of 51 checks, in each of two runs on 24 December 2026.",
     )
@@ -545,13 +456,13 @@ def request():
     sheet.add(f'<rect x="80" y="{band}" width="1040" height="34" rx="8" fill="{EARTH_2}"/>')
     sheet.words(100, band + 24, "our server", 19, fill=ON_EARTH)
     sheet.words(1100, band + 23, "checks the pass against that machine, and refuses the rows of others", 16, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    # her own rows: through the door and our server, to the database
+    # Mira's own rows: through the door and our server, to the database
     way = [(404, top + 124), (398, top + 160), (420, door - 40), (416, band + 80)]
     sheet.add(wood(way, 7, 5, amber))
     x, y = curve(way, 100)[30]
     sheet.add(f'<circle cx="{n(x)}" cy="{n(y)}" r="5.5" fill="{ON_EARTH}" stroke="{EARTH}" stroke-width="2.5"/>')
     sheet.words(376, top + 172, "Mira’s rows,", 17, fill=ON_EARTH, anchor="end")
-    sheet.words(376, top + 194, "with her pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
+    sheet.words(376, top + 194, "with Mira’s pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
     # somebody else's rows: the doorman passes it on too, and our server refuses it
     sheet.add(
         wood([(446, top + 124), (470, top + 176), (438, door - 44), (436, door + 20)], 7, 5, FAILED),
@@ -572,6 +483,8 @@ def texts_wanted():
     WANTED = set()
     for make in PICTURES.values():
         make()
+    # both settings of "Checking your wish", so that the setting alone can be changed, without letters.py
+    wishtree(okay=not OKAY)
     wanted, WANTED = WANTED, None
     return wanted
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Films the second kill of apps/control/tests/kill-switch-live.sh: Cai's browser on the left, a terminal on the right. It is
+# Films the last kill of apps/control/tests/kill-switch-live.sh: Cai's browser on the left, a terminal on the right. It is
 # started beside the run and with the same folder:
 #
 #     STAGE=FOLDER TAKE_FACTS=FOLDER PLAYWRIGHT=FOLDER demo/record/kill-take.sh
@@ -15,7 +15,7 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 : "${STAGE:?a folder outside the repository}" "${TAKE_FACTS:?the empty folder that the run has too}" "${PLAYWRIGHT:?a folder with node_modules/playwright-core}"
 MOST_SECONDS=${MOST_SECONDS:-2400} # of the film, only for a run that never ends
-RUN_SECONDS=${RUN_SECONDS:-3600}   # until the run is there: it builds, and it has the first kill before
+RUN_SECONDS=${RUN_SECONDS:-3600}   # until the run is there: it builds, and it has the other kills before
 PAGE_SECONDS=${PAGE_SECONDS:-60}   # until a page shows something
 STAGE_BROWSER_WORDS="${STAGE_BROWSER_WORDS:-} --remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
 STAGE_ARGUMENTS="with TAKE_FACTS=$TAKE_FACTS"

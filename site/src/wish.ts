@@ -1,5 +1,5 @@
 import { layers, type TreeOptions } from './one-tree'
-import { MADE, NAME, NOTHING_LEFT, OKAY_IS_IN, SENTENCE, SHARED, STEPS, type Step } from './phases'
+import { FROM, MADE, NAME, NOTHING_LEFT, OKAY_IS_IN, SENTENCE, SHARED, SHARED_FROM, SHARED_MADE, STEPS, type Step } from './phases'
 import { widget, type Widget } from './widget'
 import { Page, type Name } from './page'
 import { Follow } from './follow'
@@ -7,7 +7,7 @@ import { find, s, say, set } from './dom'
 
 /* The first screen: one wish, from the button in the app to a branch of its own. */
 const el = <T extends Element>(id: string, kind: { new (): T }): T => find(`#${id}`, kind)
-const screen = el('wish', HTMLElement), glass = el('page', HTMLElement), popup = el('popups', HTMLElement), whose = el('app-now', HTMLElement), svg = el('tree', SVGSVGElement), list = el('phases', HTMLOListElement), says = el('says', HTMLElement), next = el('go', HTMLButtonElement)
+const screen = el('wish', HTMLElement), glass = el('page', HTMLElement), popup = el('popups', HTMLElement), whose = el('app-now', HTMLElement), svg = el('tree', SVGSVGElement), list = el('phases', HTMLOListElement), says = el('says', HTMLElement), next = el('go', HTMLButtonElement), made = el('made-says', HTMLElement), from = el('made-from', HTMLElement)
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), at = (id: Step['id']): number => STEPS.findIndex((x) => x.id === id), TRY = at('try'), KEEP = at('keep')
 
 /** While somebody writes, the twig comes out a little. It goes on when the wish is sent. */
@@ -42,6 +42,7 @@ function paint(): void {
   aim()
   say(whose, step === TRY ? 'Trying a change' : step > TRY ? 'Your app' : 'The normal app')
   const words = said === 'no' ? NOTHING_LEFT : now().says; say(says, words)
+  const shared = now().id === 'others' && said !== 'no'; say(made, shared ? SHARED_MADE : MADE); say(from, shared ? SHARED_FROM : FROM)
   say(next, said === 'no' || step === STEPS.length - 1 ? 'Start again' : 'Next')
   for (const [i, b] of [...list.querySelectorAll('button')].entries()) { if (i === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.parentElement!.classList.toggle('was', i < step) }
 }
@@ -93,7 +94,7 @@ for (const [i, x] of STEPS.entries()) {
   b.type = 'button'; mark.textContent = x.phase ? String(++n) : ''; name.textContent = x.name; li.className = x.phase ? '' : x.id === 'others' && SHARED === 'next' ? 'after next' : 'after'; b.append(mark, name); li.append(b); list.append(li)
   b.addEventListener('click', () => { if (i === 0) begin(true); else go(i) })
 }
-list.classList.toggle('eight', STEPS.length > 7); say(el('made', HTMLElement), MADE)
+list.classList.toggle('eight', STEPS.length > 7)
 new ResizeObserver(() => { const z = getComputedStyle(svg), pad = parseFloat(z.paddingLeft) + parseFloat(z.paddingRight), q = svg.getBoundingClientRect(), wide = q.width - pad, r = { k: Math.min(wide / 800, q.height / 680) }; if (!(r.k > 0)) return; left = Math.min(110, Math.max(0, wide / r.k - 800)); size = Math.min(2, Math.max(1, (wide > 420 ? 17 : 14) / (20 * r.k))); set(svg, { 'data-size': size.toFixed(2) }); draw() }).observe(svg)
 new ResizeObserver(() => { const r = glass.getBoundingClientRect(), k = r.width <= 560 ? 0.78 : r.height < 350 ? 0.72 : 0.77; glass.style.setProperty('--k', String(k)); glass.style.setProperty('--w', `${r.width / k}px`); glass.style.setProperty('--h', `${r.height / k}px`); aim() }).observe(glass)
 new IntersectionObserver(([e]) => document.body.classList.toggle('further', !e?.isIntersecting), { threshold: 0.5 }).observe(screen)

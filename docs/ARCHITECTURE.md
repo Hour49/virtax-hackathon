@@ -20,10 +20,11 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 ```
 
 - **control** is one process with strict modules inside. It serves pages, runs the wish builder and the update tester, manages machines, and decides who may read what.
+- **The picture shows one server, and our runs on virtax were not like that.** There, virtax ran in a VM on a desktop PC, and `control` on the PC itself, outside of that VM. The doorman reached it through a tunnel. So `control` on the same server as virtax is the plan, and has not run ([KNOWN.md](KNOWN.md)).
 - **doorman** is a very small program that runs as a virtax host service. Its only job is to say which VM is calling.
 - **Each version of the app** runs in its own VM. It has no route to the database, to the internet or to other VMs.
 - **The addresses:** `app`, `try` and `manage` show our own pages. `<random>` is a closed frame with something in it that a version may have written: the app itself inside `app` and `try`, and two kept pages side by side for the owner inside `manage` ([03](specs/03-router.md)).
-- **`sharing` and `[VM: shared]` are not open yet.** The rules are written, and nobody can share a version so far ([KNOWN.md](KNOWN.md)).
+- **`[VM: shared]` is not open yet.** Its rules are written, and no program uses them. What `sharing` does today is the smaller way of [spec 13](specs/13-shared-branch.md): others use the same version, each in a machine of their own.
 
 ## Decisions
 

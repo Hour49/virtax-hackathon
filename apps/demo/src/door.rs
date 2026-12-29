@@ -1,9 +1,12 @@
-//! Stands before `POST /wish` on `manage` (spec 09, "Any other wish"). A wish that this demo can play goes on to `control`. Any
-//! other one comes back to whoever typed it, with the reason and with the one that they can send. Nothing is written down, and
-//! nobody pretends to work on it.
+//! Stands before `POST /wish` on `manage`, and on `app`, where the panel beside the app sends it (spec 09, "Any other wish"). A
+//! wish that this demo can play goes on to `control`. Any other one comes back to whoever typed it, with the reason and with the
+//! one that they can send. Nothing is written down, and nobody pretends to work on it.
 
-use crate::recorded::{MOST_WISHES, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS, Recorded};
-use control::frame::{Frame, ManagePage, Says, escape};
+use crate::recorded::{
+    MOST_WISHES, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS, Recorded, WITH_A_PLACE,
+};
+use control::frame::{Frame, ManagePage, Place, Says, escape};
+use control::manage::wishes::place::{PAGE, PLACE};
 use control::shell::site::{Answered, NoAnswer, Site};
 use http::request::Parts;
 use http::{Method, Request, Response};
@@ -19,8 +22,9 @@ use yours_core::version::{VersionRecord, WishState};
 type Answer = Response<Vec<u8>>;
 
 pub struct Door {
-    /// `manage`, as `control` has it.
+    /// `manage` or `app`, as `control` has it.
     pub behind: Arc<dyn Site>,
+    pub place: Place,
     pub frame: Arc<Frame>,
     pub live: Arc<dyn LiveStore>,
     pub ledger: Arc<dyn Ledger>,
@@ -39,11 +43,11 @@ struct Back {
 impl Door {
     async fn wish(&self, request: Request<Vec<u8>>) -> Answer {
         // Whoever isn't signed in, and every form that isn't ours, gets the answer of `control`.
-        if !self.frame.is_from_manage(&request) {
+        if !self.frame.is_from(&request, self.place) {
             return self.behind.answer(request).await;
         }
         let (Ok(session), Some(typed)) = (
-            self.frame.session(&request).await,
+            self.frame.widget_session(&request, self.place).await,
             field(request.body(), "words"),
         ) else {
             return self.behind.answer(request).await;
@@ -51,15 +55,28 @@ impl Door {
         if typed.trim().is_empty() {
             return self.behind.answer(request).await;
         }
-        match self.back(&session.person, typed.trim()).await {
+        let has_place = [PLACE, PAGE]
+            .iter()
+            .any(|name| field(request.body(), name).is_some_and(|value| !value.is_empty()));
+        match self.back(&session.person, typed.trim(), has_place).await {
             Ok(None) => self.behind.answer(request).await,
+            Ok(Some(back)) if self.place == Place::App => {
+                let view = field(request.body(), "view").unwrap_or_default();
+                self.piece(&view, &typed, &back)
+            }
             Ok(Some(back)) => self.page(&session, &typed, &back),
             Err(why) => self.frame.manage_failed(&why),
         }
     }
 
-    /// `None`: this wish can be played. `Err`: a store did not answer.
-    async fn back(&self, person: &PersonId, typed: &str) -> Result<Option<Back>, String> {
+    /// `None`: this wish can be played. `Err`: a store did not answer. `has_place`: they have shown a place in the app, and `control`
+    /// writes a line about it in front of the words. So it isn't the recorded wish any more.
+    async fn back(
+        &self,
+        person: &PersonId,
+        typed: &str,
+        has_place: bool,
+    ) -> Result<Option<Back>, String> {
         let access = self.live.access(&World::Live, person).await;
         let access = access.map_err(text)?.ok_or(NOBODY)?;
         let role = self.live.role(&World::Live, person).await;
@@ -70,9 +87,10 @@ impl Door {
                 can_send: None,
             }));
         }
-        if theirs != Some(typed) {
+        let is_theirs = theirs == Some(typed);
+        if has_place || !is_theirs {
             return Ok(Some(Back {
-                why: OTHER_WORDS,
+                why: if is_theirs { WITH_A_PLACE } else { OTHER_WORDS },
                 can_send: theirs.map(str::to_owned),
             }));
         }
@@ -96,21 +114,12 @@ impl Door {
 
     /// In the look of the other pages on `manage`. What they typed is text.
     fn page(&self, session: &Session, typed: &str, back: &Back) -> Answer {
-        let can_send = back.can_send.as_deref().map(|words| {
-            format!(
-                "<p>This is the one that you can send, word for word, with the full stop at the end:</p>\
-                 <blockquote class=\"said\" dir=\"auto\">{}</blockquote>",
-                escape(words)
-            )
-        });
         let body = format!(
-            "{}<main><h1>{TITLE}</h1><p>{}</p>{}<p>You can copy what you typed from here:</p>\
-             <textarea readonly rows=\"3\" dir=\"auto\" aria-label=\"What you typed\">\n{}</textarea>\
+            "{}<main><h1>{TITLE}</h1><p>{}</p>{}\
              <div class=\"act\"><a class=\"button main\" href=\"/\">Back to the form</a></div></main>",
             self.frame.manage_bar(session, "/wish"),
             back.why,
-            can_send.unwrap_or_default(),
-            escape(typed),
+            back.below(typed),
         );
         self.frame.manage_page(&ManagePage {
             says: Says::NotPossible,
@@ -118,6 +127,39 @@ impl Door {
             body,
             again_after: None,
         })
+    }
+
+    /// What the panel shows in place of its form. Its script takes the whole `section`, and opens the link in the panel. `view` is
+    /// the frame beside it, and stands in their form.
+    fn piece(&self, view: &str, typed: &str, back: &Back) -> Answer {
+        let piece = format!(
+            "<section class=\"wish\" data-state=\"write\" data-button=\"Make a wish\">\
+             <h2 id=\"wish-title\" tabindex=\"-1\">{TITLE}</h2><p class=\"problem\">{}</p>{}\
+             <div class=\"act\"><a class=\"inline\" href=\"/wish?view={}\">Back to the form</a></div></section>",
+            back.why,
+            back.below(typed),
+            escape(view),
+        );
+        self.frame.widget_answer(Says::NotPossible, piece)
+    }
+}
+
+impl Back {
+    /// The words that they can send, and those that they typed. Markup.
+    fn below(&self, typed: &str) -> String {
+        let can_send = self.can_send.as_deref().map(|words| {
+            format!(
+                "<p>This is the one that you can send, word for word, with the full stop at the end:</p>\
+                 <blockquote class=\"said\" dir=\"auto\">{}</blockquote>",
+                escape(words)
+            )
+        });
+        format!(
+            "{}<p>You can copy what you typed from here:</p>\
+             <textarea readonly rows=\"3\" dir=\"auto\" aria-label=\"What you typed\">\n{}</textarea>",
+            can_send.unwrap_or_default(),
+            escape(typed),
+        )
     }
 }
 

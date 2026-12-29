@@ -34,6 +34,7 @@ yours-adapter-virtax.workspace = true
 yours-checks.workspace = true
 yours-core.workspace = true
 yours-fleet.workspace = true
+yours-pages.workspace = true
 yours-sharing.workspace = true
 # Only behind `offline`.
 yours-testkit = { workspace = true, optional = true }
