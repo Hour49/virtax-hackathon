@@ -70,7 +70,9 @@ async function walk(b, browser, [width, height]) {
   p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') ok(false, `${at}: ${m.text().slice(0, 200)}`) })
   await stage(p)
   for (const view of VIEWS) {
-    await p.locator(`.views label:has(input[value=${view}])`).click()
+    // Without its own scrolling: when Playwright tries a click twice, it moves the page, and the lowest words are outside the screen and not looked at.
+    await p.locator(`.views label:has(input[value=${view}])`).click({ scroll: 'none' })
+    const off = await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().top); ok(Math.abs(off) <= 1, `${at} ${view}: the page stands ${Math.round(off)} px beside the story`)
     for (let n = 0; n < BEATS * 2; n++) {
       // Each step twice: while it runs, and at its end, when the visitor's button is there.
       const i = Math.floor(n / 2), part = n % 2 ? 0.95 : 0.7
