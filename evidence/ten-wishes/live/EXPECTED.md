@@ -64,6 +64,7 @@ starts a run only while 3.00 of the 8.00 are left. If they aren't, it stops and 
 
 A run counts with its stored ledger, and a question that got no answer counts with all that was set aside for it. If the cleanup of a run did not come to its end, or not
 all files could be stored, nobody knows what it spent. Then it counts with 3.00, and as a try.
+Each start is on the disk before the run begins. If the computer or `all.py` dies in the middle of a run, that run counts with 3.00 too, also if nothing else of it is left.
 
 We expect about 5 dollars. The questions go through `claude -p` and a subscription, so nobody pays the list price. The rehearsal has stored answers and asks no AI. There is no
 other dry run on virtax. The two judges are not in this sum.

@@ -4,6 +4,7 @@ import io
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -153,6 +154,54 @@ class Rules(unittest.TestCase):
                 self.assertEqual((run.spent, run.is_a_try), (ten.ONE_RUN, True))
         self.assertIsNone(self.next()[0])
 
+    def test_a_start_whose_end_nobody_saw_counts_with_its_whole_cap_whatever_is_left_of_it(self):
+        """The computer or all.py itself dies in the middle of a run. `os._exit` lets nothing be written any more, as a power cut does."""
+        left = {
+            "nothing at all": "",
+            "an empty file": "made(folder, wish, outcome=None, cost=None, code=None, said='', end='')",
+            "a file that looks finished, with a small ledger": "made(folder, wish, outcome=None, cost=10, code=1)",
+        }
+        for why, leaves in left.items():
+            with self.subTest(why), tempfile.TemporaryDirectory() as there:
+                program = f"""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, {str(Path(ten.__file__).parent)!r})
+import all as ten
+from test_all import made
+folder = Path({there!r})
+def start(wish):
+    {leaves or "pass"}
+    os._exit(9)
+ten.goes_through(folder, start, folder / "nobody-holds-it", check=lambda runs: None, clock=lambda: "2026-12-30-000000")
+"""
+                died = subprocess.run([sys.executable, "-B", "-c", program], capture_output=True, text=True, check=False)
+                self.assertEqual(died.returncode, 9, died.stderr)
+                [run] = ten.runs_in(Path(there))
+                self.assertEqual((run.wish, run.spent, run.is_a_try, run.has_a_result), (1, ten.ONE_RUN, True, False))
+                # It goes on with the next wish, and this one may still have its second run at the end.
+                self.assertEqual(ten.what_next([run]), (2, None))
+                self.assertIn("**broke**. **No result**", ten.table([run]))
+                # Two of them, and no third run could be paid.
+                self.assertIsNone(ten.what_next([run, run])[0])
+
+    def test_an_earlier_run_is_not_taken_for_the_one_that_died(self):
+        made(self.folder, 1, outcome=None, code=1, cost=10, number=1)
+        ten.writes_down(self.folder, {"begun": "2026-12-31-000002", "wish": 1})
+        self.assertEqual([run.spent for run in ten.runs_in(self.folder)], [10, ten.ONE_RUN])
+
+    def test_a_start_is_on_the_disk_before_the_run_begins_and_its_end_after_it(self):
+        def start(wish):
+            [line] = (self.folder / ten.STARTS).read_text(encoding="utf-8").splitlines()[-1:]
+            self.assertEqual(json.loads(line)["wish"], wish)
+            made(self.folder, wish)
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            ten.goes_through(self.folder, start, self.folder / "nobody-holds-it", check=lambda runs: None)
+        lines = [json.loads(line) for line in (self.folder / ten.STARTS).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(["begun" in line for line in lines], [True, False] * 10)
+        self.assertEqual(sum(run.spent for run in ten.runs_in(self.folder)), 4_900_000)
+
     def test_a_clean_run_counts_with_its_ledger_and_without_one_with_nothing(self):
         made(self.folder, 1, code=1, outcome=None, cost=10)
         made(self.folder, 2, code=1, outcome=None, cost=None)
@@ -211,6 +260,8 @@ class Rules(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stopped:
             ten.goes_through(self.folder, lambda wish: None, self.folder / "nobody-holds-it", check=lambda runs: None)
         self.assertIn("wanted one new run of wish 1", str(stopped.exception))
+        # We saw that it ended, and it made no file, so it asked nothing.
+        self.assertEqual(ten.runs_in(self.folder), [])
 
     def test_an_outcome_of_another_wish_is_refused(self):
         made(self.folder, 1)

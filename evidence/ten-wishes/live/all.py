@@ -7,6 +7,9 @@
 
 It starts nothing with changes that are not committed, and nothing if the product is another one than in the first run.
 
+Each start is on the disk, in results/starts.jsonl, before the run begins. A start whose end this program did not see counts with 3.00 dollars, also if the
+whole computer went down and nothing else of that run is left. So stop it between two runs, with the hold below, and not in the middle of one.
+
 Between two runs it waits as long as the file /data/virtax/ten-wishes.hold is there, so that somebody else can have the computer for a while.
 It can be stopped and started again: a wish that has a result isn't asked again. Only a person or an agent who has found out that a run broke by our own
 fault (network, VM, script) can change that, with a file ours.txt in the folder of that run that says why. Both runs stand in the table then.
@@ -38,6 +41,7 @@ PRODUCT = ("crates", "apps/control/src", "guests", "contracts", "releases", "inf
 CAN_ASK = re.compile(r"^== build, the images, the doorman, and the first start of control ", re.M)
 IS_CLEAN = re.compile(r"^(all checks passed, everything removed|FAILED, see above)$", re.M)
 NOT_ALL_STORED = "not all raw files could be stored"
+STARTS = "starts.jsonl"
 OUR_CAP = "the spend cap is reached"
 
 
@@ -53,10 +57,11 @@ def spent(lines):
 class Run:
     """One run, from its output wish-NN-DATE-TIME.txt and the folder of the same name."""
 
-    def __init__(self, output):
+    def __init__(self, output, end_was_seen=True):
         self.output, self.folder, self.name = output, output.with_suffix(""), output.stem
         self.wish = int(re.fullmatch(r"wish-(\d\d)-\d{4}-\d\d-\d\d-\d{6}", self.name).group(1))
-        text = output.read_text(encoding="utf-8")
+        # If the computer went down, there may be no file, or only its beginning.
+        self.text = text = output.read_text(encoding="utf-8", errors="replace") if output.exists() else ""
         ended = re.search(r"^ended with: (\d+)$", text, re.M)
         self.is_green = bool(ended) and ended.group(1) == "0"
         self.red = re.findall(r"^FAILED  (.+)$", text, re.M)
@@ -64,7 +69,9 @@ class Run:
         ledger, outcome = self.folder / "spent.jsonl", self.folder / "outcome.json"
         # A ledger is believed, and none counts as 0, only if the cleanup came to its end and stored everything. Any other run, for example one that
         # was killed for its memory, counts with all that it could have spent.
-        if not CAN_ASK.search(text):
+        if not end_was_seen:
+            self.spent = ONE_RUN
+        elif not CAN_ASK.search(text):
             self.spent = 0
         elif not IS_CLEAN.search(text) or NOT_ALL_STORED in text:
             self.spent = ONE_RUN
@@ -99,13 +106,43 @@ def why_not_now(runs, git=git):
     changed = git("status", "--porcelain", "--", ".", f":!{RESULTS.relative_to(ROOT)}")
     if changed.returncode or changed.stdout:
         return f"there are changes that are not committed: {(changed.stdout or changed.stderr).splitlines()[0]}"
-    if runs and git("diff", "--quiet", runs[0].commit, "HEAD", "--", *PRODUCT).returncode:
-        return f"the product is not the one of the first run ({runs[0].commit[:8]})"
+    first = next((run.commit for run in runs if run.commit != "unknown"), None)
+    if first and git("diff", "--quiet", first, "HEAD", "--", *PRODUCT).returncode:
+        return f"the product is not the one of the first run ({first[:8]})"
     return None
 
 
+def writes_down(folder, line):
+    """On the disk when this returns, and not only on its way there."""
+    journal = folder / STARTS
+    with journal.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(line) + "\n")
+        file.flush()
+        os.fsync(file.fileno())
+    there = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(there)
+    finally:
+        os.close(there)
+
+
 def runs_in(folder):
-    return [Run(output) for output in sorted(folder.glob("wish-??-*.txt"), key=lambda path: path.stem[8:])]
+    """Every run that has a file, and every start that has none."""
+    outputs = {path.stem: path for path in folder.glob("wish-??-*.txt")}
+    journal = folder / STARTS
+    lines = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()] if journal.exists() else []
+    ended = {line["ended"]: line["run"] for line in lines if "ended" in line}
+    unseen = set()
+    for line in lines:
+        if "begun" not in line or line["begun"] in ended:
+            continue
+        wish, at = f"wish-{line['wish']:02}-", line["begun"]
+        # The run takes its name some moments after the start. Without a file it gets the one of the start.
+        its = sorted(name for name in outputs if name.startswith(wish) and name[8:] >= at and name not in ended.values() and name not in unseen)
+        name = its[0] if its else wish + at
+        outputs.setdefault(name, folder / f"{name}.txt")
+        unseen.add(name)
+    return [Run(outputs[name], name not in unseen) for name in sorted(outputs, key=lambda name: name[8:])]
 
 
 def what_next(runs):
@@ -129,8 +166,7 @@ def dollars(micro):
 
 def seconds_of(run):
     """From "Send" to the page that says how it ended, as the page of the person saw it."""
-    text = run.output.read_text(encoding="utf-8")
-    found = re.findall(r"^ *(\d+) ms  \S+: (?:Your wish is ready to try|We didn't build this wish)$", text, re.M)
+    found = re.findall(r"^ *(\d+) ms  \S+: (?:Your wish is ready to try|We didn't build this wish)$", run.text, re.M)
     return f"{int(found[-1]) / 1000:.0f}" if found else "-"
 
 
@@ -169,12 +205,17 @@ def table(runs):
     return "\n".join(lines)
 
 
+def now():
+    """As live.sh writes it into the name of a run."""
+    return time.strftime("%Y-%m-%d-%H%M%S", time.gmtime())
+
+
 def starts(wish):
     """The run stores everything itself. How it ended is read from its files."""
     subprocess.run([ROOT / "evidence/golden-1/live.sh"], env=dict(os.environ, WISH=str(wish)), check=False)
 
 
-def goes_through(folder=RESULTS, start=starts, hold=HOLD, wait=time.sleep, check=why_not_now):
+def goes_through(folder=RESULTS, start=starts, hold=HOLD, wait=time.sleep, check=why_not_now, clock=now):
     broke = 0
     while True:
         before = runs_in(folder)
@@ -189,8 +230,14 @@ def goes_through(folder=RESULTS, start=starts, hold=HOLD, wait=time.sleep, check
         if why_not:
             sys.exit(f"== stopped: {why_not}")
         print(f"== wish {wish}, {dollars(sum(run.spent for run in before))} spent until now", flush=True)
+        begun, old = clock(), {path.name for path in folder.glob("wish-??-*.txt")}
+        writes_down(folder, {"begun": begun, "wish": wish})
         start(wish)
-        new = [run for run in runs_in(folder) if run.name not in {run.name for run in before}]
+        # We saw its end. live.sh makes its file before anything else, so without a new one nothing was asked.
+        files = sorted(path.stem for path in folder.glob("wish-??-*.txt") if path.name not in old)
+        os.sync()
+        writes_down(folder, {"ended": begun, "run": files[0] if files else None})
+        new = [run for run in runs_in(folder) if run.name in files]
         if [run.wish for run in new] != [wish]:
             sys.exit(f"wanted one new run of wish {wish}, got {[run.name for run in new]}")
         [run] = new
