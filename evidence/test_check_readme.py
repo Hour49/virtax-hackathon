@@ -30,7 +30,10 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND = ROOT / "evidence/check-readme"
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+# Its long part, with the table. A link in LONG is written as from the root, and `tree` writes the file with links as from docs/.
+RESULTS_FILE = "docs/RESULTS.md"
+LONG = (ROOT / RESULTS_FILE).read_text(encoding="utf-8").replace("](../", "](")
+SHORT = (ROOT / "README.md").read_text(encoding="utf-8")
 HEADING = "## What ran, and what didn't pass\n"
 WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "sixty", "twice")
 NUMBER = re.compile(rf"\]\([^)]*\)|\brelease \d+|\b(\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b", re.I)
@@ -44,18 +47,18 @@ OUTSIDE = "Outside of the table"
 
 def table():
     """Where the rows of the table begin and end in the README."""
-    begin = README.index("\n|---", README.index(HEADING))
-    begin = README.index("\n", begin + 1) + 1
-    return begin, README.index("\n\n", begin) + 1
+    begin = LONG.index("\n|---", LONG.index(HEADING))
+    begin = LONG.index("\n", begin + 1) + 1
+    return begin, LONG.index("\n\n", begin) + 1
 
 
 def numbers():
     """Each number of the table: where it is, and which row, counted from 0."""
     begin, end = table()
     found = []
-    for match in NUMBER.finditer(README, begin, end):
+    for match in NUMBER.finditer(LONG, begin, end):
         if match[1]:
-            found.append((match.span(1), README.count("\n", begin, match.start())))
+            found.append((match.span(1), LONG.count("\n", begin, match.start())))
     return found
 
 
@@ -64,6 +67,10 @@ def other(number):
     if number[0].isdigit():
         return f"{int(number.replace(',', '')) + 1:,}"
     return "four" if number.lower() == "three" else "three"
+
+
+def as_from_docs(text):
+    return re.sub(r"\]\((?=(?:evidence|experiments|spikes)/)", "](../", text)
 
 
 def tree(folder, changes):
@@ -78,6 +85,7 @@ def tree(folder, changes):
                 (folder / name).symlink_to(child)
     for name, text in changes.items():
         if text is not None:
+            text = as_from_docs(text) if name == RESULTS_FILE and isinstance(text, str) else text
             (folder / name).write_bytes(text if isinstance(text, bytes) else text.encode())
     return folder
 
@@ -145,18 +153,33 @@ def both(*arguments):
     return started
 
 
+def of_results(answer):
+    """The same without the parts about README.md. A run that is made up turns its short table red too, and most tests are about docs/RESULTS.md. Those of the short one are
+    in test_check_short.py."""
+    code, said = answer
+    if code != int("\nFAILED  " in f"\n{said}"):
+        raise AssertionError(f"exit code {code}, and it says {said}")
+    said = re.sub(r"(?m)^== README\.md: .*\n(?:(?!== |\d+ numbers, ).*\n)*", "", said)
+    return int("\nFAILED  " in f"\n{said}"), said
+
+
 @functools.cache
 def as_it_is():
     """What it says about this repository."""
     return call()
 
 
-def check(changes=None, ask=call):
+def check_both(changes=None, ask=call):
     """(exit code, what it says) with these files changed."""
     if not changes:
         return as_it_is()
     with tempfile.TemporaryDirectory() as folder:
         return ask("--root", str(tree(folder, changes)))
+
+
+def check(changes=None, ask=call):
+    """The same about docs/RESULTS.md alone."""
+    return of_results(check_both(changes, ask))
 
 
 WORK = []
@@ -216,7 +239,7 @@ def once(name, old, new):
 def update():
     """The raw file that the README links to, without its ending."""
     begin, end = table()
-    return re.search(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", README[begin:end])[1]
+    return re.search(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", LONG[begin:end])[1]
 
 
 def faults():
@@ -494,7 +517,7 @@ def it_passed(name):
 def linked(row, folder, which=0):
     """The raw file in this folder that this row of the table links to, without its ending. `which`: if there are more."""
     begin, end = table()
-    line = next(line for line in README[begin:end].splitlines() if row in line)
+    line = next(line for line in LONG[begin:end].splitlines() if row in line)
     return re.findall(rf"\]\((evidence/{folder}/results/[^)]+)\.txt\)", line)[which]
 
 
@@ -754,12 +777,12 @@ def small_repository(folder):
 
 def a_sentence(first="23 December 2026", day="24 December", lines="1,000", tests="400"):
     """The one of the README with other days and numbers."""
-    found, said = SENTENCE.search(README), ""
+    found, said = SENTENCE.search(LONG), ""
     end = found.start()
     for group, new in enumerate((first, day, lines, tests), 1):
-        said += README[end : found.start(group)] + new
+        said += LONG[end : found.start(group)] + new
         end = found.end(group)
-    return said + README[end : found.end()]
+    return said + LONG[end : found.end()]
 
 
 def in_its_lines(said):
@@ -779,10 +802,10 @@ class CheckReadme(unittest.TestCase):
         self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_each_number_of_the_table_has_a_line_and_a_raw_file(self):
-        _, said = check()
+        _, said = check_both()
         lines = [LINE.fullmatch(line) for line in of_the_table(said).splitlines() if line.startswith(("    ok", "FAILED"))]
         self.assertNotIn(None, lines, said)
-        wanted = [README[begin:end] for (begin, end), _ in numbers()]
+        wanted = [LONG[begin:end] for (begin, end), _ in numbers()]
         self.assertGreater(len(wanted), 30, "this test no longer finds the numbers of the table")
         self.assertEqual([line[2] for line in lines], wanted)
         for line in lines:
@@ -790,7 +813,7 @@ class CheckReadme(unittest.TestCase):
             self.assertTrue(files, f"no raw file: {line[0]}")
             for file in files:
                 self.assertTrue(list(ROOT.glob(file)), f"there is no {file}")
-        self.assertEqual(len(in_its_lines(said)), 3, said)
+        self.assertEqual(len(in_its_lines(said)), 4, said)  # README.md says the first day too.
         everywhere = [line for line in said.splitlines() if line.startswith("    ok")]
         self.assertGreater(len(everywhere), len(wanted) + 3, "nothing is counted outside of the table")
         self.assertEqual(said.splitlines()[-1], f"{len(everywhere)} numbers, 0 failed")
@@ -798,16 +821,16 @@ class CheckReadme(unittest.TestCase):
     def test_one_changed_number_turns_it_red(self):
         def with_another(number):
             (begin, end), _ = number
-            return check({"README.md": README[:begin] + other(README[begin:end]) + README[end:]})
+            return check({RESULTS_FILE: LONG[:begin] + other(LONG[begin:end]) + LONG[end:]})
 
         for ((begin, end), row), (code, said) in side_by_side(with_another, numbers()):
-            with self.subTest(row=row, number=README[begin:end], before=README[begin - 30:begin]):
+            with self.subTest(row=row, number=LONG[begin:end], before=LONG[begin - 30:begin]):
                 self.assertEqual(code, 1, said)
                 self.assertEqual(len(failed(said)), 1, said)
                 where, line = failed(said)[0]
                 rows = [line[3:] for line in said.splitlines() if line.startswith("== ")]
                 self.assertEqual(where, rows[row], "another row is red")
-                self.assertIn(f"  {other(README[begin:end])}  ", line)
+                self.assertIn(f"  {other(LONG[begin:end])}  ", line)
 
     def test_a_change_of_the_raw_files_turns_its_rows_red(self):
         before = counts(check()[1])
@@ -851,7 +874,7 @@ class CheckReadme(unittest.TestCase):
         """Without a planted mistake it is a run after them, and the row has to say so. With one it is one more planted run, and never a run after them."""
         before = counts(check()[1])
         new, normal = "evidence/golden-2/results/golden-2-2099-01-01-000000.txt", did_not_pass(newest=True)
-        code, said = check({new: read(normal), "README.md": README.replace(NEWEST_APART, "")})
+        code, said = check({new: read(normal), RESULTS_FILE: LONG.replace(NEWEST_APART, "")})
         self.assertEqual(code, 1, said)
         [(where, line)] = [red for red in failed(said) if red[0].startswith(UPDATE)]
         self.assertIn("after the last that passed", line)
@@ -878,8 +901,8 @@ class CheckReadme(unittest.TestCase):
             now = counts(said)
             self.assertEqual(len(now), len(before), said)
             moved |= {place for place, count in enumerate(now) if None not in (count, before[place]) and count != before[place]}
-        later = [place for found in (THE_DAYS, HALF_A_SENTENCE, AFTER_A_RED_RUN) for match in found.finditer(README) for place in range(*match.span())]
-        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved and begin not in later]
+        later = [place for found in (THE_DAYS, HALF_A_SENTENCE, AFTER_A_RED_RUN) for match in found.finditer(LONG) for place in range(*match.span())]
+        still = [LONG[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved and begin not in later]
         self.assertEqual(len(still), 1, f"no change of a raw file moves these: {still}")
         self.assertIn(ONLY_A_NAME, still[0])
 
@@ -963,21 +986,21 @@ class CheckReadme(unittest.TestCase):
 
     def test_a_row_without_a_raw_file_is_red(self):
         _, end = table()
-        code, said = check({"README.md": README[:end] + "| **A new thing** | Containers | It works, 7 of 7 times |\n" + README[end:]})
+        code, said = check({RESULTS_FILE: LONG[:end] + "| **A new thing** | Containers | It works, 7 of 7 times |\n" + LONG[end:]})
         self.assertEqual(code, 1, said)
         self.assertEqual({row for row, _ in failed(said)}, {"A new thing"}, said)
 
     def test_a_number_that_nobody_counts_is_red(self):
         (_, end), _ = numbers()[-1]
-        code, said = check({"README.md": README[:end] + ", and 77 people liked it" + README[end:]}, both)
+        code, said = check({RESULTS_FILE: LONG[:end] + ", and 77 people liked it" + LONG[end:]}, both)
         self.assertEqual(code, 1, said)
         self.assertEqual(len(failed(said)), 1, said)
         self.assertIn("  77  ", failed(said)[0][1])
 
     def test_a_readme_without_the_table_is_red(self):
-        for text in (README.replace(HEADING, "## Something else\n"), "", None):
+        for text in (LONG.replace(HEADING, "## Something else\n"), "", None):
             with self.subTest(text=text and text[:20]):
-                code, said = check({"README.md": text}, both)
+                code, said = check({RESULTS_FILE: text}, both)
                 self.assertEqual(code, 1, said)
                 self.assertTrue(failed(said), said)
 
@@ -1009,10 +1032,12 @@ class TheSentence(unittest.TestCase):
         cls.small.mkdir()
         small_repository(cls.small)
 
-    def said(self, readme, root=None, ask=call):
+    def said(self, readme, root=None, ask=call, short="# A small one\n"):
         """What the command says about the sentence in this README."""
         root = root or self.small
-        (root / "README.md").write_text(readme, encoding="utf-8")
+        (root / "docs").mkdir(exist_ok=True)
+        (root / RESULTS_FILE).write_text(readme, encoding="utf-8")
+        (root / "README.md").write_text(short, encoding="utf-8")
         code, said = ask("--root", str(root))
         self.assertEqual(code, 1, "the table is missing here")
         return in_its_lines(said)
@@ -1024,7 +1049,7 @@ class TheSentence(unittest.TestCase):
         return [number for number, line in enumerate(lines) if not line[0]]
 
     def test_the_readme_has_it_once(self):
-        self.assertEqual(len(SENTENCE.findall(README)), 1)
+        self.assertEqual(len(SENTENCE.findall(LONG)), 1)
 
     def test_what_was_true_on_its_day_is_right(self):
         lines = self.said(a_sentence(), ask=both)

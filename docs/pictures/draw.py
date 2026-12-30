@@ -3,6 +3,7 @@
 
     python3 docs/pictures/draw.py            writes the SVG files beside this script
     python3 docs/pictures/draw.py --check    says which stored file is not what it would write, and changes nothing
+    python3 docs/pictures/draw.py --social   prints the picture for links to the repository: social.mjs makes the PNG of it
 
 It needs only Python. The letters come from letters.json (letters.py writes it, and says why they are outlines). The
 tree and the two diagrams are the website's own drawings, from shapes.json (shapes.mjs writes it, with node).
@@ -36,8 +37,8 @@ def n(value):
 class Sheet:
     """One picture: what is drawn so far, the letters it uses, and its words for somebody who can't see it."""
 
-    def __init__(self, width, height, title, says):
-        self.width, self.height, self.title, self.says = width, height, title, says
+    def __init__(self, width, height, title, says, corner=22):
+        self.width, self.height, self.title, self.says, self.corner = width, height, title, says, corner
         self.parts, self.glyphs, self.defs, self.texts = [], {}, [], []
         self.stored = json.loads((HERE / "letters.json").read_text(encoding="utf-8")) if (HERE / "letters.json").is_file() else {"glyphs": {}, "texts": {}}
 
@@ -74,7 +75,7 @@ class Sheet:
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" width="{self.width}" height="{self.height}" '
             f'role="img" aria-labelledby="title says">\n<title id="title">{self.title}</title>\n<desc id="says">{self.says}</desc>\n'
-            f'<defs><clipPath id="card"><rect width="{self.width}" height="{self.height}" rx="22"/></clipPath>{"".join(self.defs)}{defs}</defs>\n'
+            f'<defs><clipPath id="card"><rect width="{self.width}" height="{self.height}" rx="{self.corner}"/></clipPath>{"".join(self.defs)}{defs}</defs>\n'
             f'<g clip-path="url(#card)">\n' + "\n".join(self.parts) + "\n</g>\n</svg>\n"
         )
 
@@ -169,7 +170,7 @@ def view(sheet, right, y, name, ink, above):
 
 # The website's two drawings (shapes.json, written by shapes.mjs from site/src/one-tree.js and one-diagram.js).
 
-# The phase "Checking your wish" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
+# The phase "Checking your wish" in the pictures. On: the list of a wish in docs/RESULTS.md has it as its second step, and the pictures
 # use that list's names and numbers.
 OKAY = True
 
@@ -200,7 +201,7 @@ def lettered(sheet, markup):
     return made
 
 
-# The steps, with the names of the README's lists "A wish" and "An update", and a few words for each.
+# The steps, with the names of the lists "A wish" and "An update" in docs/RESULTS.md, and a few words for each.
 STEPS = {
     "wish": (
         ("Ask", "Mira writes one sentence"),
@@ -474,14 +475,55 @@ def request():
     database(sheet, 416, band + 78, 96, 46, "each person’s rows")
     return sheet
 
+
+# The front page: the name, the README's words for it, and the tree with one wish on it. No claim and no number.
+NAME, PROMISE = "Wishtree", "Apps that become yours"
+
+
+def front(width, height, ground, name, promise, left, base, tree_left, tree_top, corner=22):
+    """The name at the left, and at the right the website's tree at step 5: Mira's wish is a branch of its own. `name` and
+    `promise` are the sizes of the letters, `base` is the line under the name."""
+    drawn = shapes()["tree"]
+    wide, high = drawn["box"]
+    stage, k = drawn["stages"]["5"], (ground - tree_top) / high
+    sheet = Sheet(
+        width,
+        height,
+        f"{NAME}: {PROMISE.lower()}",
+        f"A drawing. At the left the name, {NAME}, and under it: {PROMISE}. At the right, on the line of the ground, a tree with "
+        "light green leaves. It stands for the app that everybody uses. One branch of it, with leaves of its own, is amber: it is "
+        "one person’s wish, and it grows towards the name. The rest of the tree is as it was.",
+        corner,
+    )
+    sky_and_earth(sheet, ground)
+    sheet.defs += [f'<clipPath id="box"><rect width="{wide}" height="{high}"/></clipPath>', f'<g id="tree">{drawn["crown"]}</g>']
+    sheet.add(f'<g transform="translate({n(tree_left)} {n(tree_top)}) scale({k:.4f})" clip-path="url(#box)">{stage["wish"]}<use href="#tree"/>{stage["front"]}</g>')
+    sheet.words(left, base, NAME, name, tight=-0.035)
+    sheet.words(left, base + promise * 1.45, PROMISE, promise, font="w5", fill=ON_SKY_QUIET)
+    return sheet
+
+
+def banner():
+    # On a phone it is shown at less than a third of its size, so the letters are large.
+    return front(1200, 380, 344, name=148, promise=55, left=52, base=190, tree_left=758, tree_top=4)
+
+
+def social():
+    """The picture that a link to the repository shows, 1280x640. Not in the README: a person uploads it. Its corners are
+    square, and nothing stands close to an edge, because each program cuts it in its own way."""
+    return front(1280, 640, 566, name=156, promise=55, left=72, base=306, tree_left=698, tree_top=90, corner=0)
+
+
 PICTURES = {"wishtree.svg": wishtree, "update.svg": update, "request.svg": request}
+# The name at the top of the README. It explains nothing, so it is apart from the three.
+FRONT_PAGE = {"banner.svg": banner}
 
 
 def texts_wanted():
     """Every text that the pictures ask for, as (font, text): for letters.py."""
     global WANTED
     WANTED = set()
-    for make in PICTURES.values():
+    for make in (*PICTURES.values(), *FRONT_PAGE.values(), social):
         make()
     # both settings of "Checking your wish", so that the setting alone can be changed, without letters.py
     wishtree(okay=not OKAY)
@@ -490,11 +532,13 @@ def texts_wanted():
 
 
 def main(argv):
+    if argv[1:] == ["--social"]:
+        return print(social().svg(), end="")
     check = argv[1:] == ["--check"]
     if argv[1:] and not check:
         sys.exit(__doc__)
     differ = []
-    for name, make in PICTURES.items():
+    for name, make in {**PICTURES, **FRONT_PAGE}.items():
         made = make().svg()
         path = HERE / name
         if check:
