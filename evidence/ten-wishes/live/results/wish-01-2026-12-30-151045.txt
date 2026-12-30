@@ -1,0 +1,106 @@
+command:  evidence/golden-1/live.sh 
+commit:   6322f7523365e2484e90087275683f02374d5f87
+date:     2026-12-30T15:10:45Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 2.90 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places
+
+            load of this computer, at the start: 2.90 6.40 8.85 (1, 5 and 15 minutes), 16 processors
+            the app: class-app
+            wish 1 of evidence/plans/wishes.md, and the program that asks the AI: claude 2.1.358 (Claude Code)
+== build, the images, the doorman, and the first start of control (after 0 s)
+  21295 ms  control is ready
+== two people, both a teacher, and the wish "Show me who has missed two deadlines in a row." (after 52 s)
+    ok  before: teacher-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: teacher-2 has the normal app, in a new tab and in the one that is still open
+    ok  before: all 6 pages of teacher-2, also a teacher, are as before the wish
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+      2 ms  teacher-1: We are working on your wish
+  70255 ms  teacher-1: Your wish is ready to try
+    ok  teacher-1: the wish is ready to try
+    ok  teacher-1 still uses the main app, and tries exactly their wish: wanted and got 'main 19b030dc68d1699c4a5e0940ead26373'
+    ok  nobody else's row has changed: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-2 main -'
+            only the wish has: ["Missed two deadlines in a row","Missed two in a row"]
+    ok  while it is built: teacher-2 has the normal app, 34 times in the tab that is still open, and in 5 new ones
+    ok  when it is ready: teacher-2 has the normal app, in a new tab and in the one that is still open
+    ok  when it is ready: all 6 pages of teacher-2, also a teacher, are as before the wish
+    ok  each changed file is stored as it lies in the machine of the trial, with the hash of the ledger: wanted and got 'yes'
+            what a program can see of the wish in the trial: /, /assignments, /assignment?id=5, /submissions, /new-assignment, /messages, /missed-two
+    ok  during the trial: teacher-2 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: all 6 pages of teacher-2, also a teacher, are as before the wish
+    ok  teacher-2 and somebody who is not signed in get nothing of teacher-1's wish, also with its address
+    ok  teacher-1 tries the files that passed the test (pages/missed-two.php): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'parent-1 main
+parent-2 main
+pupil-1 main
+pupil-2 main
+pupil-3 main
+pupil-4 main
+pupil-5 main
+pupil-6 main
+teacher-1 main
+teacher-2 main'
+    ok  teacher-1 pressed "Keep it", and the page says "This is your app now"
+== the wish is kept: pages/missed-two.php
+    ok  after the yes: teacher-1 has their version, our bar says so, and 7 pages of it are as in the trial
+    ok  after the yes: teacher-2 has the normal app, in a new tab and in the one that is still open
+    ok  after the yes: all 6 pages of teacher-2, also a teacher, are as before the wish
+    ok  teacher-1 uses the version that they tried, and tries nothing: wanted and got '19b030dc68d1699c4a5e0940ead26373 -'
+    ok  nothing was built again: the same build and the same clean point: wanted and got '19b030dc68d1699c4a5e0940ead26373 326afbab03f34d52f9511233010125f33f440bc47e56092a2b18ccf2defe31d2 pnt_e01cafd5e101be8c1ac3'
+    ok  the ledger says accepted: wanted and got 'accepted'
+    ok  all 12 files in the machine of their app are those of the trial, to the byte: wanted and got 'yes'
+    ok  nobody else's row has changed: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-2 main -'
+            "The app is starting" was in a frame 0 times
+14 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+== the AI, and what is kept (after 133 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1468856,"question":"5fb3c14b1772e1fe3d42d870b2624e6cc9ab639d08cf779d8e8ba6e5bf1c5637","prompt":"wish-okay","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":11424,"input_tokens":2796,"output_tokens":12,"request_id":null}
+            {"call":2,"reserved":1981968,"question":"a0f942bfadb268465eb0a7d0c5cea7a5967b89fab1937c10d1af9727e44ff2ee","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":148488,"input_tokens":28647,"output_tokens":1695,"request_id":null}
+            {"call":3,"reserved":1959384,"question":"e7177f9be77cd455a98bee31a5510c4955f1bb79f9d3f4de1c244dc8499b3cc5","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":3,"cost":153212,"input_tokens":27673,"output_tokens":2126,"request_id":null}
+            {"call":4,"reserved":1958056,"question":"9fae60f69c7522bb7dcd648848384f1242e6c6151787a6a38a3da161afeb3223","prompt":"wish-cards","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":4,"cost":164800,"input_tokens":27685,"output_tokens":2703,"request_id":null}
+    ok  the AI was asked for the okay, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the check, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the code, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the cards, and an answer has a cost: wanted and got 'yes'
+      5 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+            the own test of teacher-1's wish, without the change: red, and there was no link "Missed two in a row". With it: true true
+    ok  the own test of teacher-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the owner's checks on teacher-1's wish, before the yes: all passed
+    ok  the owner's checks ran on teacher-1's wish before the yes, and have a clear answer: wanted and got 'yes'
+            the cards of teacher-1's wish: 3 shown, 0 not
+    ok  the question about the cards of teacher-1's wish got an answer that can be read: wanted and got 'yes'
+    ok  every card of teacher-1's wish could be tried: our own side was not in trouble: wanted and got 'yes'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+24 checks, 0 failed, 133 s
+            load of this computer, in the end: 3.97 5.50 8.14 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0

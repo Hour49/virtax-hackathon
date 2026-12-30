@@ -1,0 +1,8 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="b33e1fc69a6d" prompt="wish-okay" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=2821 output_tokens=12 cost_micro_dollars=11524 spent_micro_dollars=11524
+ INFO yours_adapter_llm: asked the AI question="ca1244a06e76" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28603 output_tokens=1761 cost_micro_dollars=149632 spent_micro_dollars=161156
+ INFO yours_adapter_llm: asked the AI question="f0d7351b306a" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27736 output_tokens=595 cost_micro_dollars=122844 spent_micro_dollars=284000
+ INFO yours_wishes::build::code: a test ran with the change wish=4f71d94ced2499a342c1be0ddea2d6ba try_number=1 own=true steps=11 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=4f71d94ced2499a342c1be0ddea2d6ba try_number=1 own=true steps=11 passed=true
+ INFO yours_adapter_llm: asked the AI question="1da8f061d965" prompt="wish-cards" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27009 output_tokens=1863 cost_micro_dollars=145296 spent_micro_dollars=429296
+ INFO yours_wishes::build::cards: the cards of a wish wish=4f71d94ced2499a342c1be0ddea2d6ba shown=3 missing=[]

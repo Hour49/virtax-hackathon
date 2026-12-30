@@ -1,0 +1,21 @@
+{
+  "wish": 3,
+  "role": "parent",
+  "words": "Show me one page with everything for this week.",
+  "outcome": "kept",
+  "told": "",
+  "version": "39d09efea12344000ef3e3bbe1471331",
+  "state": "accepted",
+  "files": {
+    "pages/this-week.php": "f66ce9156ca5a303b9713e8d4a1f13cd7acf6673cda9daabe0efeb84aac06f67"
+  },
+  "model": "claude-opus-5-6",
+  "a_program_saw_it_on": [
+    "/",
+    "/assignments",
+    "/assignment?id=5",
+    "/messages",
+    "/this-week"
+  ],
+  "spent_micro_dollars": 485612
+}

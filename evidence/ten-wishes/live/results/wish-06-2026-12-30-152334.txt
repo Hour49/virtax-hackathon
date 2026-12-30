@@ -1,0 +1,58 @@
+command:  evidence/golden-1/live.sh 
+commit:   6322f7523365e2484e90087275683f02374d5f87
+date:     2026-12-30T15:23:34Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 3.25 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places
+
+            load of this computer, at the start: 3.25 4.65 6.48 (1, 5 and 15 minutes), 16 processors
+            the app: class-app
+            wish 6 of evidence/plans/wishes.md, and the program that asks the AI: claude 2.1.358 (Claude Code)
+== build, the images, the doorman, and the first start of control (after 0 s)
+  17574 ms  control is ready
+== two people, both a pupil, and the wish "I'm dyslexic. Can the letters be bigger, with more space between the lines, and shorter lines?" (after 43 s)
+    ok  before: pupil-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  before: all 5 pages of pupil-3, also a pupil, are as before the wish
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+      2 ms  pupil-1: We are working on your wish
+  10038 ms  pupil-1: We didn't build this wish
+            pupil-1 was told: We didn't build this wish We only build what we can test, and we can't test how something looks yet. Say it another way An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private. Send my wish
+== the wish was not built, and the page says: We didn't build this wish We only build what we can test, and we can't test how something looks yet. Say it another way An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private. Send my wish
+    ok  all rows are as before the wish: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  the ledger says that it was not built, and it has no build: wanted and got 'not_built null'
+    ok  while it is built: pupil-3 has the normal app, 5 times in the tab that is still open, and in 2 new ones
+    ok  after the wish that was not built: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  after the wish that was not built: all 5 pages of pupil-3, also a pupil, are as before the wish
+    ok  after the wish that was not built: pupil-1 has the normal app, in a new tab and in the one that is still open
+            "The app is starting" was in a frame 0 times
+7 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+== the AI, and what is kept (after 58 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1469224,"question":"17bf712f726ab9aa827f42de1ba7c12c39875403961bcd299657ae91b2e37d4e","prompt":"wish-okay","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":11532,"input_tokens":2823,"output_tokens":12,"request_id":null}
+            {"call":2,"reserved":1982336,"question":"83fa181e81763a0a365a924862c0ca646742ea349f215227c3fd053750132f99","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":114800,"input_tokens":28635,"output_tokens":13,"request_id":null}
+    ok  the AI was asked for the okay, and an answer has a cost: wanted and got 'yes'
+      3 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+7 checks, 0 failed, 58 s
+            load of this computer, in the end: 3.56 4.51 6.30 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0

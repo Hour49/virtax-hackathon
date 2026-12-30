@@ -1,0 +1,13 @@
+{
+  "wish": 6,
+  "role": "pupil",
+  "words": "I'm dyslexic. Can the letters be bigger, with more space between the lines, and shorter lines?",
+  "outcome": "not built",
+  "told": "We didn't build this wish We only build what we can test, and we can't test how something looks yet. Say it another way An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private. Send my wish",
+  "version": "426b3206fd8df8e6dc3420d8fcec30f1",
+  "state": "not_built",
+  "files": {},
+  "model": null,
+  "a_program_saw_it_on": null,
+  "spent_micro_dollars": 126332
+}

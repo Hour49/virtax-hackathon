@@ -1,0 +1,30 @@
+{
+  "wish": 8,
+  "role": "teacher",
+  "words": "For parents' evening I want one page per pupil: what came in on time, what was late and what never came.",
+  "outcome": "kept",
+  "told": "",
+  "version": "bf68be6e451cb67ad753da833130e9ff",
+  "state": "accepted",
+  "files": {
+    "pages/parents-evening.php": "e98a335268b932b63cf150a99df7db63cbed3498b1d90e1b8c27b9bfa63dd9d0",
+    "pages/pupil.php": "6fa2719202978c0a45ce240ff6c93bca6bc73113491f0927e7b05e7f9f92c60e"
+  },
+  "model": "claude-opus-5-6",
+  "a_program_saw_it_on": [
+    "/",
+    "/assignments",
+    "/assignment?id=5",
+    "/submissions",
+    "/new-assignment",
+    "/messages",
+    "/parents-evening",
+    "/pupil?id=pupil-1",
+    "/pupil?id=pupil-2",
+    "/pupil?id=pupil-3",
+    "/pupil?id=pupil-4",
+    "/pupil?id=pupil-5",
+    "/pupil?id=pupil-6"
+  ],
+  "spent_micro_dollars": 519800
+}

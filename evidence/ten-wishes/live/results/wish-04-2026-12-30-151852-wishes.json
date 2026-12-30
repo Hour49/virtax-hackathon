@@ -1,0 +1,138 @@
+[
+  {
+    "author": "pupil-1",
+    "build": {
+      "change": [
+        {
+          "file": "pages/assignments.php",
+          "find": "    $submissions = $api->submissions();\n",
+          "kind": "edit",
+          "replace": "    $submissions = $api->submissions();\n    if ($me['person']['role'] === 'pupil') {\n        // Open work first, by deadline. Handed-in work follows in its usual order.\n        $handedIn = array_column($submissions, 'assignment');\n        $open = array_values(array_filter($assignments, fn(array $a): bool => !in_array($a['id'], $handedIn, true)));\n        $done = array_values(array_filter($assignments, fn(array $a): bool => in_array($a['id'], $handedIn, true)));\n        usort($open, fn(array $a, array $b): int => strcmp($a['deadline'], $b['deadline']));\n        $assignments = array_merge($open, $done);\n    }\n"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [],
+          "labels": [],
+          "links": [],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "pupil-1",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Assignments"
+                }
+              },
+              {
+                "expect_order": {
+                  "in": {
+                    "page": true
+                  },
+                  "texts": [
+                    "Read a weather chart",
+                    "Compare two leaves",
+                    "24 Dec 2026",
+                    "24 Dec 2026",
+                    "Handed in",
+                    "Handed in"
+                  ]
+                }
+              },
+              {
+                "open": "/assignment?id=3"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "Work",
+                      "value": "Thursday was the warmest day."
+                    }
+                  ],
+                  "form": {
+                    "heading": "Hand in work"
+                  }
+                }
+              },
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Assignments"
+                }
+              },
+              {
+                "expect_order": {
+                  "in": {
+                    "page": true
+                  },
+                  "texts": [
+                    "Compare two leaves",
+                    "24 Dec 2026",
+                    "24 Dec 2026",
+                    "Handed in",
+                    "Handed in",
+                    "Handed in"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "as": "pupil-4",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Assignments"
+                }
+              },
+              {
+                "expect_order": {
+                  "in": {
+                    "page": true
+                  },
+                  "texts": [
+                    "24 Dec 2026",
+                    "24 Dec 2026",
+                    "Handed in",
+                    "Handed in",
+                    "Handed in",
+                    "Handed in"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_5a8dfa0d7ac6c7637aed",
+      "files": {
+        "pages/assignments.php": "99710a7fdd70f89b80209c3c7ae100086d0a3a6bce57a447c5618e58b5b999c8"
+      },
+      "hash": "05987cd9f5ddc07da8ba123a8899b49de9907a689cb85664e791eed8f3346f29",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "4f71d94ced2499a342c1be0ddea2d6ba",
+    "id": "4f71d94ced2499a342c1be0ddea2d6ba",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Put what I still have to do at the top, the most urgent first. What I've handed in can go to the bottom."
+  }
+]
