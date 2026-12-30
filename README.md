@@ -48,7 +48,7 @@ Test programs played the people in all of these.
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release, and three of the four came along. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work) |
 | **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md): each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
-| **31 attack scenes** | 15 on virtax, 15 without it, one not tried in these runs | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
+| **31 attack scenes** | 15 on virtax, 15 without it, one not tried in these runs | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md). 3 were stopped or not tried, and we can't show by what |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line |
 | **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
 
