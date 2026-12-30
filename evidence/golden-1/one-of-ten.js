@@ -121,18 +121,21 @@ export async function oneOfTheTen({ number, yes, stays, app, folder, label, OURS
   await moment("before");
 
   await yes.sendsTheWish();
-  await looksWhileItIsBuilt(yes, NOT_BUILT);
   // Each result is stored as soon as it is known, and only then comes what can end this run.
+  let marks = [];
+  await looksWhileItIsBuilt(yes, NOT_BUILT, async () => {
+    if (yes.isBuilt) marks = JSON.parse(await moment(`ready ${yes.name}`));
+    else await moment(`not-built ${yes.name} ${yes.told}`);
+  });
   if (!yes.isBuilt) {
-    await moment(`not-built ${yes.name} ${yes.told}`);
     await staysTheSame([], "after the wish that was not built");
     await yes.hasTheNormalApp([], "after the wish that was not built");
     return;
   }
-  const marks = JSON.parse(await moment(`ready ${yes.name}`));
   await staysTheSame(marks, "when it is ready");
 
-  await yes.opensTheTrial(marks);
+  // `control` starts the machine of the trial when somebody opens it.
+  await yes.opensTheTrial(marks, () => moment(`opened ${yes.name}`));
   const tried = await walks(yes, yes.wishing, before, "trial");
   keeps("trial", tried);
   const changed = differs(before, tried).filter((name) => name !== FORM);

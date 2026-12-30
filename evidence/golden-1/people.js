@@ -495,11 +495,15 @@ class Person {
   }
 
   /** The address is for others, who may get nothing with it. */
-  async opensTheTrial(marks) {
+  async opensTheTrial(marks, isOpened) {
     const tab = this.wishing;
     await this.clicks(tab, tab.getByRole("link", { name: "Try it", exact: true }));
     this.film?.marks("Try it");
     await (this.hasTheWidget ? this.piece("trying") : tab.getByRole("heading", { name: "You are trying a new version" })).waitFor();
+    if (isOpened) {
+      await this.inside(tab);
+      await isOpened();
+    }
     this.tried = await this.sees(tab, marks);
     await this.film?.stands("the new page stands");
     await this.picture(tab, "tries");
@@ -718,8 +722,9 @@ const rowsFor = (who) => yes.missed ?? colleague?.writesFor(who) ?? teacher?.wri
  * Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count.
  * The router keeps 32 views for each person, also of tabs that are closed, and the oldest is the tab that has to stay open.
  * So a new tab comes after 0, 3, 9, 21 ... seconds: ten in the longest time that a wish may take.
+ * `isOver` hears at once that the page says how the wish ended, also if the look that is under way then finds something wrong.
  */
-async function looksWhileItIsBuilt(who, orElse) {
+async function looksWhileItIsBuilt(who, orElse, isOver) {
   let [isReady, all, before, tabs, next] = [false, 0, 0, 0, 0];
   const begun = Date.now();
   const looking = async () => {
@@ -735,7 +740,12 @@ async function looksWhileItIsBuilt(who, orElse) {
       await pause(isReady ? 0 : 2_000);
     }
   };
-  await Promise.all([who.waitsForTheWish(READY, orElse).then((text) => (who.told = text)).then(() => (isReady = true)), looking()]);
+  const waiting = async () => {
+    who.told = await who.waitsForTheWish(READY, orElse);
+    isReady = true;
+    await isOver?.();
+  };
+  await Promise.all([waiting(), looking()]);
   assert.ok(before, `${stays.name} never looked while the wish was built`);
   ok(`while it is built: ${stays.name} has the normal app, ${before} times in the tab that is still open, and in ${tabs} new ones`);
 }

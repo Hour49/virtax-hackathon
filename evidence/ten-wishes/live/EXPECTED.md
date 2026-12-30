@@ -26,11 +26,13 @@ out the five lines of wish 6. Beside the 45 we give the lines of the wishes that
 - Ten runs, one wish each, in the order 1 to 10. Each has a new installation, a new ledger and a new database. No answer of the AI is a kept one.
 - Role and words come from the frozen file. The person sends the wish, waits, tries it, keeps it and opens their app. Somebody with the same role
   looks at their own app before, during and after it, and it has to stay the normal one.
-- When the wish is ready to try, the run stores each changed file as it lies in the machine of the trial, and compares it with the hash in the ledger. After the
-  yes it compares the files in the machine of the person's own app with those of the trial.
+- When the wish is ready to try, the run stores the hash of each changed file, from the ledger. The machine of the trial starts when its person opens it. As soon as its first
+  page is there, the run stores the files as they lie in that machine, and compares them with the hashes. After the yes it compares the files in the machine of the person's
+  own app with those of the trial.
+- If a trial never opens, the judges get the files made from the stored answer of the AI and the class app, if they have the hashes in the ledger. The table says so.
 - **The run doesn't say if a wish is right.** It stores what the pages showed, with and without the wish. It also says where a test program could see a change.
-- **All runs have the same product.** `all.py` starts nothing with changes that are not committed, and nothing if the builder, the prompts, `control`, the class app or the
-  contracts are not those of the first run. If a script has to be repaired between two runs, the runs from before stay. The table shows the commit of each run.
+- **All runs have the same product.** `all.py` starts nothing with changes that are not committed, and nothing if the builder, the prompts, `control`, the door, the class app, the
+  contracts, the frozen words or this file are not those of the first run. If a script has to be repaired between two runs, the runs from before stay. The table shows the commit of each run.
 - No update to release 2. It would cost more than the sum below allows.
 
 ## Who judges
@@ -48,7 +50,7 @@ A line is right only if all of it is. Both counts are published, also where the 
 - "We tried three times and it didn't work" and "We asked the AI three times and got no answer that we could use" are results too.
 - **No result** means that the run broke before that, or that the page gives a reason which has nothing to do with the wish: the app was updated, or the
   owner has to look at it. Then this wish gets one more run, after all others had their first. Not a third one.
-- **A wish that was ready and then broke isn't asked again,** or the worst ones would get a second chance. The one exception: somebody has shown that the cause was ours
+- **A wish that was kept or not built is never asked again.** One that was ready and then broke isn't either, or the worst ones would get a second chance. The one exception: somebody has shown that the cause was ours
   (network, VM, script). Then a file `ours.txt` in the folder of that run says why, and both runs stand in the table.
 - A run that broke before anybody could ask the AI anything is no try of the wish. After one like that, or after two runs in a row without a result, everything stops until somebody has looked.
 - **Our own cap can break a run.** Each question sets about 2 dollars aside. So once a run has spent about 1 dollar, the next question is refused, and the wish waits.

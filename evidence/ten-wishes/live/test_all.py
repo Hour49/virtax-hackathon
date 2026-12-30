@@ -37,6 +37,9 @@ def made(folder, wish, outcome="kept", told="", cost=490_000, code=0, red=(), nu
     if cost is not None:
         lines = [{"spent_before_micro_dollars": 0}, {"call": 1, "reserved": 1_468_856, "prompt": "wish-check"}, {"call": 1, "cost": cost}]
         (raw / "spent.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    if outcome not in (None, "not built"):
+        (raw / "files/pages").mkdir(parents=True)
+        (raw / "files/pages/home.php").write_text("<?php")
     if outcome:
         saw = {"wish": wish, "outcome": outcome, "told": told, "files": {"pages/home.php": "a"} if outcome != "not built" else {}, "a_program_saw_it_on": None}
         (raw / "outcome.json").write_text(json.dumps(saw), encoding="utf-8")
@@ -114,6 +117,26 @@ class Rules(unittest.TestCase):
         self.assertIn("**No result**, by our own fault: The VM had no disk space left", said)
         self.assertEqual(said.count("Show me who has missed two deadlines in a row."), 2)
 
+    def test_a_wish_that_was_kept_or_not_built_is_never_asked_again(self):
+        for outcome in ("kept", "not built"):
+            with self.subTest(outcome), tempfile.TemporaryDirectory() as there:
+                made(Path(there), 1, outcome=outcome, ours="It was our fault.")
+                with self.assertRaisesRegex(ValueError, "Only one that was ready"):
+                    ten.runs_in(Path(there))
+
+    def test_the_first_start_makes_its_folder(self):
+        folder = self.folder / "not/there"
+        with contextlib.redirect_stdout(io.StringIO()):
+            ten.goes_through(folder, lambda wish: made(folder, wish), self.folder / "nobody-holds-it", check=lambda runs: None)
+        self.assertEqual(len(ten.runs_in(folder)), 10)
+
+    def test_the_table_says_when_the_files_are_not_from_a_machine(self):
+        made(self.folder, 1)
+        [output] = self.folder.glob("*.txt")
+        self.assertNotIn("not stored from", ten.table(ten.runs_in(self.folder)))
+        (output.with_suffix("") / "files/pages/home.php").unlink()
+        self.assertIn("pages/home.php (not stored from a machine)", ten.table(ten.runs_in(self.folder)))
+
     def test_a_run_that_asked_nothing_is_no_try_and_stops_everything(self):
         started, said = self.goes({"outcome": None, "code": 1, "cost": None, "said": "", "end": ""})
         self.assertEqual(started, [1])
@@ -145,6 +168,7 @@ class Rules(unittest.TestCase):
             "killed with force, and the outer script wrote its end": {"cost": None, "code": 137, "end": ""},
             "a raw file could not be stored": {"cost": None, "code": 1, "end": "not all raw files could be stored\nFAILED, see above\n"},
             "the same with a part of the ledger": {"cost": 10, "code": 1, "end": "not all raw files could be stored\nFAILED, see above\n"},
+            "started by hand, and the computer went down: an empty file": {"cost": None, "code": None, "end": "", "said": ""},
             "cut off after the ledger was copied": {"cost": 10, "code": None, "end": ""},
         }
         for number, (why, how) in enumerate(unknown.items()):

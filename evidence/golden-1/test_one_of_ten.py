@@ -53,22 +53,28 @@ class OneOfTen(unittest.TestCase):
             stored = json.loads((HERE.parent / f"ten-wishes/run/wish-{number:02}/result.json").read_text(encoding="utf-8"))["words"]
             self.assertEqual(said, f"{who} {stored}\n")
 
-    def test_a_wish_that_is_ready_has_its_result_and_its_files_at_once(self):
-        said, out = hears("@ ready pupil-1")
+    def test_a_wish_that_is_ready_has_its_result_at_once_also_without_a_machine(self):
+        said, out = hears("@ ready pupil-1", row=f"main 1 {WISH} 9")
         self.assertNotIn("FAILED", said)
-        self.assertEqual(out["files/pages/assignments.php"], PAGE)
+        self.assertNotIn("error", said)
+        self.assertEqual(list(out), ["outcome.json"])
         got = json.loads(out["outcome.json"])
         self.assertEqual((got["outcome"], got["wish"], got["role"], got["files"], got["a_program_saw_it_on"]), ("ready", 4, "pupil", {"pages/assignments.php": HASH}, None))
         # An answer with its cost, and a question without one with all that was set aside.
         self.assertEqual(got["spent_micro_dollars"], 107)
 
+    def test_its_files_are_stored_when_the_trial_is_open(self):
+        said, out = hears("@ ready pupil-1", "@ opened pupil-1")
+        self.assertNotIn("FAILED", said)
+        self.assertEqual(out["files/pages/assignments.php"], PAGE)
+
     def test_a_stored_file_that_is_not_the_one_of_the_ledger_is_red_and_the_result_stays(self):
-        said, out = hears("@ ready pupil-1", hash_of="0" * 64)
+        said, out = hears("@ ready pupil-1", "@ opened pupil-1", hash_of="0" * 64)
         self.assertIn("FAILED  each changed file is stored", said)
         self.assertEqual(json.loads(out["outcome.json"])["outcome"], "ready")
 
     def test_a_missing_machine_ends_the_run_and_the_result_stays(self):
-        said, out = hears("@ ready pupil-1", row=f"main 1 {WISH} 9")
+        said, out = hears("@ ready pupil-1", "@ opened pupil-1", row=f"main 1 {WISH} 9")
         self.assertIn("wanted one machine", said)
         self.assertEqual(json.loads(out["outcome.json"])["outcome"], "ready")
 

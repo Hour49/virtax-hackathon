@@ -2,7 +2,7 @@
 # What live.sh with WISH=N does besides golden path 1: one of the ten wishes of evidence/plans/wishes.md, with any role and any end (one-of-ten.js).
 # The result of the wish goes into a folder of its own at the moment when it is known, before any check, so nothing that fails afterwards can take it away:
 #   outcome.json   how far it came ("not built", "ready" or "kept"), the words, the role, the files with their hashes, and what the AI had cost until then
-#   files/         each changed file as it lies in the machine of the trial. evidence/ten-wishes/live says who judges them
+#   files/         each changed file as it lies in the machine of the trial, from the moment when its first page is there. evidence/ten-wishes/live says who judges them
 # Source it after behind.sh, with ROOT, WISH and OUT (that folder) set, and SPENT, the file with the AI's costs. Then call who_asks. Without
 # virtax, whoever sources it replaces `file_in` afterwards.
 
@@ -43,11 +43,8 @@ is_not_built() { # PERSON TEXT-OF-THE-PAGE
     expect "the ledger says that it was not built, and it has no build" "not_built null" "$(of_wish "$1" '"\(.state) \(.build)"')"
 }
 # At "@ ready", before anybody opens the trial. From here on the wish has a result, also if its trial breaks.
-is_ready_to_try() { # PERSON
-    keep_the_outcome ready '' null
-    keeps_the_files "$1"
-}
-# The machine of the trial is there already. Later `is_tried` compares the hashes of all its files with the ledger. This looks at our copies.
+is_ready_to_try() { keep_the_outcome ready '' null; }
+# At "@ opened": `control` starts the machine of the trial when its person opens it. Later `is_tried` compares the hashes of all its files with the ledger. This looks at our copies.
 keeps_the_files() { # PERSON
     local version epoch trial trial_epoch machine path hash same=yes
     read -r version epoch trial trial_epoch <<<"$(row "$1")"

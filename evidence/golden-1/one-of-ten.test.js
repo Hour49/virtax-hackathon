@@ -42,7 +42,8 @@ async function runs({ isBuilt = true, trial = WISHED, own = WISHED, breaksAt } =
     isBuilt,
     told: "We didn't build this wish. It only looks.",
     sendsTheWish: async () => {},
-    opensTheTrial: async () => {
+    opensTheTrial: async (marks, isOpened) => {
+      await isOpened();
       yes.wishing = tab(trial);
       yes.tried = ["This week"];
     },
@@ -56,7 +57,11 @@ async function runs({ isBuilt = true, trial = WISHED, own = WISHED, breaksAt } =
     ok: () => {},
     mayNotHave: (isThere, what) => assert.ok(!isThere, what),
     tonight: async () => "2026-12-31T23:59",
-    looksWhileItIsBuilt: async () => {},
+    // As in people.js: the wish ends, and a look of somebody else is still under way.
+    looksWhileItIsBuilt: async (who, orElse, isOver) => {
+      await isOver();
+      assert.notEqual(breaksAt, "the last look", "broken: the last look");
+    },
     strangersGetNothing: async () => {},
   };
   const folder = mkdtempSync(join(tmpdir(), "one-of-ten-"));
@@ -71,7 +76,7 @@ async function runs({ isBuilt = true, trial = WISHED, own = WISHED, breaksAt } =
 test("a wish goes through all its moments, and what its pages said is stored", async () => {
   const { moments, error, files } = await runs();
   assert.equal(error, "");
-  assert.deepEqual(moments, ["before", "ready parent-1", "tried parent-1", 'kept parent-1 ["/","/this-week"]', "yes parent-1"]);
+  assert.deepEqual(moments, ["before", "ready parent-1", "opened parent-1", "tried parent-1", 'kept parent-1 ["/","/this-week"]', "yes parent-1"]);
   assert.deepEqual(files, ["pages-before.json", "pages-own.json", "pages-trial.json"]);
 });
 
@@ -90,10 +95,18 @@ test("a wish that was not built is told, with the words of the page, before anyt
   assert.deepEqual(moments, ["before", "not-built parent-1 We didn't build this wish. It only looks."]);
 });
 
+test("a last look of somebody else that breaks takes no result away", async () => {
+  for (const [isBuilt, told] of [[true, "ready parent-1"], [false, "not-built parent-1 We didn't build this wish. It only looks."]]) {
+    const { moments, error } = await runs({ isBuilt, breaksAt: "the last look" });
+    assert.match(error, /broken: the last look/);
+    assert.deepEqual(moments, ["before", told]);
+  }
+});
+
 test("a trial that breaks comes after the moment at which the wish was ready", async () => {
   const { moments, error } = await runs({ trial: { ...WISHED, "/messages": undefined } });
   assert.match(error, /error page/);
-  assert.deepEqual(moments, ["before", "ready parent-1"]);
+  assert.deepEqual(moments, ["before", "ready parent-1", "opened parent-1"]);
 });
 
 test("a page of somebody else that changes is found", async () => {

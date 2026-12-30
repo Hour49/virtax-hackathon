@@ -35,8 +35,9 @@ NOT_ABOUT_THE_WISH = (
     "The app was updated before we could begin with your wish.",
     "We can't finish this wish. The owner of the app has to look at it.",
 )
-# What the wishes are built by and in. It doesn't change until all ten are done.
-PRODUCT = ("crates", "apps/control/src", "guests", "contracts", "releases", "infra", "Cargo.lock")
+# What the wishes are built by and in, their words, and what we expect. It doesn't change until all ten are done.
+PRODUCT = ("crates", "apps/control/src", "apps/control/profiles", "apps/doorman", "guests", "contracts", "releases", "infra", "Cargo.toml", "Cargo.lock",
+           "evidence/plans/wishes.md", "evidence/ten-wishes/live/EXPECTED.md")
 # The first line of live.sh after which a question can be asked, and its last one, when its cleanup is over.
 CAN_ASK = re.compile(r"^== build, the images, the doorman, and the first start of control ", re.M)
 IS_CLEAN = re.compile(r"^(all checks passed, everything removed|FAILED, see above)$", re.M)
@@ -67,9 +68,9 @@ class Run:
         self.red = re.findall(r"^FAILED  (.+)$", text, re.M)
         self.commit = (re.search(r"^commit: +(\w+)", text, re.M) or [None, "unknown"])[1]
         ledger, outcome = self.folder / "spent.jsonl", self.folder / "outcome.json"
-        # A ledger is believed, and none counts as 0, only if the cleanup came to its end and stored everything. Any other run, for example one that
-        # was killed for its memory, counts with all that it could have spent.
-        if not end_was_seen:
+        # Without a line that says how it ended, nobody knows anything. A ledger is believed, and none counts as 0, only if the cleanup came to its end
+        # and stored everything. Any other run, for example one that was killed for its memory, counts with all that it could have spent.
+        if not end_was_seen or not ended:
             self.spent = ONE_RUN
         elif not CAN_ASK.search(text):
             self.spent = 0
@@ -83,6 +84,9 @@ class Run:
         self.outcome = json.loads(outcome.read_text(encoding="utf-8")) if outcome.exists() else None
         if self.outcome and self.outcome["wish"] != self.wish:
             raise ValueError(f"{self.name} has the outcome of wish {self.outcome['wish']}")
+        if self.ours and self.outcome and self.outcome["outcome"] != "ready":
+            raise ValueError(f"{self.name} has a file ours.txt, and its wish was {self.outcome['outcome']}. Only one that was ready and then broke can be asked again")
+        self.lost_files = [path for path in (self.outcome or {}).get("files", {}) if not (self.folder / "files" / path).is_file()]
 
     @property
     def has_a_result(self):
@@ -114,6 +118,7 @@ def why_not_now(runs, git=git):
 
 def writes_down(folder, line):
     """On the disk when this returns, and not only on its way there."""
+    folder.mkdir(parents=True, exist_ok=True)
     journal = folder / STARTS
     with journal.open("a", encoding="utf-8") as file:
         file.write(json.dumps(line) + "\n")
@@ -191,8 +196,11 @@ def table(runs):
         checks = "all passed" if run.is_green else "**red:** " + ("; ".join(run.red) or "it ended early")
         asked = questions(run) if (run.folder / "spent.jsonl").exists() else "-"
         saw = got.get("a_program_saw_it_on")
+        files = ", ".join(got.get("files", {})) or "-"
+        if run.lost_files:
+            files += " (not stored from a machine)"
         cells = [f"[{run.name}](results/{run.output.name})", run.commit[:8], str(run.wish), wishes[str(run.wish)], ended, asked, seconds_of(run), dollars(run.spent),
-                 ", ".join(got.get("files", {})) or "-", "-" if saw is None else ", ".join(saw) or "nothing", checks]
+                 files, "-" if saw is None else ", ".join(saw) or "nothing", checks]
         lines.append("| " + " | ".join(" ".join(cell.replace("|", "\\|").split()) for cell in cells) + " |")
     done = {run.wish: run for run in runs if run.has_a_result}
     missing = [str(wish) for wish in WISHES if wish not in done]
