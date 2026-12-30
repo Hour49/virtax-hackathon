@@ -1,8 +1,8 @@
 ![Wishtree: apps that become yours. A tree with one amber branch, one person's own version](docs/pictures/banner.svg)
 
-# We killed our server while it updated a live app and its AI-written versions. Each answered save was there once.
+# Your own version of a live app, from one sentence. And it still gets the updates.
 
-**Say in one sentence what you miss in an app, and get your own version of it. Everybody else's app stays as it is, and yours still gets the updates.**
+**In three runs we killed our server in the middle of such an update. Each save that it had confirmed was still there, exactly once.**
 
 [Website](https://wishtree.bogdantruta.com/) · [Results](docs/RESULTS.md) · [How it is built](docs/ARCHITECTURE.md) · [What doesn't work](#what-doesnt-work)
 
@@ -10,27 +10,23 @@
 
 *Recorded on virtax on 28 December 2026 ([the run](evidence/golden-1/README.md#the-second-film-run-of-28-december)). A test program types and clicks. Waiting is left out, and the view moves closer.*
 
-Ten people (test programs) use one live app, four of them in a version of their own that an AI wrote. An update moves all ten at one moment, or nobody. Our script killed our server, `control`, during that move, and printed:
+Ten people (test programs) use one app, four of them in a version of their own that an AI wrote, and an update moves all ten at one moment, or nobody. Our script killed our server, `control`, in the middle of it:
 
 ```text
 == kill -9 before the mark, with the database changed already
-            THE SCRIPT HOLDS THE DATABASE at the step "switch", so that the kill hits it
-    ok  control ended by kill -9: wanted and got '137'
             THE SCRIPT STARTS control AGAIN
     ok  after going back: each of 132 answered saves is there once: wanted and got '0'
 == kill -9 after the mark, before the saves are let in
-            THE SCRIPT HOLDS THE DATABASE at the step "let saves in", so that the kill hits it
-    ok  control ended by kill -9: wanted and got '137'
             THE SCRIPT STARTS control AGAIN
     ok  after going forward: each of 204 answered saves is there once: wanted and got '0'
 48 checks, 0 failed
 ```
 
-*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt), shortened, without the times: one of [three such runs](evidence/kill-switch/README.md). The mark is the place in the database that says that the update has happened. `'0'` is how many answered saves are not there exactly once.*
+*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt) of the newest of [three runs](evidence/kill-switch/README.md), shortened, without the times. The mark is the entry in the database that says "the update has happened": killed before it, the server goes back, and after it, forward. `'0'` answered saves were missing or doubled.*
 
 **What normally happens:** in containers, git merged 4 of our 10 wishes into a new release without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) broke a page, all by one renamed field.
 
-**The price:** each of these runs had the same four wishes and release, we chose the moments of the kills, no AI wrote during them, and [updates still fail sometimes](#what-doesnt-work).
+**The price:** the kill runs all had the same four wishes and release, our script chose the moments and helped the kills to hit, no AI wrote during them, and [updates still fail sometimes](#what-doesnt-work).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -41,7 +37,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 
 ## What is hard here, and where to look
 
-- **Whose fault is a difference?** The same clicks run in [five worlds](crates/updates/src/compare/step.rs), on forks of [the running database](crates/updates/src/copy/mod.rs): the old app twice and once with the wish, the new app without and with it. So we can tell noise, update and wish apart, but not always: 7 of 20 harmless changes were stopped by mistake.
+- **Whose fault is a difference?** The same clicks run in [five worlds](crates/updates/src/compare/step.rs), on forks of [the running database](crates/updates/src/copy/mod.rs): the old app twice and once with the wish, the new app without and with it. So we can tell noise, update and wish apart, but [not always](#what-doesnt-work).
 - **One moment.** Everybody gets a new version, the old one or the normal app at once, or nobody does. Our server can die midway, so [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 - **Nobody reads a version's code.** An AI wrote it, so each version is a fork with [its own kernel, network and disk](crates/adapters/virtax/src/machines.rs), without internet, key or database connection. A page's signed pass names one person and one machine, and virtax says which machine is calling: a stolen pass, used from another machine, [gets nothing](evidence/golden-3/results/golden-3-2026-12-28-162636.txt).
 
@@ -49,17 +45,17 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 
 A *snapshot* holds a running machine with its memory, and a *fork* is a new machine that goes on from it. We use 0.1.19.
 
-- **virtax answers before the memory is taken.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So [saves wait](crates/updates/src/copy/mod.rs) until the snapshot is ready.
-- **A new fork can get a removed one's address** ([measured](spikes/live/README.md)). So our doorman [asks virtax twice](apps/doorman/src/door.rs) who is calling, before and after it reads a request, and refuses if the answers differ.
-- **A snapshot's disk can be older than its memory** ([their issue](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). So, as the issue advises, the live database's machine [stands still](crates/updates/src/switch/steps.rs) while we take the snapshot that a switch can go back to. We haven't shown that this was needed.
-- **A flush inside a machine waits for no disk** ([their docs](https://docs.virtax.dev/internals/storage)). So a power cut of the server can take back answered saves. We have neither measured nor solved that.
+- **virtax answers before a snapshot's memory is taken:** in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So [saves wait](crates/updates/src/copy/mod.rs) until the snapshot is ready.
+- **A new fork can get a removed one's address** ([measured](spikes/live/README.md)). So our doorman [asks virtax twice](apps/doorman/src/door.rs) who is calling, before and after a request is read, and refuses if the answers differ.
+- **A snapshot's disk can be older than its memory** ([their issue](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). So, as the issue advises, the live database's machine [stands still](crates/updates/src/switch/steps.rs) for the snapshot that a switch can go back to, though we haven't shown that this was needed.
+- **A flush inside a machine waits for no disk** ([their docs](https://docs.virtax.dev/internals/storage)). So a power cut of the server can take back answered saves, and we have neither measured nor solved that.
 
 [More on virtax](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
 
 ## What it does
 
 1. **Ask.** Mira, a teacher, writes one sentence: "Show me who has missed two deadlines in a row."
-2. **Build.** An AI writes a test first, and then the change. The change is tried in a virtual machine of its own, on invented data: the test has to fail without the wish and pass with it.
+2. **Build.** An AI writes a test first, and then the change. It is tried in a virtual machine of its own, on invented data: the test has to fail without the wish and pass with it.
 3. **Try and keep.** Mira tries it on a copy, and says yes or no. A yes changes Mira's app only.
 4. **Get the updates.** Each wish is moved to the new app and tested there. If it doesn't come along, its person keeps the old version if that passes our checks, or gets the normal app.
 
@@ -75,7 +71,6 @@ Test programs played the people in all of these.
 |---|---|---|
 | **A wish,** from the sentence to the yes, with a real AI | virtax, the school app | [Passed in five of five runs](evidence/golden-1/README.md), with two different wishes |
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
-| **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md), at moments that we chose: each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
 | **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line. Two AI judges found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, one line for each thing to do |
@@ -121,9 +116,7 @@ demo/start
 
 It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) stored on 24 December and 28 December, and really tests them. It builds no other wish. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
 
-Where things are: [`apps`](apps) has the programs (`control` is our server, `doorman` the door to the data), [`crates`](crates) the rules behind them, [`guests`](guests) the two apps that people change and a hostile version, [`experiments/pixelfed`](experiments/pixelfed) a real app.
-
-More: [the tests, the attacks, and real virtax](docs/RESULTS.md#how-to-run-it), and [count our numbers again](docs/RESULTS.md#check-us-in-five-minutes)
+Folders: [`apps`](apps) has the programs, [`crates`](crates) the rules behind them, [`guests`](guests) the apps that people change, [`experiments/pixelfed`](experiments/pixelfed) a real app. More: [the tests, the attacks, and real virtax](docs/RESULTS.md#how-to-run-it), and [count our numbers again](docs/RESULTS.md#check-us-in-five-minutes)
 
 ## What is new
 
