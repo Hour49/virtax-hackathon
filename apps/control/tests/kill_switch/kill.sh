@@ -159,10 +159,13 @@ begins_and_is_killed_in_the_pause() {
     expect "after the kill the machine of the database still stands still" "paused paused" "$(phase "$live")"
 }
 # After the next start. virtax's own events say how long the machine stood still, and that it went on once.
+heard_of_it() { jq -rs --arg id "$live" '[.[] | select(.what == "machine-phase" and .machine == $id) | .to] | join(" ")' "$work/events.json"; }
 went_on() {
+    # virtax tells it after it has happened, so the last line may still be on its way. If it hasn't come after these seconds, that is red.
+    local end=$(($(ms) + ${LAST_NEWS:-10} * 1000))
+    until [[ "$(heard_of_it)" = *running ]] || [ "$(ms)" -ge "$end" ]; do sleep 0.05; done
     stops_listening
-    expect "the machine of the database stood still once, and went on" "paused running" \
-        "$(jq -rs --arg id "$live" '[.[] | select(.what == "machine-phase" and .machine == $id) | .to] | join(" ")' "$work/events.json")"
+    expect "the machine of the database stood still once, and went on" "paused running" "$(heard_of_it)"
     echo "            it stood still for $(jq -rs --arg id "$live" 'def ms: (.time[:19] + "Z" | fromdate) * 1000 + (.time[20:23] | tonumber);
         [.[] | select(.what == "machine-phase" and .machine == $id) | ms] | if length == 2 then .[1] - .[0] else "?" end' "$work/events.json") ms, by virtax's clock"
 }
