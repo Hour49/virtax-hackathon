@@ -1,6 +1,6 @@
 # The README's commands in an empty container
 
-Does what the [README](../../README.md) says work for somebody who has only what it names? `run.sh` starts an empty `ubuntu:24.04`, puts git and curl into it, and then before each command only what the README names for it. A user without rights types the commands.
+Does what the [README](../../README.md) says (since 30 December 2026 most of its commands are in [docs/RESULTS.md](../../docs/RESULTS.md#how-to-run-it)) work for somebody who has only what it names? `run.sh` starts an empty `ubuntu:24.04`, puts git and curl into it, and then before each command only what the README names for it. A user without rights types the commands.
 
 ```bash
 evidence/empty-container/run.sh      # needs Linux, Docker and git. About 15 minutes
@@ -21,7 +21,7 @@ evidence/empty-container/run.sh      # needs Linux, Docker and git. About 15 min
 
 - It is one run on one computer. The times are not for comparing.
 - The clone came from a copy of this checkout and not from GitHub, because the repository was still private.
-- The update in the offline program was not clicked through in this container, and number 3 of the README's "Check us in five minutes" was not run.
+- The update in the offline program was not clicked through in this container, and number 3 of "Check us in five minutes" (now in [docs/RESULTS.md](../../docs/RESULTS.md#check-us-in-five-minutes)) was not run.
 - The container has a Docker of its own inside and runs with `--privileged`. A usual computer has neither.
 - Before the attacks, `run.sh` also installs the system's libraries for the two browsers (`npx playwright-core install-deps`). It did not try without them.
 - Nothing here ran on virtax.

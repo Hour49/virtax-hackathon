@@ -1,5 +1,7 @@
 # Doorman acceptance contract (W1-4 / #23)
 
+**These tests were written before the code, and this text is from that day.** The code is there now. Where the text says "not built", it means that day.
+
 This is the tests-first handoff. `src/lib.rs` exposes only the server boundary,
 configuration, limits and worker Identity adapter. Serving and lookups deliberately
 return "not built yet". The acceptance cases must turn green in the builder's
