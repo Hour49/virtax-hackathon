@@ -1,6 +1,6 @@
 # What ran
 
-Each folder answers one question. Most have a README that says what was asked, what came out and what it does not show, and a folder `results` with the raw output, also of runs that failed. The summary with the numbers is in [the README](../README.md).
+Each folder answers one question. Most have a README that says what was asked, what came out and what it does not show, and a folder `results` with the raw output, also of runs that failed. The numbers together are in [the results](../docs/RESULTS.md), and the short version is in [the README](../README.md).
 
 **Three to begin with:** [an update from beginning to end](golden-2/README.md), [the attacks](attacks/README.md), and [the planted faults](faults/README.md).
 
