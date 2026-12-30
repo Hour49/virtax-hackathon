@@ -3,6 +3,7 @@
 [run]
 "contracts/test_contracts.py" = "uv run --quiet --locked --script contracts/validate.py"
 "contracts/test_renamed_labels.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 contracts/test_renamed_labels.py"
+"evidence/golden-1/one-of-ten.test.js" = '''bash -o pipefail -c "node --test --test-reporter=tap evidence/golden-1/one-of-ten.test.js | awk '1; /^# tests / { all = $3 } /^# pass / { print $3 \" of \" all \" passed\" }'"''' # node counts in other words than run reads
 "guests/class-app/tests/test_like_the_product.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_like_the_product.py"
 "guests/class-app/tests/test_stub.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_stub.py"
 "guests/class-app-v2/tests/test_http_privacy.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_http_privacy.py"
