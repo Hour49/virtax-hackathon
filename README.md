@@ -1,17 +1,19 @@
 ![Wishtree: apps that become yours. A tree with one amber branch, one person's own version](docs/pictures/banner.svg)
 
-# Wishtree: apps that become yours
+# Say in one sentence what you miss in an app, and get your own version of it
 
-**Say in one sentence what you miss in an app, and get your own version of it. Everybody else's app stays as it is, and yours still gets the updates.**
+**Everybody else's app stays as it is, and yours still gets the updates.**
 
-For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
-
-<!-- MISSING: [![...](STILL)](LINK) -->
-*Missing: the video.*
+[Website](https://wishtree.bogdantruta.com/) · [Results](docs/RESULTS.md) · [How it is built](docs/ARCHITECTURE.md) · [What doesn't work](#what-doesnt-work)
 
 ![Mira types a wish in the panel beside the app, reads We are on it, tries the change, presses Keep it, and opens the new page Missed two deadlines in a row](docs/pictures/wish.gif)
 
 *Recorded on virtax on 28 December 2026 ([the run](evidence/golden-1/README.md#the-second-film-run-of-28-december)). A test program types and clicks. Waiting is left out, and the view moves closer.*
+
+<!-- MISSING: [![...](STILL)](LINK) -->
+*Missing: the video.*
+
+For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
 **In a browser:** [one wish and one update, step by step](https://wishtree.bogdantruta.com/) (a drawing, with pages from stored runs),
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
@@ -47,12 +49,15 @@ Test programs played the people in all of these.
 | | Where | Result |
 |---|---|---|
 | **A wish,** from the sentence to the yes, with a real AI | virtax | [Passed in five of five runs](evidence/golden-1/README.md), with two sentences |
-| **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release, and three of the four came along. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work) |
+| **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
 | **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md): each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
-| **31 attack scenes** | 15 on virtax, 15 without it, one not tried in these runs | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md). 3 were stopped or not tried, and we can't show by what |
+| **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line |
 | **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
+
+- **The update:** in the six passes three of the four wishes came along. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
+- **The attacks:** 15 on virtax, 15 without it, one not tried in these runs. 3 were stopped or not tried, and we can't show by what.
 
 [The whole table, with the raw files and what each run can't show](docs/RESULTS.md#what-ran-and-what-didnt-pass)
 
