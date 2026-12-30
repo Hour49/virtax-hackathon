@@ -736,7 +736,13 @@ check both texts themselves, so `scripts-test/run` turns red with them.
 - README.md has a short table below "## What ran". Each row belongs to a row of the long one and takes its counts from there, so if a run turns the long row red, the short one can't stay green with an old number. All rows have to be
   there, and in it every number in words is compared too. After a red run of golden path 3 its row may not say "It gets nothing". Its row of the update says "Other runs did not pass, see below" as long as there are such runs.
 - These sentences are only in README.md, and have to stand there: the line "**The update:**" below the table, which also points to the newest run in the words below, the line "**The attacks:**", and in "What doesn't work" the
-  two attacks, the last run that failed, and the harmless changes. In "What virtax does here": that the sleeping ran once, with four people. The day of the first commit may stand in both, and is compared each time.
+  two attacks, the last run that failed, the harmless changes, and that the sleeping ran once, with four people. The line "**Planted faults:**" and the sentence on what git merged have to stand there too. The day of the first commit may stand in both, and is compared each time.
+- README.md begins with raw output of our server being killed. Each line of that block has to be a line of the newest stored run with three kills, in the same order, with nothing but its time cut (" (after N s)", ", N s"), and the link below it
+  goes to that run. How many people there are, how many have a version of their own, and how many
+  sent a save in that run, is counted in the same files. How many versions came along is counted in the ledgers that the runs copied at their last kill. The oldest run has none.
+- Our own server has no row in the short table, because README.md begins with it: "In N runs we killed our server ... exactly once" are all stored runs with the real `control`. If one of them did not pass, or an answered save is missing
+  or there twice, everything about the kills is red there. "The same four wishes and release" is compared too, by the release files at each run's commit: only the owner's checks and the note about the new label may differ.
+- **What it doesn't notice at the top:** which lines were left out of the raw output (the run has to have passed, so none of them is a FAILED one).
 
 ```bash
 evidence/check-readme [--root DIR]      # README.md and docs/RESULTS.md in DIR against the files below DIR. Without it: this repository
