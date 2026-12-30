@@ -12,7 +12,7 @@ The libraries of the product. The programs that use them are in [apps](../apps/R
  core         types, rules, interfaces                        no input and no output at all
 ```
 
-An arrow points down only. [layers](layers/src/lib.rs) is a test that fails if a crate uses something that it may not. Why it is built like this: [the architecture](../docs/ARCHITECTURE.md#layers).
+Each layer uses only what stands below it. [layers](layers/src/lib.rs) is a test that fails if a crate uses something that it may not. Why it is built like this: [the architecture](../docs/ARCHITECTURE.md#layers).
 
 | Crate | Its job | Start reading | Text |
 |---|---|---|---|

@@ -6,7 +6,7 @@
 demo/start
 ```
 
-It starts the school app, with three invented people to choose from, and prints its address. It plays the stored answers of an AI to three wishes, and really tests them. Any other wish comes back. Containers stand in for the machines of virtax, so it shows nothing about isolation, memory or speed. [How to go through it](../docs/specs/09-evidence.md#the-demo-without-virtax), and [its limits](../docs/KNOWN.md#the-ai-and-our-tests).
+It starts the school app, with invented people to choose from, and prints its address. It plays the stored answers of an AI to three wishes, and really tests them. Any other wish comes back. Containers stand in for the machines of virtax, so it shows nothing about isolation, memory or speed. [How to go through it](../docs/specs/09-evidence.md#the-demo-without-virtax), and [its limits](../docs/KNOWN.md#the-ai-and-our-tests).
 
 | Here | What it is |
 |---|---|
