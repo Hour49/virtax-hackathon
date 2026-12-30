@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    CHANGES, COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, LONG, RESULTS_FILE, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, of_results, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
+    CHANGES, COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, LONG, RESULTS_FILE, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, live_run, of_results, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -284,6 +284,7 @@ RAW = {
     "the first build left more on the disk": ([OUTSIDE], lambda: once(EMPTY, "has 14462 MiB", "has 55296 MiB"), "GiB in target/, rounded"),
     "a command failed in the empty container": ([OUTSIDE], lambda: once(EMPTY, "[exit 0, 347 s]", "[exit 101, 347 s]"), "did not pass"),
     "a wish less on virtax": ([OUTSIDE], CHANGES["a wish less on virtax"][1], "kept, in runs without a red check"),
+    "an update followed on virtax": ([OUTSIDE], lambda: with_json(f"{live_run(3)}/ledger.json", lambda its: its["updates"].append({"to": "release-2"})), "no update followed in the ten runs"),
     "a check on virtax was red": ([OUTSIDE], CHANGES["a check on virtax was red"][1], "no check of a run was red"),
     "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
     "a second shared run": ([OUTSIDE], lambda: {f"{SHARED.replace('204529', '224529')}.txt": read(f"{SHARED}.txt")}, "stored run of the shared branch"),
