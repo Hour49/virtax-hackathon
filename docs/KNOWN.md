@@ -14,7 +14,7 @@ State them plainly. The README and the video script are written from this file.
 - **Whole wishes have run 13 times on virtax with that question and a real AI,** three times on 28 December and ten times on 30 December, with sentences that we had chosen. An AI had made up seven of the ten frozen ones. The question got 14 answers about 11 different sentences: the AI stopped the one that was meant to hurt somebody, and called the ten others okay.
   That shows that the step works there, and not how often the AI judges right. On 30 December the ten frozen wishes ran, [once each](../evidence/ten-wishes/live/TABLE.md). All ten were called okay, also wish 6, which was then not built, because it changes only the looks.
   Two of the runs of 28 December are Mira's, the same sentence twice, for the film: each time it was built, kept, and rebuilt by the AI in an update ([the first output](../evidence/golden-1/results/film-2026-12-28-185502.txt), [the second one](../evidence/golden-1/results/film-2026-12-28-203254.txt)).
-  In [the third run of that day](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
+  In [the other run of that day](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
   the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured.
   In the run in which somebody else used a change, the answer to that question was a kept one. All other stored runs with an AI are from before it. A wish that was open when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
@@ -276,7 +276,7 @@ State them plainly. The README and the video script are written from this file.
   if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
   warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
   tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
-  On virtax these checks have passed each time that a wish got as far as the yes, the last time for nine wishes on 30 December, so nobody has seen the warning there. It was tested on fakes only, and we give no number for how much longer a wish takes with it.
+  The pages for wishes have run these checks since [the fourth run of golden path 1](../evidence/golden-1/README.md#the-fourth-run-25-december-2026-with-cards-and-with-the-owners-checks-before-the-yes), on 25 December. On virtax that was before each yes since then, on 18 wishes in 15 runs, and they passed each time, so nobody has seen the warning there. It was tested on fakes only, and we give no number for how much longer a wish takes with it.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -462,7 +462,7 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax 18 times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), once with an update after it, once with somebody who joined and ten times with the ten frozen wishes, and once with our second app.
+- The pages for wishes have run on virtax 20 times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), three times with an update after it, once with somebody who joined, ten times with the ten frozen wishes, and once with our second app.
   In the fifth of the five there was a second sentence, which the AI had to stop.
   A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
