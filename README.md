@@ -25,23 +25,20 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 
 - Each person's version is a *fork*, a copy of a running machine, with [its own kernel, network and disk](crates/adapters/virtax/src/machines.rs). Idle ones [sleep and wake](crates/fleet/src/policy/mod.rs).
 - An update is rehearsed on [forks of the running database](crates/updates/src/copy/mod.rs), taken with its memory.
-- virtax says [which machine is calling](apps/doorman/src/door.rs), so a stolen pass alone [gets nothing](evidence/golden-3/results/golden-3-2026-12-28-162636.txt).
+- A page's signed pass names one person and one machine. virtax says [which machine is calling](apps/doorman/src/door.rs), so a stolen pass alone [gets nothing](evidence/golden-3/results/golden-3-2026-12-28-162636.txt).
 
 **How hard it is**
 
-- All versions move to the new app at one moment, [or nobody does](crates/updates/src/switch/mod.rs).
 - Git merged 4 of our 10 wishes without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) still broke a page.
-- So the same clicks run in [five worlds](crates/updates/src/compare/step.rs), to tell noise, update and wish apart.
-- We killed our own server in the middle of the switch in three runs, at moments that we chose: each answered save [was there once](evidence/kill-switch/README.md).
+- So the same clicks run in [five worlds](crates/updates/src/compare/step.rs) (the old app twice and once with the wish, the new one without and with it), to tell noise, update and wish apart.
+- Everybody switches at [one moment](crates/updates/src/switch/mod.rs), to a new version, the old one or the normal app, or nobody does.
+- We killed our server during that switch in three runs, at moments that we chose: each answered save [was there once](evidence/kill-switch/README.md).
 
 **How it is built**
 
-- [A test](crates/layers/src/lib.rs) holds the layers. For most ports [the same tests](crates/testkit/src/suite) run on the real part and its fake.
-- Of 20 planted faults [19 were noticed](evidence/faults/README.md), two of them by a rule made after they had slipped through, and 18 are stopped. So are 7 of 20 harmless changes, by mistake.
-- `evidence/check-readme` counts this page's numbers again from the raw files.
-- [Guesses](evidence/faults/EXPECTED-3.md) were committed before the runs. [Failed runs](evidence/golden-2/README.md) are stored too.
-
-[More on virtax](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
+- virtax, the database, the AI and the clock each sit behind a trait, and most real parts and their fakes pass [the same tests](crates/testkit/src/suite). [Another test](crates/layers/src/lib.rs) fails if a crate uses one that it may not.
+- We planted 20 faults and 20 harmless changes. Of the faults [19 were noticed](evidence/faults/README.md), two only by a rule made afterwards, and 18 stopped. Of the harmless changes 7 were stopped too, by mistake.
+- `evidence/check-readme` counts this page's numbers again from the raw files. [Guesses](evidence/faults/EXPECTED-3.md) were committed before the runs, and [failed runs](evidence/golden-2/README.md) are stored.
 
 ## What it does
 
@@ -52,7 +49,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 
 ![One wish on the tree, and the machines below it](docs/pictures/wishtree.svg)
 
-[Every step, and the same for an update](docs/RESULTS.md#what-it-does)
+[Every step, and the same for an update](docs/RESULTS.md#what-it-does), [more on virtax](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
 
 ## What ran
 
@@ -60,7 +57,7 @@ Test programs played the people in all of these.
 
 | | Where | Result |
 |---|---|---|
-| **A wish,** from the sentence to the yes, with a real AI | virtax, the school app | [Passed in five of five runs](evidence/golden-1/README.md), with two sentences |
+| **A wish,** from the sentence to the yes, with a real AI | virtax, the school app | [Passed in five of five runs](evidence/golden-1/README.md), with two different wishes |
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
 | **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md), at moments that we chose: each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
@@ -97,7 +94,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December and 28 December, and really tests them. Any other wish comes back. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
+It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) stored on 24 December and 28 December, and really tests them. It builds no other wish. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
 
 [The tests, the attacks, and real virtax](docs/RESULTS.md#how-to-run-it)
 
