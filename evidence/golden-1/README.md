@@ -44,7 +44,7 @@ showed, and the changed files. Somebody with the same role looks on, and has to 
 
 In the rehearsal, the "okay" for wishes 4 to 10 is an answer that we wrote ourselves.
 
-**All ten have run on virtax,** on 30 December 2026, one run each: nine were built, tried and kept, and wish 6 was not built. [The table of the runs](../ten-wishes/live/TABLE.md).
+**All ten have run on virtax,** on 30 December 2026, one run each: nine were built, tried and kept, and wish 6 was not built. [What came out, and how much of it is right](../ten-wishes/live/README.md).
 
 ## The second half: the wish goes through an update
 

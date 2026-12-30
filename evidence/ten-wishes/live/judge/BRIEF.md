@@ -10,7 +10,7 @@ You are **NAME** (first or second). You answer 45 questions with yes or no: is e
 - in this folder `BRIEF.md`, `stored.py` and `live_app.py`, and what they use: `evidence/ten-wishes/judge/app.py` and `evidence/first-test-2/world.py`
 - your own folder
 
-**Everything else is closed:** the rest of this repository, `.agents` (you run `turn.sh` and don't read there), `git log` and other branches, pull requests, the website, and whatever the other judge wrote. No search over the whole repository. What others counted stands in many places, and you should not know it. If you have seen any of it, say so in `read_before`.
+**Everything else is closed:** the rest of this repository, our working notes, `git log` and other branches, pull requests, the website, and whatever the other judge wrote. No search over the whole repository. What others counted stands in many places, and you should not know it. If you have seen any of it, say so in `read_before`.
 
 **How:** `live_app.py` starts the app with exactly the files of the virtax run, in containers, with a browser without scripts. `stored.py` checks their hashes. Write your own `look.py` in your folder `evidence/ten-wishes/live/judge/NAME`: for each wish it does what the lines and the cases say, as the people of the test school, and prints what the pages say. It gives no verdict. It begins with
 
@@ -20,7 +20,7 @@ You are **NAME** (first or second). You answer 45 questions with yes or no: is e
 and you start it like this, one wish at a time:
 
     cd evidence/ten-wishes/live/judge/NAME
-    JUDGE=$PWD /home/bogdan/Repo/virtax-hackathon/.agents/turn.sh build uv run --with playwright --with requests python -B look.py N >raw-NN.txt
+    JUDGE=$PWD uv run --with playwright --with requests python -B look.py N >raw-NN.txt
 
 `app(N, plain=True)` is the app without the wish. `app(N, change=...)` gets the test school before the app starts, for a case that nobody can make in the app. `python3 -B ../stored.py` lists the ten wishes with their files. After you have looked at the pages of a version you may read its code: `stored.files(N)` gives the path and text of each changed file. Open nothing in `live/results` yourself.
 

@@ -10,7 +10,7 @@ It starts nothing with changes that are not committed, and nothing if the produc
 Each start is on the disk, in results/starts.jsonl, before the run begins. A start whose end this program did not see counts with 3.00 dollars, also if the
 whole computer went down and nothing else of that run is left. So stop it between two runs, with the hold below, and not in the middle of one.
 
-Between two runs it waits as long as the file /data/virtax/ten-wishes.hold is there, so that somebody else can have the computer for a while.
+Between two runs it waits as long as there is a file with the name hold beside this one, so that somebody else can have the computer for a while.
 It can be stopped and started again: a wish that has a result isn't asked again. Only a person or an agent who has found out that a run broke by our own
 fault (network, VM, script) can change that, with a file ours.txt in the folder of that run that says why. Both runs stand in the table then.
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RESULTS = HERE / "results"
-HOLD = Path("/data/virtax/ten-wishes.hold")
+HOLD = HERE / "hold"
 WISHES = range(1, 11)
 # In micro-dollars at list prices. Only the owner of this computer raises them. live.sh has the first one too, as the cap of its ledger.
 ONE_RUN, ALL_RUNS = 3_000_000, 8_000_000

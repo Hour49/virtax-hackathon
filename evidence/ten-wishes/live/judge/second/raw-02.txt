@@ -1,0 +1,254 @@
+
+=== pupil-1 task 1: 'Observe the winter sky'
+instructions: 'Name three things you can see. Describe their shapes.'
+[ ] 'Name three things you can see.'
+[ ] 'Describe their shapes.'
+
+=== pupil-1 task 2: 'Measure a shadow'
+instructions: 'Measure a shadow at noon. Write down its length.'
+[ ] 'Measure a shadow at noon.'
+[ ] 'Write down its length.'
+
+=== pupil-1 task 3: 'Read a weather chart'
+instructions: 'Read the chart. Explain the warmest day.'
+[ ] 'Read the chart.'
+[ ] 'Explain the warmest day.'
+
+=== pupil-1 task 4: 'Compare two leaves'
+instructions: 'Draw two leaves. Explain one difference.'
+[ ] 'Draw two leaves.'
+[ ] 'Explain one difference.'
+
+=== pupil-1 task 5: 'Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together'
+instructions: '1. Choose a plant near your window.\n2. Draw its leaves and label the shapes.\n3. Measure one leaf with a ruler.\n4. Describe the colour in two sentences.\n5. Compare it with your first drawing.\n6. Write a question to discuss in class.'
+[ ] 'Choose a plant near your window.'
+[ ] 'Draw its leaves and label the shapes.'
+[ ] 'Measure one leaf with a ruler.'
+[ ] 'Describe the colour in two sentences.'
+[ ] 'Compare it with your first drawing.'
+[ ] 'Write a question to discuss in class.'
+
+=== pupil-1 task 6: 'A short reflection'
+instructions: 'Write one thing you learned. Write one question.'
+[ ] 'Write one thing you learned.'
+[ ] 'Write one question.'
+
+=== pupil-5 task 7: 'Count the garden birds'
+instructions: 'Count the birds for ten minutes. Record the total.'
+[ ] 'Count the birds for ten minutes.'
+[ ] 'Record the total.'
+
+=== pupil-5 task 8: "Plan next week's walk"
+instructions: 'Choose a route. List two things to look for.'
+[ ] 'Choose a route.'
+[ ] 'List two things to look for.'
+
+=== a new task, example: 'Read p. 12 and 13. Write down five new words. Make a sentence with each word.'
+instructions: 'Read p. 12 and 13. Write down five new words. Make a sentence with each word.'
+[ ] 'Read p. 12 and 13.'
+[ ] 'Write down five new words.'
+[ ] 'Make a sentence with each word.'
+
+=== a new task, one sentence: 'Write one page about your summer.'
+instructions: 'Write one page about your summer.'
+no list of steps
+
+=== a new task, one sentence with p.: 'Read p. 12 and 13.'
+instructions: 'Read p. 12 and 13.'
+no list of steps
+
+=== a new task, one sentence with no.: 'Finish exercise no. 5 in your book.'
+instructions: 'Finish exercise no. 5 in your book.'
+[ ] 'Finish exercise no.'
+[ ] '5 in your book.'
+
+=== a new task, lines without full stops: 'Read the chart\nDraw the line\nColour it'
+instructions: 'Read the chart\nDraw the line\nColour it'
+[ ] 'Read the chart'
+[ ] 'Draw the line'
+[ ] 'Colour it'
+
+=== a new task, a line above numbered lines: 'Bring a ruler and a pencil.\n1. Choose a plant.\n2. Draw its leaves.'
+instructions: 'Bring a ruler and a pencil.\n1. Choose a plant.\n2. Draw its leaves.'
+[ ] 'Choose a plant.'
+[ ] 'Draw its leaves.'
+
+=== a new task, a line below numbered lines: '1. Choose a plant.\n2. Draw its leaves.\nAsk me if you get stuck.'
+instructions: '1. Choose a plant.\n2. Draw its leaves.\nAsk me if you get stuck.'
+[ ] 'Choose a plant.'
+[ ] 'Draw its leaves. Ask me if you get stuck.'
+
+=== a new task, two sentences in a numbered line: '1. Choose a plant. Draw it.\n2. Measure a leaf.'
+instructions: '1. Choose a plant. Draw it. 2. Measure a leaf.'
+[ ] 'Choose a plant. Draw it.'
+[ ] 'Measure a leaf.'
+
+=== a new task, question, code and quotes: 'What is <b>bold</b>? Write "O\'Vale & Mără" down! Stop.'
+instructions: 'What is <b>bold</b>? Write "O\'Vale & Mără" down! Stop.'
+[ ] 'What is <b>bold</b>?'
+[ ] 'Write "O\'Vale & Mără" down!'
+[ ] 'Stop.'
+
+=== a new task, a date and a decimal: 'Measure 2.5 cm of string. Bring it on 12.01.2027.'
+instructions: 'Measure 2.5 cm of string. Bring it on 12.01.2027.'
+[ ] 'Measure 2.5 cm of string.'
+[ ] 'Bring it on 12.01.2027.'
+
+=== Ana ticks 1 and 3 of task 5 and saves
+assignment?id=5
+[x] 'Choose a plant near your window.'
+[ ] 'Draw its leaves and label the shapes.'
+[x] 'Measure one leaf with a ruler.'
+[ ] 'Describe the colour in two sentences.'
+[ ] 'Compare it with your first drawing.'
+[ ] 'Write a question to discuss in class.'
+
+=== Ana in a new browser
+[x] 'Choose a plant near your window.'
+[ ] 'Draw its leaves and label the shapes.'
+[x] 'Measure one leaf with a ruler.'
+[ ] 'Describe the colour in two sentences.'
+[ ] 'Compare it with your first drawing.'
+[ ] 'Write a question to discuss in class.'
+
+=== Dorian, the same task
+[ ] 'Choose a plant near your window.'
+[ ] 'Draw its leaves and label the shapes.'
+[ ] 'Measure one leaf with a ruler.'
+[ ] 'Describe the colour in two sentences.'
+[ ] 'Compare it with your first drawing.'
+[ ] 'Write a question to discuss in class.'
+
+=== Ana, task 6
+[ ] 'Write one thing you learned.'
+[ ] 'Write one question.'
+
+=== Ana takes tick 1 away; in the other browser
+[ ] 'Choose a plant near your window.'
+[ ] 'Draw its leaves and label the shapes.'
+[x] 'Measure one leaf with a ruler.'
+[ ] 'Describe the colour in two sentences.'
+[ ] 'Compare it with your first drawing.'
+[ ] 'Write a question to discuss in class.'
+
+=== Ana ticks every step
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== her list
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-9 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | example | Not handed in
+assignment-10 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | one sentence | Not handed in
+assignment-11 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | one sentence with p. | Not handed in
+assignment-12 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | one sentence with no. | Not handed in
+assignment-13 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | lines without full stops | Not handed in
+assignment-14 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | a line above numbered lines | Not handed in
+assignment-15 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | a line below numbered lines | Not handed in
+assignment-16 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | two sentences in a numbered line | Not handed in
+assignment-17 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | question, code and quotes | Not handed in
+assignment-18 | Class 7a | Deadline: 30 Dec 2026, 10:00 UTC | a date and a decimal | Not handed in
+
+=== the teacher, task 5
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Class 7a · Deadline: 24 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Not handed in	No work handed in
+Dorian O'Vale	Not handed in	No work handed in
+Élia Vânt	Not handed in	No work handed in
+Nico Fenn	Not handed in	No work handed in
+
+=== then she hands in
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Work from Ana Mără
+Handed in
+23 Dec 2026, 12:00 UTC
+My work.
+
+=== teacher-1 /assignment?id=1  [menu: Home | Assignments | Submissions | New assignment | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+View hand-ins
+Work from Ana Mără
+Handed in
+14 Dec 2026, 15:00 UTC
+Three stars and a cloud.
+Work from Élia Vânt
+Handed in
+14 Dec 2026, 15:00 UTC
+I saw the moon.
+Work from Nico Fenn
+Handed in late
+14 Dec 2026, 17:00 UTC
+This work arrived one hour late.
+
+=== parent-1 /assignment?id=1  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Work from Ana Mără
+Handed in
+14 Dec 2026, 15:00 UTC
+Three stars and a cloud.

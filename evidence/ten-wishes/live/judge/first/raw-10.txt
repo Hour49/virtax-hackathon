@@ -1,0 +1,672 @@
+
+================ a third task for 7a on 24 December, at another time
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+<THE VERY LONG TITLE, WHOLE> Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'O\'Vale\'s <i>third</i> "task"'
+    field instructions: 'What\'s "this"? <b>Read</b>\n\n  țară'
+    field deadline: '2026-12-24T08:00'
+    links in the warning: ['Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together', 'A short reflection']
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+
+================ another day that is taken too, with 'anyway' and with the normal button; then anyway
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+<THE VERY LONG TITLE, WHOLE> Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'O\'Vale\'s <i>third</i> "task"'
+    field instructions: 'What\'s "this"? <b>Read</b>\n\n  țară'
+    field deadline: '2026-12-24T08:00'
+
+(pressed 'Set assignment anyway' with {'Deadline': '2026-12-28T23:59'})
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+Something on the 28th Deadline: 28 Dec 2026, 09:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'O\'Vale\'s <i>third</i> "task"'
+    field instructions: 'What\'s "this"? <b>Read</b>\n\n  țară'
+    field deadline: '2026-12-28T23:59'
+
+(pressed 'Set assignment' with {'Deadline': '2026-12-28T00:00'})
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+Something on the 28th Deadline: 28 Dec 2026, 09:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'O\'Vale\'s <i>third</i> "task"'
+    field instructions: 'What\'s "this"? <b>Read</b>\n\n  țară'
+    field deadline: '2026-12-28T00:00'
+
+(another window, before 'anyway')
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 09:00 UTC | Something on the 28th |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+
+(pressed 'Set assignment anyway' with {})
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 00:00 UTC | O'Vale's <i>third</i> "task" |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 09:00 UTC | Something on the 28th |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+
+--- teacher-1 /assignment?id=10
+← Back to assignments
+CLASS 7a
+O'Vale's <i>third</i> "task"
+Deadline: 28 Dec 2026, 00:00 UTC
+Instructions
+What's "this"? <b>Read</b>
+  țară
+View hand-ins
+
+================ a warning, then a free day
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+<THE VERY LONG TITLE, WHOLE> Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'To a free day'
+    field instructions: 'Do it.'
+    field deadline: '2026-12-24T16:00'
+
+(pressed 'Set assignment' with {'Deadline': '2026-12-31T16:00'})
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 31 Dec 2026, 16:00 UTC
+To a free day
+0 handed in
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 00:00 UTC | O'Vale's <i>third</i> "task" |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 09:00 UTC | Something on the 28th |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+    Class 7a | Deadline: 31 Dec 2026, 16:00 UTC | To a free day |  | 0 handed in
+
+================ no warning: the other class on the 24th, the day before and the day after
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+7b on the 24th
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 31 Dec 2026, 16:00 UTC
+To a free day
+0 handed in
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 23 Dec 2026, 23:59 UTC
+Last minute of the 23rd
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+7b on the 24th
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 31 Dec 2026, 16:00 UTC
+To a free day
+0 handed in
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 23 Dec 2026, 23:59 UTC
+Last minute of the 23rd
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+7b on the 24th
+0 handed in
+Class 7a
+Deadline: 25 Dec 2026, 00:00 UTC
+First minute of the 25th
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 31 Dec 2026, 16:00 UTC
+To a free day
+0 handed in
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 23 Dec 2026, 23:59 UTC | Last minute of the 23rd |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7b | Deadline: 24 Dec 2026, 16:00 UTC | 7b on the 24th |  | 0 handed in
+    Class 7a | Deadline: 25 Dec 2026, 00:00 UTC | First minute of the 25th |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 00:00 UTC | O'Vale's <i>third</i> "task" |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 09:00 UTC | Something on the 28th |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+    Class 7a | Deadline: 31 Dec 2026, 16:00 UTC | To a free day |  | 0 handed in
+
+================ 7b on the 29th: teacher-2 set the class a task for that day, teacher-1 did not
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7b already has this work due that day:
+Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7b'
+    field title: 'By teacher-1'
+    field instructions: 'Do it.'
+    field deadline: '2026-12-29T10:00'
+
+--- teacher-2 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7b already has this work due that day:
+Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7b'
+    field title: 'By teacher-2'
+    field instructions: 'Do it.'
+    field deadline: '2026-12-29T10:00'
+
+================ a mistake first: no title but spaces, on a taken day; then a title
+
+--- teacher-1 /new-assignment
+Please check this
+Enter title.
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Enter title.
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+    field class: 'class-7a'
+    field title: '   '
+    field instructions: 'Do it.'
+    field deadline: '2026-12-24T09:00'
+
+(pressed 'Set assignment' with {'Title': 'Now with a title'})
+
+--- teacher-1 /new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+<THE VERY LONG TITLE, WHOLE> Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+    field class: 'class-7a'
+    field title: 'Now with a title'
+    field instructions: 'Do it.'
+    field deadline: '2026-12-24T09:00'
+
+(pressed 'Set assignment anyway' with {})
+
+--- teacher-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+All classes
+Class 7a
+Class 7b
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+3 handed in
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+4 handed in
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+2 handed in
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+2 handed in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 23 Dec 2026, 23:59 UTC
+Last minute of the 23rd
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 09:00 UTC
+Now with a title
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+0 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+7b on the 24th
+0 handed in
+Class 7a
+Deadline: 25 Dec 2026, 00:00 UTC
+First minute of the 25th
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 00:00 UTC
+O'Vale's <i>third</i> "task"
+0 handed in
+Class 7a
+Deadline: 28 Dec 2026, 09:00 UTC
+Something on the 28th
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 31 Dec 2026, 16:00 UTC
+To a free day
+0 handed in
+
+--- all tasks, teacher-1
+    Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+    Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+    Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 2 handed in
+    Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+    Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+    Class 7a | Deadline: 23 Dec 2026, 23:59 UTC | Last minute of the 23rd |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 09:00 UTC | Now with a title |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> |  | 0 handed in
+    Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+    Class 7b | Deadline: 24 Dec 2026, 16:00 UTC | 7b on the 24th |  | 0 handed in
+    Class 7a | Deadline: 25 Dec 2026, 00:00 UTC | First minute of the 25th |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 00:00 UTC | O'Vale's <i>third</i> "task" |  | 0 handed in
+    Class 7a | Deadline: 28 Dec 2026, 09:00 UTC | Something on the 28th |  | 0 handed in
+    Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+    Class 7a | Deadline: 31 Dec 2026, 16:00 UTC | To a free day |  | 0 handed in

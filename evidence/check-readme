@@ -84,6 +84,7 @@ TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 TEN_PLANS = "evidence/plans/wishes.md"
 # The same ten on virtax, one run for each.
 TEN_LIVE = "evidence/ten-wishes/live/results"
+LIVE_JUDGES = "evidence/ten-wishes/live/judge/*/answers.json"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
@@ -834,9 +835,41 @@ def ten_live(root):
     )
 
 
+def things_to_do(root):
+    """{wish: how many lines it has below "Done when"}"""
+    wishes = re.split(r"(?m)^## Wish (\d+):.*$", text(root / TEN_PLANS))
+    return {int(number): len(re.findall(r"(?m)^- ", its.partition("**Done when**")[2].partition("\n**")[0])) for number, its in zip(wishes[1::2], wishes[2::2])}
+
+
+def live_judged(root, refused):
+    """(the wishes right in every line, the fewest and the most; the judges; the right lines and all; the same without the wish that was not built). The texts
+    say one number of right lines for each judge, so two numbers are red."""
+    things, right = things_to_do(root), []
+    for file in files(root, LIVE_JUDGES):
+        name, its = from_root(root, file), {int(wish): lines for wish, lines in data(file)["wishes"].items()}
+        if {wish: [line["line"] for line in lines] for wish, lines in its.items()} != {wish: list(range(1, lines + 1)) for wish, lines in things.items()}:
+            raise Wrong(f"{name} has not one answer for each line of {TEN_PLANS}")
+        if any(not isinstance(line["right"], bool) for lines in its.values() for line in lines):
+            raise Wrong(f"{name} has an answer that is neither true nor false")
+        if any(line["right"] for line in its[refused]):
+            raise Wrong(f"{name} calls a line of wish {refused} right, and it was not built")
+        right.append({wish: [line["right"] for line in lines] for wish, lines in its.items()})
+    whole = sorted(sum(map(all, its.values())) for its in right)
+    lines = same(sum(map(sum, its.values())) for its in right), "lines that each judge calls right", LIVE_JUDGES
+    return (
+        [(whole[0], "wishes right in every line, by the judge with the fewest", LIVE_JUDGES), (whole[-1], "wishes right in every line, by the judge with the most", LIVE_JUDGES)],
+        (len(right), "judges with answers", LIVE_JUDGES),
+        [lines, (sum(things.values()), "lines of all wishes", TEN_PLANS)],
+        [lines, (sum(things.values()) - things[refused], "lines without those of the wish that was not built", TEN_PLANS)],
+    )
+
+
 def ten_on_virtax(root, _):
     ten = ten_live(root)
+    whole, judges, lines, lines_built = live_judged(root, ten.not_built[0])
     return [
+        Count("but only {} or {} of the {} wishes were right in every line", [*whole, ten.wishes]),
+        Count("{} judges, both fresh AI agents, each found {} of {} lines right, and {} of {} without the lines of wish {}", [judges, *lines, *lines_built, ten.not_built]),
         Count("{} wishes on virtax, {} run each", [ten.wishes, ten.each]),
         Count("{} of {} were built, tried and kept, on {} December", [ten.kept, ten.wishes, ten.day]),
         Count("Wish {} was not built: it changes only the looks, and our product refuses that", [ten.not_built]),
@@ -1020,15 +1053,16 @@ def the_short_attacks(root, row, long):
 def lines_for_each_thing(root, judged):
     """How many lines the judges answered for each thing that has to be done in the wishes that came out."""
     came_out = [int(folder.name[-2:]) for folder in files(root, TEN_WISHES) if data(folder / "result.json").get("end") == "checked"]
-    wishes = re.split(r"(?m)^## Wish (\d+):.*$", text(root / TEN_PLANS))
-    things = {int(number): len(re.findall(r"(?m)^- ", its.partition("**Done when**")[2].partition("\n**")[0])) for number, its in zip(wishes[1::2], wishes[2::2])}
+    things = things_to_do(root)
     wanted = sum(things[number] for number in came_out)
     return 1 if int(judged) == wanted else f"{judged}/{wanted}", 'lines judged for each line below "Done when" of the wishes that came out', TEN_PLANS
 
 
 def ten_short_on_virtax(root, row, long):
     its = of_the_long_row(long, "{} wishes on virtax")
-    return [*the_same_words(its, "{} wishes on virtax, {} run each", "Wish {} was not built: it changes only the looks, and our product refuses that"), Count("{} of {} were built, tried and kept", its["{} of {} were built, tried and kept, on {} December"][:2])]
+    return [*the_same_words(its, "{} wishes on virtax, {} run each", "Wish {} was not built: it changes only the looks, and our product refuses that"), Count("{} of {} were built, tried and kept", its["{} of {} were built, tried and kept, on {} December"][:2]),
+            Count("Only {} or {} of the {} were right in every line", its["but only {} or {} of the {} wishes were right in every line"]),
+            Count("{} AI judges each found {} of {} lines right, and {} of {} without wish {}", its["{} judges, both fresh AI agents, each found {} of {} lines right, and {} of {} without the lines of wish {}"])]
 
 
 def ten_short_wishes(root, row, long):

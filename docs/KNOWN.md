@@ -23,9 +23,12 @@ State them plainly. The README and the video script are written from this file.
   looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
   of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not been moved to it again, also not when they ran on virtax on 30 December, so the number of this test stays. "Moved"
   doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
-- **Ten wishes on virtax, 30 December, one run each: nine were built, tried and kept, and wish 6 was not built. If the nine are right is not judged yet.** Test programs were the people. The sentences are our own, and we knew them: the builder had made the same nine
+- **Ten wishes on virtax, 30 December, one run each: nine were built, tried and kept, and wish 6 was not built. That doesn't mean right:** two judges each call 31 of the 40 lines of these nine right (31 of 45, if the five lines of wish 6 count as wrong). 3 or 4 of 10 wishes are right in every line.
+  On 24 December, in containers, it was 2 or 3 of 10 (next entry). These are two draws of the same builder and not a before and after. The first judge counts wishes 4, 5, 7 and 10, the second 4, 5 and 7. They differ in two lines.
+  Only wish 5 is right in every line whichever way it is read. Wishes 4, 7 and 10 have one line each that is right [only by a reading](../evidence/ten-wishes/live/README.md#lines-that-are-right-only-by-a-reading), and somebody stricter could say no.
+  In five of the nine both judges find a wrong line, and all nine had passed their check. Both judges are Claude agents, and they looked in containers, at the files that had run on virtax. No person has judged. Test programs were the people. The sentences are our own, and we knew them: the builder had made the same nine
   in containers on 24 December, and wishes 1 to 3 were asked while the prompts were written. One run for each wish says little about how a second one would end. No update came after them, and nobody tried a "no" there. The owner's checks before the yes passed for all nine.
-  Details: `evidence/ten-wishes/live/TABLE.md`, and what we expected, written before the first run: `evidence/ten-wishes/live/EXPECTED.md`.
+  Details: `evidence/ten-wishes/live/README.md`, and what we expected, written before the first run: `evidence/ten-wishes/live/EXPECTED.md`.
 - **The same ten wishes through our own builder in containers, 24 December: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
@@ -38,7 +41,7 @@ State them plainly. The README and the video script are written from this file.
   order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
-  list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
+  list. The film's version does this on both releases, and so do our builder's two versions of the ten wishes: the one of 24 December (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`) and the one made on virtax on 30 December (`evidence/ten-wishes/live/README.md`).
   All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
