@@ -170,7 +170,7 @@ def view(sheet, right, y, name, ink, above):
 
 # The website's two drawings (shapes.json, written by shapes.mjs from site/src/one-tree.js and one-diagram.js).
 
-# The phase "Checking your wish" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
+# The phase "Checking your wish" in the pictures. On: the list of a wish in docs/RESULTS.md has it as its second step, and the pictures
 # use that list's names and numbers.
 OKAY = True
 
@@ -201,7 +201,7 @@ def lettered(sheet, markup):
     return made
 
 
-# The steps, with the names of the README's lists "A wish" and "An update", and a few words for each.
+# The steps, with the names of the lists "A wish" and "An update" in docs/RESULTS.md, and a few words for each.
 STEPS = {
     "wish": (
         ("Ask", "Mira writes one sentence"),

@@ -1,15 +1,17 @@
-![Wishtree: apps that become yours](docs/pictures/banner.svg)
+![Wishtree: apps that become yours. A tree with one amber branch, one person's own version](docs/pictures/banner.svg)
 
 # Wishtree: apps that become yours
 
 **Say in one sentence what you miss in an app, and get your own version of it. Everybody else's app stays as it is, and yours still gets the updates.**
 
-For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP. Each version runs in a virtax machine of its own, and each update is first tried on [copies of the running database](#what-virtax-does-here).
+For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
 
-![One wish, from the sentence to Mira's own version](docs/pictures/wish.gif)
+![Mira types a wish in the panel beside the app, reads We are on it, tries the change, presses Keep it, and opens the new page Missed two deadlines in a row](docs/pictures/wish.gif)
+
+*Recorded on virtax on 28 December 2026 ([the run](evidence/golden-1/README.md#the-second-film-run-of-28-december)). A test program types and clicks. Waiting is left out, and the view moves closer.*
 
 **In a browser:** [one wish and one update, step by step](https://wishtree.bogdantruta.com/) (a drawing, with pages from stored runs),
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
@@ -60,7 +62,6 @@ Test programs played the people in all of these.
 - Two attacks still work: two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click.
 - A version may do what its person may, so a bad one can save something in their name.
 - A passed test shows that the app does what the AI understood, not what the person meant.
-- A wish that changes only the looks is refused: no test could check it.
 - Updates still fail sometimes. In the last run that failed, one page was an error page, and why is not proven.
 - A power cut of the server can take back saves we had answered.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.

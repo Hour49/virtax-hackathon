@@ -11,11 +11,11 @@ strip of paper is a wish, as its person wrote it.
 | File | What it shows | Where it comes from |
 |---|---|---|
 | `wishtree.svg` | One wish of Mira on the tree, in four stages from left to right: a thin twig (Ask), the twig with the numbers of the phase "Checking your wish", the test, the build and the try, a branch of its own (Keep), and the branch with one more person on it, in a box of their own: others can use it, which ran once on virtax, with one person joining and with another person's wish. Under the ground line Mira's sentence on a strip beside the app, and the diagram of a wish, with the same numbers on its ways and the list of the steps | The tree and the diagram are the website's own drawings, `site/src/one-tree.js` and `one-diagram.js`. The steps have the names of the README's list "A wish". Nothing is counted |
-| `update.svg` | The diagram of an update, drawn at step 3, Compare, with the list of the steps 1 Copy to 5 Switch. The person in it is the owner of the app, who decides at step 4 | The website's `one-diagram.js`, and the names of the README's list "An update". Nothing is counted. Of the five worlds that are compared it shows four: the old app runs twice |
+| `update.svg` | The diagram of an update, drawn at step 3, Compare, with the list of the steps 1 Copy to 5 Switch. The person in it is the owner of the app, who decides at step 4 | The website's `one-diagram.js`, and the names of the list "An update" in `docs/RESULTS.md`. Nothing is counted. Of the five worlds that are compared it shows four: the old app runs twice |
 | `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version on 24 December 2026: `evidence/golden-3/results/golden-3-2026-12-24-*.txt`. A third one, of 28 December, is in the README's table |
 
 All three are drawings, and each says so. The pages inside the machines and the browser are drawn, not real pages.
-Mira's wish went this whole way on virtax twice, on 28 December 2026 (the README's "A wish" has the link). Nobody
+Mira's wish went this whole way on virtax twice, on 28 December 2026 ("A wish" in [docs/RESULTS.md](../RESULTS.md#a-wish) has the link). Nobody
 has joined Mira's branch: sharing ran once on virtax, with another person's wish and one test program joining
 (`evidence/shared-branch/README.md`), and the picture says so under its fourth tree. Whose machine asks for whose
 rows in `request.svg` is our choice for the picture.
@@ -34,12 +34,12 @@ outlines. After one of the two files has changed: `node docs/pictures/shapes.mjs
 changed, then `draw.py`. No test fails when the website's drawing changes and these pictures stay behind: the check
 above says it.
 
-**The phase "Checking your wish"** is one setting, `OKAY` in `draw.py`, and it is on: the README's list of a wish has it as
+**The phase "Checking your wish"** is one setting, `OKAY` in `draw.py`, and it is on: the list of a wish in `docs/RESULTS.md` has it as
 its second step, and the pictures use that list's names and numbers. With it off, the tree, the diagram and the list
-have five steps. The test holds the setting to the README's list.
+have five steps. The test holds the setting to that list.
 
 The test says that the stored files are what `draw.py` draws, that the steps in both pictures have the names and
-numbers of the README's lists, that what `request.svg` says is in the runs' own files, and that a picture loads
+numbers of the lists in `docs/RESULTS.md`, that what `request.svg` says is in the runs' own files, and that a picture loads
 nothing from outside. Only AI agents have looked at them yet. The one that drew them did it on 28 December 2026 in a
 Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. The orchestrator saw
 stills of 800 pixels on both colours, and a reader stills of 800 pixels on the dark one. How GitHub itself shows them was

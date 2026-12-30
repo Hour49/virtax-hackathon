@@ -1,6 +1,7 @@
 # Results, step by step
 
 The long version of [the README](../README.md): how each step works, every result with its raw file, and what didn't pass.
+Each version runs in a virtax machine of its own, and each update is first tried on [copies of the running database](#what-virtax-does-here).
 
 [What it does](#what-it-does), [What was hard](#what-was-hard), [What is new](#what-is-new), [What ran](#what-ran-and-what-didnt-pass), [How to run it](#how-to-run-it), [Check us](#check-us-in-five-minutes), [What virtax does here](#what-virtax-does-here), [What doesn't work](#what-doesnt-work)
 
