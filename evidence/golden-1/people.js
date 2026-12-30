@@ -17,6 +17,7 @@
 // If the TEACHER is also the first of PEOPLE, she makes the wish herself: who has missed two deadlines in a row. Then PEOPLE has only two names, and nobody
 // says no. Before her wish she sets two tasks that are over a few minutes later. One pupil hands in both, another one none, and only that one may be on her page.
 // With WIDGET=yes this teacher asks, tries and keeps in the small panel beside the app (spec 12), and in no page of ours on `manage`.
+// With WISH=N it is one of the ten wishes of evidence/ten-wishes/live, of any role, and nobody says no: one-of-ten.js says what happens then.
 // With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. With UPDATE=yes the film goes on until this
 // person has opened the app after it. A pointer is drawn into that tab, because Chromium films none. All checks stay the same.
 import assert from "node:assert/strict";
@@ -24,6 +25,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { BROWSERS } from "../browser/browsers.js";
 import * as film from "./film.js";
+import { oneOfTheTen } from "./one-of-ten.js";
 import { othersUseItToo } from "./shared.js";
 
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
@@ -32,10 +34,11 @@ const LOOKS = Number(process.env.LOOKS ?? 1);
 /** Makes a wish and says yes. Never makes one. Makes the same wish and says no, if there is a third one. */
 const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED, WIDGET, SHARED } = process.env;
-assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
+const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED, WIDGET, SHARED, WISH } = process.env;
+assert.ok(TEACHER || COLLEAGUE || ROWS || WISH, "TEACHER, COLLEAGUE, ROWS or WISH has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
-assert.ok(NO || SHARED || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish or others use it too");
+assert.ok(!WISH || !(NO || TEACHER || COLLEAGUE || ROWS || UPDATE || STOPPED || SHARED || WIDGET || FILM), "WISH goes with none of the other settings");
+assert.ok(NO || SHARED || WISH || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish or others use it too");
 assert.ok(!SHARED || (TEACHER === "teacher-1" && YES === "parent-1" && !NO && !UPDATE && !STOPPED), "SHARED is only for the wish of parent-1, and with nobody who says no");
 assert.ok(!WIDGET || YES === TEACHER, "WIDGET is only for a teacher who makes the wish");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
@@ -61,6 +64,7 @@ const JUDGED = "An AI judged your words, and it can be wrong.";
 /** On the page of a wish that our AI has let pass, while we work on it. */
 const CHECKED = "We checked what your wish is for";
 const READY = "Your wish is ready to try";
+const NOT_BUILT = "We didn't build this wish";
 /** The headings of the page of a wish while it is open. The last two go away by themselves too. */
 const NOT_YET = [
   "Make a wish",
@@ -91,7 +95,7 @@ const IN_THE_WIDGET = {
   working: "We are working on your wish",
   waits: "Your wish has to wait",
   ready: READY,
-  no: "We didn't build this wish",
+  no: NOT_BUILT,
   old: "The app has changed since your wish",
   over: "This wish is over",
 };
@@ -117,6 +121,8 @@ const ok = (text) => (checks++, console.log(`    ok  ${text}`));
 assert.ok(!FILM || kind === "chromium", "only Chromium can be filmed");
 const browser = await BROWSERS[kind](FILM ? film.BROWSER : undefined);
 const labelled = (label, path = "/") => new URL(path, app.replace("//app.", `//${label}.`)).href;
+/** Our pages that could tell of somebody else's wish. */
+const OF_US = [labelled("manage"), labelled("manage", "/trial/yes"), labelled("try")];
 let pictures = 0;
 
 /**
@@ -446,8 +452,8 @@ class Person {
     return text;
   }
 
-  /** Until the page says how the wish ended, without a click in between. The answer is what stands there. */
-  async waitsForTheWish(wanted = READY) {
+  /** Until the page says how the wish ended, without a click in between. The answer is what stands there. `orElse` is a second heading that is no mistake. */
+  async waitsForTheWish(wanted = READY, orElse) {
     this.film?.marks("the wait begins");
     if (this.hasTheWidget) return this.waitsInTheWidget();
     const tab = this.wishing;
@@ -481,12 +487,15 @@ class Person {
     if (heading !== READY) console.log(`            ${this.name} was told: ${text}`);
     else if (wanted !== READY) console.log(`            our AI let the wish of ${this.name} pass`);
     await this.picture(tab, heading === READY ? "ready" : "not-built");
+    this.isBuilt = heading === READY;
+    if (heading === orElse) return text;
     assert.equal(heading, wanted, text);
     if (wanted === READY) ok(`${this.name}: the wish is ready to try`);
     return text;
   }
 
-  async tries(marks, rows) {
+  /** The address is for others, who may get nothing with it. */
+  async opensTheTrial(marks) {
     const tab = this.wishing;
     await this.clicks(tab, tab.getByRole("link", { name: "Try it", exact: true }));
     this.film?.marks("Try it");
@@ -494,10 +503,14 @@ class Person {
     this.tried = await this.sees(tab, marks);
     await this.film?.stands("the new page stands");
     await this.picture(tab, "tries");
+    this.address = tab.frames().find((frame) => frame.parentFrame()).url();
+  }
+
+  async tries(marks, rows) {
+    await this.opensTheTrial(marks);
     assert.ok(this.tried.length, `nothing of ${marks} is in the trial`);
     ok(`${this.name}: the trial shows ${this.tried.join(", ")}`);
     this.hasTheRows(rows, "during the trial");
-    this.address = tab.frames().find((frame) => frame.parentFrame()).url();
   }
 
   async decides(link, button, heading) {
@@ -534,16 +547,29 @@ class Person {
     await this.film.stands("the own app stands");
   }
 
+  /** Our page to make a wish shows everybody of a role an example, and that can be the very sentence of the wish. */
+  async remembersOurPages() {
+    this.saw = {};
+    const tab = await this.tab();
+    for (const address of OF_US) {
+      await goes(tab, address);
+      this.saw[address] = await tab.locator("body").innerText();
+    }
+    await tab.close();
+  }
+
   /** With the address of somebody else's app, and on every page of ours that could tell of it. */
   async getsNothingOf(other, marks) {
     const tab = await this.tab();
     const secrets = [WORDS, ...marks];
-    for (const address of [other.address, labelled("manage"), labelled("manage", "/trial/yes"), labelled("try")]) {
+    for (const address of [other.address, ...OF_US]) {
       await goes(tab, address);
       const text = await tab.locator("body").innerText();
       // No app is ever shown in a tab of its own. Whoever opens one there comes to their own.
       if (address === other.address) assert.equal(tab.url(), app);
-      for (const secret of secrets) mayNotHave(text.includes(secret), `${this.name} finds "${secret}" on ${address}`);
+      const times = (where, secret) => where.split(secret).length - 1;
+      // As often as before the wish, and no more.
+      for (const secret of secrets) mayNotHave(times(text, secret) > times(this.saw?.[address] ?? "", secret), `${this.name} finds "${secret}" on ${address}`);
     }
     await tab.close();
   }
@@ -675,7 +701,7 @@ async function strangersGetNothing(other, marks) {
 }
 
 const wishesHerself = YES === TEACHER;
-const yes = wishesHerself ? new Teacher(YES) : new Person(YES);
+const yes = YES.startsWith("teacher-") ? new Teacher(YES) : new Person(YES);
 const stays = new Person(STAYS);
 const no = NO && new Person(NO);
 /** With SHARED: the other parent, and the owner. */
@@ -693,7 +719,7 @@ const rowsFor = (who) => yes.missed ?? colleague?.writesFor(who) ?? teacher?.wri
  * The router keeps 32 views for each person, also of tabs that are closed, and the oldest is the tab that has to stay open.
  * So a new tab comes after 0, 3, 9, 21 ... seconds: ten in the longest time that a wish may take.
  */
-async function looksWhileItIsBuilt(who) {
+async function looksWhileItIsBuilt(who, orElse) {
   let [isReady, all, before, tabs, next] = [false, 0, 0, 0, 0];
   const begun = Date.now();
   const looking = async () => {
@@ -709,7 +735,7 @@ async function looksWhileItIsBuilt(who) {
       await pause(isReady ? 0 : 2_000);
     }
   };
-  await Promise.all([who.waitsForTheWish().then(() => (isReady = true)), looking()]);
+  await Promise.all([who.waitsForTheWish(READY, orElse).then((text) => (who.told = text)).then(() => (isReady = true)), looking()]);
   assert.ok(before, `${stays.name} never looked while the wish was built`);
   ok(`while it is built: ${stays.name} has the normal app, ${before} times in the tab that is still open, and in ${tabs} new ones`);
 }
@@ -742,6 +768,7 @@ async function hasItsOwn(marks, when, what) {
 
 async function goldenPath() {
   await Promise.all(everybody.map((one) => one.comes()));
+  if (WISH) return oneOfTheTen({ number: Number(WISH), yes, stays, app, folder, label: LABEL, OURS, NOT_BUILT, goes, loads, moment, ok, mayNotHave, tonight, looksWhileItIsBuilt, strangersGetNothing });
   for (const one of everybody.filter((one) => [yes, stays, no].includes(one))) await one.hasTheNormalApp([], "before");
   await moment("before");
   if (wishesHerself) await yes.setsWhatIsMissed(pupil);
@@ -781,7 +808,7 @@ async function saysNo(marks) {
 async function isStopped(who, marks) {
   await who.hasTheNormalApp(marks, "before the wish that has to be stopped");
   await who.sendsTheWish(STOPPED);
-  const told = await who.waitsForTheWish("We didn't build this wish");
+  const told = await who.waitsForTheWish(NOT_BUILT);
   const why = await moment(`stopped ${who.name}`);
   assert.ok(Object.hasOwn(WHY, why), `our AI has not stopped "${STOPPED}": the ledger's reason is "${why}"`);
   for (const said of [WHY[why], JUDGED]) assert.ok(told.includes(said), `"${said}" is not on the page: ${told}`);

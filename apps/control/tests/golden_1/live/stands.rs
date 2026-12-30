@@ -31,6 +31,7 @@ pub async fn says(server: &Server, port: u16, asked: &str) -> String {
             names.collect::<Vec<_>>().join(" ")
         }
         ["files", machine] => files(server, &MachineId::new(machine).unwrap()).await,
+        ["file", machine, path] => file(server, &MachineId::new(machine).unwrap(), path).await,
         _ => panic!("not {asked:?}"),
     }
 }
@@ -43,6 +44,13 @@ async fn things(server: &Server) -> String {
     let networks = Networks::list(fake, &all).await.unwrap().len();
     let points = Points::list(fake, &all).await.unwrap().len();
     format!("{machines} {disks} {networks} {points}")
+}
+
+/// What stands in this file of the app, as a string of JSON.
+async fn file(server: &Server, machine: &MachineId, path: &str) -> String {
+    let files = Workspace::read_all(&*server.virtax, machine).await.unwrap();
+    let file = files.iter().find(|file| file.path.as_str() == path);
+    json!(std::str::from_utf8(&file.unwrap().content).unwrap()).to_string()
 }
 
 /// Each file of the app in this machine, as `sha256sum` says it, in a list of JSON.

@@ -29,6 +29,10 @@
 # is in then-shared.sh. The answers of the AI about "Is it okay?" and the test are the kept ones of the run in KEPT_ANSWERS, because those questions are the same to
 # the letter. The code and the cards are asked anew. Its results are called shared-branch-DATE-TIME, in evidence/shared-branch/results, with all raw files in a folder of the same name.
 #
+# WISH=N is one of the ten frozen wishes of evidence/plans/wishes.md, with its own words and role (one-of-ten.sh). Its person keeps it, or is told that it was not
+# built, and both are a result. Somebody with the same role looks on. Nobody says no, and no teacher sets tasks. evidence/ten-wishes/live/all.py starts these runs
+# and has the rules for them. The results are called wish-NN-DATE-TIME, in evidence/ten-wishes/live/results, with all raw files in a folder of the same name.
+#
 # APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
 # one. A colleague adds two tasks before each look, and only the one that was ticked may be on the page. Its results are called team-app-DATE-TIME,
@@ -50,6 +54,9 @@ case $WISHER$UPDATE in parent-1 | parent-1yes | teacher-1yes) ;; *) echo "WISHER
 SHARED=${SHARED:-}
 case $SHARED in '' | yes) ;; *) echo "SHARED is yes or not set" >&2; exit 2 ;; esac
 [ -z "$SHARED" ] || [ "${APP:-class-app}$UPDATE" = class-app ] || { echo "SHARED is only for the class app, and without UPDATE" >&2; exit 2; }
+WISH=${WISH:-}
+case $WISH in '' | [1-9] | 10) ;; *) echo "WISH is a number from 1 to 10 or not set" >&2; exit 2 ;; esac
+[ -z "$WISH" ] || [ "${APP:-class-app}$UPDATE$SHARED${FILM:-}${WIDGET:-}${WORDS:-}" = class-app ] || { echo "WISH goes with none of the other settings" >&2; exit 2; }
 NAME=golden-1
 if [ "$WISHER" = teacher-1 ]; then
     NAME=film
@@ -70,6 +77,13 @@ if [ -n "$SHARED" ]; then
     REFUSER='' JOINS=parent-2 OTHER_ROLES='teacher-1 pupil-3' NO_VIRTAX=''
     RESULTS=evidence/shared-branch/results
     ANEW='wish-code wish-cards' # the other two answers are kept ones
+fi
+if [ -n "$WISH" ]; then
+    . "$HERE/one-of-ten.sh"
+    who_asks
+    NAME=$(printf 'wish-%02d' "$WISH")
+    REFUSER='' HELPS=(WISH="$WISH")
+    RESULTS=evidence/ten-wishes/live/results
 fi
 KEPT_ANSWERS=$HERE/results/golden-1-2026-12-28-175758/answers # of the fifth run
 case $APP in
@@ -116,6 +130,9 @@ DATA=127.0.0.1:18110
 # The wishes get the name of the output, or nobody finds the two together.
 stamp=${KEPT_OUTPUT##*/"$NAME"-}
 stamp=${stamp%.txt}
+# Whatever a run without a SHARED or a WISH leaves goes to KEEP only.
+OUT=$ROOT/$RESULTS/$NAME-$stamp
+[ -z "$WISH" ] || mkdir "$OUT"
 
 work=$(mktemp -d)
 account='' kept='' events='' is_up=''
@@ -170,8 +187,8 @@ clean() {
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     [ -z "$UPDATE" ] || [ -z "$installs" ] || keep_the_raw "$ROOT/$RESULTS/$NAME-$stamp" || { say "not all raw files could be stored"; code=1; }
     # With or without KEEP, and also when it is red: what the README says of this run needs them.
-    if [ -n "$SHARED" ] && [ -n "$installs" ]; then
-        { mkdir "$ROOT/$RESULTS/$NAME-$stamp" && raw_to "$ROOT/$RESULTS/$NAME-$stamp"; } || { say "not all raw files could be stored"; code=1; }
+    if [ -n "${WISH:-}" ] || { [ -n "$SHARED" ] && [ -n "$installs" ]; }; then
+        { mkdir -p "$ROOT/$RESULTS/$NAME-$stamp" && raw_to "$ROOT/$RESULTS/$NAME-$stamp"; } || { say "not all raw files could be stored"; code=1; }
     fi
     keep "$code" || { say "not everything could be kept"; code=1; }
     # One that was just starting can be back for a moment after the stop, so there is a second try.
@@ -197,6 +214,7 @@ use_our_vm
 nobody_uses_the_vm
 load "at the start"
 echo "            the app: $APP"
+[ -z "$WISH" ] || echo "            wish $WISH of evidence/plans/wishes.md, and the program that asks the AI: claude $(claude --version)"
 
 part "build, the images, the doorman, and the first start of control"
 # On its own and before the programs, for the reason that stands at build_control.
@@ -246,9 +264,10 @@ database=$(live_database)
 
 people_here='three people'
 [ -n "$REFUSER" ] || people_here='two people, and a pupil who hands in' # evidence/site/fill.py reads this line
+[ -z "$WISH" ] || people_here="two people, both a $ROLE"
 [ -z "$SHARED" ] || people_here='two parents, a teacher, a pupil and the owner'
 part "$people_here, and the wish \"$WORDS\""
-[ "$APP" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
+[ "$APP$WISH" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
 [ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that our AI has to stop: \"$STOPPED\""
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
@@ -258,6 +277,8 @@ FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhos
 hear_the_people
 
 part "the AI, and what is kept"
+# Nothing of it can be asked about a wish that was not built.
+if [ -n "${WISH:-}" ] && [ "$(jq -r .outcome "$OUT/outcome.json")" != kept ]; then PROMPTS=wish-okay AUTHOR=''; fi
 echo "            the questions, in micro-dollars at list prices (nobody paid them):"
 sed 's/^/            /' "$work/ai/spent.jsonl"
 # The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
@@ -272,10 +293,10 @@ look
 jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
-red_then_green "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
-the_owners_checks_ran "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+red_then_green "$work/live.ledger" ${AUTHOR:+"$AUTHOR"} ${REFUSER:+"$REFUSER"}
+the_owners_checks_ran "$work/live.ledger" ${AUTHOR:+"$AUTHOR"} ${REFUSER:+"$REFUSER"}
 [ -z "$STOPPED" ] || nothing_was_built_for "$work/live.ledger" "$STAYS" "$work/ai/spent.jsonl"
-[ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+[ "$APP" != class-app ] || the_cards_came "$work/live.ledger" ${AUTHOR:+"$AUTHOR"} ${REFUSER:+"$REFUSER"}
 [ -z "${SHARED:-}" ] || shared_at_the_end "$work/live.ledger"
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
