@@ -5,28 +5,38 @@
   "speed": 0.9,
   "gap": 0.45,
   "pause": 0.3,
-  "lead": 0.4,
-  "tail": 0.7,
-  "longest": 178,
+  "lead": 0.3,
+  "tail": 0.5,
+  "longest": 175,
   "signs_a_second": 17,
   "sfx": {"impact": {"file": "impact.mp3", "length": 2.12, "peak": 0.073, "volume": 0.4}, "whoosh": {"file": "whoosh.mp3", "length": 0.57, "peak": 0.161, "volume": 0.16}, "click": {"file": "click.mp3", "length": 0.37, "peak": 0.051, "volume": 0.3}, "pop": {"file": "pop.mp3", "length": 0.72, "peak": 0.119, "volume": 0.22}},
   "scenes": [
     {
+      "id": "intro",
+      "length": 15.0,
+      "lines": [
+        {"id": "i1", "at": 0.4, "sub": "Everybody gets the same app."},
+        {"id": "i2", "at": 2.6, "sub": "But what if you miss something in it?"},
+        {"id": "i3", "at": 4.8, "sub": "With Wishtree, you say it in one sentence, | and get your own version."},
+        {"id": "i4", "at": 10.65, "sub": "It still gets the updates."},
+        {"id": "i5", "at": 12.45, "say": "Built on Virtax, for its hackathon.", "sub": "Built on virtax, for its hackathon."}
+      ]
+    },
+    {
       "id": "app",
-      "length": 11,
-      "take": "the wish in the panel: film-2026-12-28-203254.mp4, three pieces: from second 0, 5.6 s; from 77.49, 2.15 s; from 83.71, 3.25 s. In them: Send 4.89 s into the shot, Try it 5.8, her new page 7.3, Keep it 8.0, her own app 9.6",
+      "length": 12.2,
+      "take": "the wish in the panel: film-2026-12-28-203254.mp4, three pieces: from second 0, 5.6 s; from 77.49, 3.15 s; from 83.71, 3.45 s. In them: Send 4.89 s into the shot, Try it 5.8, her new page 7.3, Keep it 9.0, her own app 10.6",
       "lines": [
         {"id": "a1", "say": "This is a school's app, and Mira is a teacher.", "sub": "This is a school’s app, and Mira is a teacher."},
         {"id": "a2", "sub": "She writes one wish, in one sentence."},
-        {"id": "a3", "sub": "Then her app has that page."},
-        {"id": "a4", "at": 8.5, "sub": "Only hers. This is Wishtree."}
+        {"id": "a3", "at": 9.1, "sub": "Then her app has that page."},
+        {"id": "a4", "at": 10.95, "sub": "Only hers."}
       ]
     },
     {
       "id": "twig",
       "lines": [
-        {"id": "t1", "sub": "This tree is the normal app, which everybody uses."},
-        {"id": "t2", "sub": "Her wish grows out of it as a thin twig."},
+        {"id": "t2", "sub": "Her wish grows out of the tree as a thin twig."},
         {"id": "t3", "sub": "An AI writes the change, and nobody reads its code."},
         {"id": "t4", "say": "So every version runs locked in, in a virtual machine of its own, with Virtax.", "sub": "So every version runs locked in, | in a virtual machine of its own, with virtax."},
         {"id": "t5", "say": "Virtax runs whole virtual machines, and can copy one while it runs.", "sub": "virtax runs whole virtual machines, | and can copy one while it runs."}
@@ -35,17 +45,16 @@
     {
       "id": "wish",
       "lines": [
-        {"id": "w1", "phase": "Ask", "sub": "She asks, and her sentence goes to our server."},
-        {"id": "o1", "if": {"okay": true}, "phase": "Checking your wish", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
-        {"id": "w2", "phase": "The test first", "gap": 1.0, "sub": "The test comes first: an AI turns her words into a test."},
+        {"id": "w1", "phase": "Ask", "sub": "Her sentence goes to our server."},
+        {"id": "o1", "if": {"okay": true}, "phase": "Checking your wish", "gap": 0.5, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
+        {"id": "w2", "phase": "The test first", "gap": 0.45, "sub": "The test comes first: an AI turns her words into a test."},
         {"id": "w3", "gap": 0.8, "sub": "It has to fail on the normal app, or it proves nothing."},
-        {"id": "w4", "phase": "Build", "gap": 1.0, "sub": "Then the AI builds the change."},
+        {"id": "w4", "phase": "Build", "gap": 0.45, "sub": "Then the AI builds the change."},
         {"id": "w5", "gap": 0.8, "say": "It isn't told what the test expects.", "sub": "It isn’t told what the test expects."},
         {"id": "w6", "sub": "Its virtual machine has no internet, | and no way to the database."},
         {"id": "w7", "sub": "Data comes through one door: only what Mira may see."},
-        {"id": "w8", "phase": "Try", "gap": 2.2, "sub": "She tries her own copy, with her real data."},
-        {"id": "w9", "gap": 0.8, "sub": "A no leaves nothing behind."},
-        {"id": "w10", "phase": "Keep", "gap": 1.0, "sub": "She keeps it: her yes changes her app only."}
+        {"id": "w8", "phase": "Try", "gap": 1.3, "sub": "She tries her own copy, with her real data."},
+        {"id": "w10", "phase": "Keep", "gap": 0.45, "sub": "She keeps it: her yes changes her app only."}
       ]
     },
     {
@@ -54,28 +63,28 @@
         {"id": "b1", "sub": "The twig is now a branch of her own."},
         {"id": "b2", "if": {"shared": "next"}, "sub": "Next, others can use her branch. That is not open yet."},
         {"id": "b2r", "if": {"shared": "real"}, "sub": "Others can use her branch too, | each in a machine of their own."},
-        {"id": "b3", "gap": 0.9, "sub": "Then the app gets an update."}
+        {"id": "b3", "gap": 0.5, "sub": "Then the app gets an update."}
       ]
     },
     {
       "id": "update",
       "lines": [
         {"id": "u1", "say": "Virtax takes a copy of the running database, with its memory.", "phase": "Copy", "sub": "virtax takes a copy of the running database, with its memory."},
-        {"id": "u2", "phase": "Move", "gap": 1.0, "sub": "Her wish moves to the new app."},
+        {"id": "u2", "phase": "Move", "gap": 0.45, "sub": "Her wish moves to the new app."},
         {"id": "u3", "gap": 0.8, "sub": "Put together with the new app, it broke a page, | and its own test caught that."},
         {"id": "u4", "sub": "So the AI wrote it again."},
-        {"id": "u5", "phase": "Compare", "gap": 1.0, "sub": "We compare the old app and the new, | with her wish and without it."},
-        {"id": "u6", "phase": "Decide", "gap": 1.0, "sub": "Her page looks different now."},
+        {"id": "u5", "phase": "Compare", "gap": 0.45, "sub": "We compare the old app and the new, | with her wish and without it."},
+        {"id": "u6", "phase": "Decide", "gap": 0.45, "sub": "Her page looks different now."},
         {"id": "u7", "gap": 0.8, "sub": "The owner sees both pages and decides: yes."}
       ]
     },
     {
       "id": "switch",
-      "length": 17.8,
-      "take": "the update: run.9O1n77/takes/update.mp4 from second 295.1, 17.8 s in one piece",
+      "length": 14.4,
+      "take": "the update: run.9O1n77/takes/update.mp4 from second 298.5, 14.4 s in one piece",
       "lines": [
         {"id": "x1", "phase": "Switch", "sub": "Then the switch: everybody moves at one moment, or nobody."},
-        {"id": "x2", "at": 10.5, "sub": "Mira has the new app, with her wish."},
+        {"id": "x2", "at": 7.1, "sub": "Mira has the new app, with her wish."},
         {"id": "x3", "sub": "One parent keeps the old version: | the test for that wish failed."}
       ]
     },
@@ -107,7 +116,7 @@
     },
     {
       "id": "package",
-      "length": 5.1,
+      "length": 4.7,
       "lines": [
         {"id": "p1", "sub": "Another app comes as a package, through the same phases."}
       ]
@@ -123,7 +132,7 @@
     },
     {
       "id": "end",
-      "length": 5.2,
+      "length": 5.0,
       "lines": [
         {"id": "z1", "sub": "The raw results are in the repository."},
         {"id": "z2", "sub": "Failed runs, too."}
