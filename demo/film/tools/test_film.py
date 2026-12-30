@@ -540,16 +540,15 @@ class TheNumbers(unittest.TestCase):
         ((runs, day),) = re.findall(
             rf'the phase "{re.escape(name)}": in (\w+) runs on virtax, (\d+) December 2026, one of them the first shot’s take ·', self.scene("wish")
         )
-        # a stored run on virtax in which the AI was asked whether the wish is okay, and that passed
+        # a stored run on virtax, on the day that the line names, in which the AI was asked whether the wish is okay, and that passed
         asked = [
             path
-            for path in sorted((self.root / "evidence").rglob("*.txt"))
+            for path in sorted((self.root / "evidence").rglob(f"*-2026-12-{day}-*.txt"))
             if '"prompt":"wish-okay"' in (said := path.read_text(encoding="utf-8")) and re.search(r"^virtax:", said, re.M)
         ]
         self.assertEqual(len(asked), in_words[runs])
         for path in asked:
             with self.subTest(path.name):
-                self.assertIn(f"-2026-12-{day}-", path.name)
                 said = path.read_text(encoding="utf-8")
                 self.assertTrue(said.endswith("\nended with: 0\n"))
                 # the script's own count and the one of the people in Chromium, which it prints apart
