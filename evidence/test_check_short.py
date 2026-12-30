@@ -7,7 +7,7 @@ import unittest
 
 from test_check_beside import in_a_ledger, red
 from test_check_readme import (
-    IN_THE_PAUSE, LINE, LONG, NOT_PLANTED, NUMBER, OUTSIDE, PLANTED, RESULTS_FILE, SHORT, SECOND_JUDGE, a_sentence, a_save_less_at_the_end, check_both, did_not_pass, faults, forget, now_says, once, other, read, right_wishes, side_by_side, with_json,
+    CHANGES, IN_THE_PAUSE, LINE, LONG, NOT_PLANTED, NUMBER, OUTSIDE, PLANTED, RESULTS_FILE, SHORT, SECOND_JUDGE, a_sentence, a_save_less_at_the_end, check_both, did_not_pass, faults, forget, now_says, once, other, read, right_wishes, side_by_side, with_json,
 )
 
 SHORT_FILE = "README.md"
@@ -139,7 +139,8 @@ class TheShortTable(unittest.TestCase):
         """One more stored run, and what docs/RESULTS.md says of it doesn't matter here."""
         a_way = read("evidence/golden-1/results/golden-1-2026-12-28-175758.txt").replace("\nended with: 0\n", "\nended with: 1\n")
         for files, row in (({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": a_way}, "A wish,"),
-                           (with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), "Ten wishes through our own builder")):
+                           (with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), "Ten wishes through our own builder"),
+                           (CHANGES["a wish less on virtax"][1](), "Ten wishes on virtax"), (CHANGES["a check on virtax was red"][1](), "Ten wishes on virtax")):
             with self.subTest(row):
                 code, said = check_both(files)
                 self.assertEqual(code, 1, said)
