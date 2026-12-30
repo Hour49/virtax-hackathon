@@ -6,6 +6,9 @@ every line.** Wish 6 was refused, as the product does for now with wishes about 
 The first judge counts 33 lines and 3 wishes (4, 5 and 7), the second 30 and 2 (4 and 5). They give the same answer for 37 lines.
 [Where the two differ](second-judge/README.md). **The table and the numbers below are the first judge's.**
 
+**On 30 December 2026 the same ten ran on virtax, one run each: nine were built, tried and kept, and wish 6 was not built.** If they are right is not judged
+yet. [The section below](#the-same-ten-on-virtax-30-december-2026) says what that shows. The rest of this page is about 24 December, in containers.
+
 These are the ten frozen [wishes](../plans/wishes.md) of [first test 2](../first-test-2/RESULT.md), built on release 1 by the wish builder of
 the product (`crates/wishes`) through `claude -p`. Each ran once. None was repeated.
 
@@ -31,6 +34,20 @@ Together: 19 questions, 437 seconds one after the other, $3.18 at list price. Th
   blocks" means that it still passes without one block of the change, so it wouldn't notice if that one were missing. With one block there is
   nothing to try.
 - **A passed check is not a right wish.** All nine checks passed, and six of these wishes have a line that is wrong.
+
+## The same ten on virtax, 30 December 2026
+
+Each wish went the whole way of the product, with a real AI: the words were sent, the server built and tested the change, and it was tried in a machine of its own and kept.
+Test programs in Chromium were the people. [The table of the runs](live/TABLE.md) is made from the raw files, and [what we expected](live/EXPECTED.md) was written before the first run.
+
+- **9 of 10 came out and were kept,** 6 of 7 among wishes 4 to 10. The AI called wish 6 okay, and then it was refused as before, because it changes only the looks.
+- **One run for each wish, and none was repeated.** Each of the nine came out at the first try. No check of a run was red.
+- Somebody with the same role looked at their own app before, during and after it, and it stayed the normal one.
+- 38 questions, $4.62 at list prices. Nobody paid that.
+- **If the nine are right is not judged yet,** so nobody can say that this result is better or worse than the one of 24 December. The prompts for the test and the code are the same.
+- The table says where a program saw a change. For wish 5 it doesn't name the home page, though the wish changed that file too: the comparison leaves out the line with the school's
+  time, and that is the line that changed there.
+- None of these versions met an update.
 
 ## The seven lines that are wrong
 
@@ -79,7 +96,7 @@ There, the builds that were judged on release 1 had 35 of 45 lines right, 32 of 
 ## What this doesn't show
 
 - One run for each wish, one app, one model. We don't know how a second run would differ, and nine of nine is no rate for other wishes.
-- **virtax isn't in it.** The machines, points and forks, the database, the ledger of the wishes and the clock were fakes, and the PHP of the class app
+- **virtax wasn't in it on 24 December.** The machines, points and forks, the database, the ledger of the wishes and the clock were fakes, and the PHP of the class app
   ran in one container without a way out. Real were the AI, the builder, the check runner, the visits, the access check and the data endpoint.
 - The seconds are from a desktop on which about ten other agents worked. They are the time of the whole wish, nearly all of it waiting for the AI.
 - On a subscription nobody paid the list price. Claude Code computes it.

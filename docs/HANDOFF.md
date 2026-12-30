@@ -1,6 +1,6 @@
 # HANDOFF
 
-Replace this file, don't append to it. At most 60 lines. **State: 28 December 2026, night.** What happened before is in git, each run is in `evidence/`, each limit in [KNOWN.md](KNOWN.md). If a count here and one in the README differ, the README is right.
+Replace this file, don't append to it. At most 60 lines. **State: 28 December 2026, night, and the ten wishes on virtax of 30 December.** What happened before is in git, each run is in `evidence/`, each limit in [KNOWN.md](KNOWN.md). If a count here and one in the README differ, the README is right.
 
 ## State
 
@@ -18,7 +18,8 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | Our own server, killed in its switch | virtax, no AI: three runs passed, with 34, 35 and 48 checks. The newest has today's switch with twelve steps | We chose the moments and helped the kills to hit. The saves were counted after each restart: 93, 132 and 204 in all, never added up. Never "at any moment", never "during the snapshot" |
 | 31 attack scenes | 26 stopped, and we show by what. 3 were stopped or not tried, and we can't show by what. 2 still work | 15 ran on virtax, 15 without it, and one was not tried in these runs. It was on virtax, in `evidence/doorman`, and was stopped |
 | First update test, ten wishes | Containers: 6 of 10 survived | The target was 9, and "survived" doesn't mean right |
-| Ten wishes, our own builder | Containers: 9 of 10 came out | Only 2 or 3 of the ten were right in every line |
+| Ten wishes on virtax | virtax, real AI, 30 December: 9 of 10 built, tried and kept, wish 6 not built. One run each, none repeated | If they are right is not judged yet. Our own ten sentences, known before. Counted apart from the 5 above |
+| The same ten, our own builder, 24 December | Containers: 9 of 10 came out | Only 2 or 3 of the ten were right in every line |
 | Planted faults | Containers: 19 of 20 noticed (17 before a rule that we wrote afterwards) | 7 of 20 harmless changes stopped by mistake, a person is asked about 12 more, and only 18 of 20 faulty versions are stopped |
 | Four people's machines sleep and wake | virtax, one run: each came back to their wish and the last save | It saved little memory (365 MiB, asleep 322, 402 when all were back) and took storage |
 | A shared branch (spec 13), school app | virtax, 28 December: one run, passed, 82 checks (62 of the script, 20 in Chromium). One person joined, in a machine of their own | Once, one wish, one who joined. Test programs, the owner's yes too: nobody judged the code. Two of the AI's answers were kept ones. "At most five" and an update of a shared branch: tested offline only. A harmful change that is shared: not tried at all. Never "shared machine" |
