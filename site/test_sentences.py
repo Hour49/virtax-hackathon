@@ -29,7 +29,7 @@ def ok(words):
 
 
 SENTENCES = {
-    # The page of the film. Its words were read by vx-read with the film; here they are held against the results.
+    # The page of the film. Another AI agent read its words with the film; here they are held against the results.
     "Wishtree in three minutes: what a person sees, and what runs behind it.": [("site/film.json", r'"seconds": 17\d\.')],
     "Wishtree: apps that become yours": [("README.md", r"Wishtree: apps that become yours")],
     "Wishtree is our entry for the virtax holiday hackathon. A person asks for a change to an app in plain words, an AI writes their own version of it, and each version runs in a virtual machine of its own on virtax. When the app itself gets a new release, every version meets it on forks of a snapshot of the running database, and nobody is switched to a version that failed its tests.": [("README.md", r"^For the hackathon of \[virtax\]"), ("docs/RESULTS.md", r"of the running database with its memory\. A \*fork\* is a new machine that goes on from there"), ("docs/RESULTS.md", r"Each person gets the new version, the old one if it \[passes our checks on a copy\]\([^)]*\) with the new data, or the normal app")],
