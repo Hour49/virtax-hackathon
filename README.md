@@ -22,7 +22,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ## What it does
 
 1. **Ask.** Mira, a teacher, writes one sentence: "Show me who has missed two deadlines in a row."
-2. **Build.** An AI writes a test first, and then the change, in a virtual machine of its own. The test has to fail without the wish and pass with it.
+2. **Build.** An AI writes a test first, and then the change. The change is tried in a virtual machine of its own, on invented data: the test has to fail without the wish and pass with it.
 3. **Try and keep.** Mira tries it on a copy, and says yes or no. A yes changes Mira's app only.
 4. **Get the updates.** When the app is updated, each wish is moved to the new app and tried on a copy of the running database. If one doesn't come along, its person keeps the old version if that passes our checks, or gets the normal app.
 
@@ -38,7 +38,7 @@ virtax can take a snapshot of a running machine with its memory. A *fork* is a n
 - **An update is tried first** on forks of the running database. Then everybody moves at one moment, or nobody does.
 - **AI-written code counts as hostile.** Nobody reads it, so its machine has no key, no internet and no database connection.
 - **Data comes through one door.** Our doorman asks virtax which machine is calling, and a signed pass says for which person.
-- **Idle machines sleep** and wake when their person comes back. That ran once, with four people's machines.
+- **Idle machines sleep** and wake when their person comes back. That ran once, with the machines of four people (test programs), and it saved little memory.
 
 [How we use each part, with the code](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
 
@@ -48,15 +48,15 @@ Test programs played the people in all of these.
 
 | | Where | Result |
 |---|---|---|
-| **A wish,** from the sentence to the yes, with a real AI | virtax | [Passed in five of five runs](evidence/golden-1/README.md), with two sentences |
+| **A wish,** from the sentence to the yes, with a real AI | virtax, the school app | [Passed in five of five runs](evidence/golden-1/README.md), with two sentences |
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
-| **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md): each answered save is there once |
+| **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md), at moments that we chose: each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
 | **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line |
 | **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
 
-- **The update:** in the six passes three of the four wishes came along. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
+- **The update:** in the six passes three of the four wishes came along, and we knew before how each would end. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
 - **The attacks:** 15 on virtax, 15 without it, one not tried in these runs. 3 were stopped or not tried, and we can't show by what.
 
 [The whole table, with the raw files and what each run can't show](docs/RESULTS.md#what-ran-and-what-didnt-pass)
@@ -67,6 +67,7 @@ Test programs played the people in all of these.
 - Two attacks still work: two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click.
 - A version may do what its person may, so a bad one can save something in their name.
 - A passed test shows that the app does what the AI understood, not what the person meant.
+- 7 of 20 harmless changes were stopped by mistake when we tested our comparison, and a person is asked about 12 more.
 - Updates still fail sometimes. In the last run that failed, one page was an error page, and why is not proven.
 - A power cut of the server can take back saves we had answered.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
