@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
+    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, LONG, RESULTS_FILE, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, of_results, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -98,7 +98,7 @@ def the_run_after_them_left_a_wish_behind():
 
 def the_command():
     """The commands with which the README takes one save out, as a stranger types them."""
-    [block] = [block for block in re.findall(r"(?s)```bash\n(.*?)```", README) if "evidence/history/check.py" in block]
+    [block] = [block for block in re.findall(r"(?s)```bash\n(.*?)```", LONG) if "evidence/history/check.py" in block]
     return re.sub(r"(?m)^   ", "", block)
 
 
@@ -299,7 +299,7 @@ class OutsideOfTheTable(unittest.TestCase):
         """A wrong number about it was green once: only the table was read."""
         for group in (1, 2):
             with self.subTest(group=group):
-                code, said = check({"README.md": another_number(README, r"each further one (\d+) MiB and not (\d+)", group)})
+                code, said = check({RESULTS_FILE: another_number(LONG, r"each further one (\d+) MiB and not (\d+)", group)})
                 self.assertEqual((code, len(red(said, OUTSIDE))), (1, 1), said)
 
     def test_each_number_that_it_counts_turns_it_red(self):
@@ -308,62 +308,62 @@ class OutsideOfTheTable(unittest.TestCase):
         counted = sorted(line[2].lower() for line in lines(said, OUTSIDE))
         self.assertGreater(len(counted), 15, said)
         begin, end = table()
-        without = README[:begin] + " " * (end - begin) + README[end:]
+        without = LONG[:begin] + " " * (end - begin) + LONG[end:]
         for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+|\([1-4]\)"):  # The last ones are the marks of the picture.
             without = re.sub(hide, lambda found: " " * len(found[0]), without)
-        self.assertEqual(len(without), len(README))
+        self.assertEqual(len(without), len(LONG))
         # The longest first: "1,428" is not a 1.
         places = [found.span() for found in re.finditer(rf"\b(?:{'|'.join(map(re.escape, sorted(set(counted), key=len, reverse=True)))})\b", without, re.I)]
 
         def changed(place):
-            return check({"README.md": README[: place[0]] + other(README[slice(*place)]) + README[place[1] :]})
+            return check({RESULTS_FILE: LONG[: place[0]] + other(LONG[slice(*place)]) + LONG[place[1] :]})
 
         turned = []
         for (begin, end), (_, said) in side_by_side(changed, places):
-            with self.subTest(number=README[begin - 30 : end + 20]):
+            with self.subTest(number=LONG[begin - 30 : end + 20]):
                 found = [line[2] for line in red(said, OUTSIDE)]
                 if "-" in found:  # A word like "one" that belongs to a sentence that the command knows: then the sentence is gone, and that is red too.
                     continue
-                self.assertIn(found, ([], [other(README[begin:end])]), said)
-                turned += [README[begin:end].lower()] * len(found)
+                self.assertIn(found, ([], [other(LONG[begin:end])]), said)
+                turned += [LONG[begin:end].lower()] * len(found)
         self.assertEqual(sorted(turned), counted)
 
     def test_a_new_number_that_nobody_counts_is_red(self):
         for words, number in (("It took 77 tries.", "77"), ("Over 1,234 people liked it.", "1,234")):
-            code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
+            code, said = check({RESULTS_FILE: LONG.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
             self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, [number]), said)
 
     def test_a_number_is_found_however_it_is_written(self):
         begin, end = table()
         for words in ("It needs 77MiB.", "It is 77x faster.", "It took _77 tries_.", "It took __77__ tries.", "The other judge found more (77)."):
             with self.subTest(words):
-                code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
+                code, said = check({RESULTS_FILE: LONG.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
                 self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, ["77"]), said)
-        code, said = check({"README.md": README[:end].rstrip("\n") + "\nIt took 77 tries.\n" + README[end:]})
+        code, said = check({RESULTS_FILE: LONG[:end].rstrip("\n") + "\nIt took 77 tries.\n" + LONG[end:]})
         self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, ["77"]), said)
 
     def test_the_help_text_says_that_a_result_in_words_is_never_red(self):
         """This limit stays. If somebody closes it, the help text has to change too."""
-        code, said = check({"README.md": README.replace("\n## What was hard\n", "\nNine of ten wishes survived the update.\n\n## What was hard\n", 1)})
+        code, said = check({RESULTS_FILE: LONG.replace("\n## What was hard\n", "\nNine of ten wishes survived the update.\n\n## What was hard\n", 1)})
         self.assertEqual((code, red(said, OUTSIDE)), (0, []), said)
         told = subprocess.run([COMMAND, "--help"], capture_output=True, text=True, timeout=60, check=True).stdout
         self.assertIn("A new sentence with a result in words is never red", " ".join(told.split()))
 
     def test_a_day_a_version_and_a_command_are_no_such_numbers(self):
         words = "On 24 December 2026, release 2 ran on Debian 13 with 4 processors (`sleep 99`), under Apache-2.0.\n\n```bash\nsleep 88\n```\n<!-- 77 -->\n"
-        code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n## What was hard\n", 1)})
+        code, said = check({RESULTS_FILE: LONG.replace("\n## What was hard\n", f"\n{words}\n## What was hard\n", 1)})
         self.assertEqual((code, red(said, OUTSIDE)), (0, []), said)
 
     def test_a_link_to_an_older_run_at_the_top_is_red(self):
         """The numbers beside it can be the same in two runs."""
         link = f"came along]({last_update_that_passed()})"
-        code, said = check({"README.md": the_same(README, link) and README.replace(link, "came along](evidence/golden-2/results/golden-2-2026-12-24-232151.txt)")})
+        code, said = check({RESULTS_FILE: the_same(LONG, link) and LONG.replace(link, "came along](evidence/golden-2/results/golden-2-2026-12-24-232151.txt)")})
         self.assertEqual(code, 1, said)
         self.assertIn("the result at the top links to", " ".join(line[4] for line in red(said, OUTSIDE)), said)
 
     def test_the_command_that_hides_one_save_does_what_the_readme_says(self):
         done = subprocess.run(["bash", "-c", the_command()], capture_output=True, text=True, timeout=60, cwd=ROOT)
-        [said] = re.findall(r"It prints `(WRONG [^`]+)`", " ".join(README.split()))
+        [said] = re.findall(r"It prints `(WRONG [^`]+)`", " ".join(LONG.split()))
         self.assertEqual((done.returncode, done.stderr), (1, ""), done.stdout)
         self.assertEqual([line[: len(said)] for line in done.stdout.splitlines() if line.startswith("WRONG")], [said], done.stdout)
         without = re.sub(r"<\(sed '[^']*' (\S+)\)", r"\1", the_command())
@@ -374,13 +374,13 @@ class OutsideOfTheTable(unittest.TestCase):
     def test_the_command_is_about_the_last_update(self):
         """The numbers beside it are those of the last one."""
         run = f"run={str(last_update_that_passed()).removesuffix('.txt')}\n"
-        code, said = check({"README.md": the_same(README, run) and README.replace(run, f"run={EARLIER_UPDATE.removesuffix('.txt')}\n")})
+        code, said = check({RESULTS_FILE: the_same(LONG, run) and LONG.replace(run, f"run={EARLIER_UPDATE.removesuffix('.txt')}\n")})
         self.assertEqual(code, 1, said)
         self.assertIn("is not about the newest run that passed", " ".join(line[4] for line in red(said, OUTSIDE)), said)
 
     def test_a_sentence_that_is_gone_is_red(self):
         """Otherwise a number with new words around it would be read by nobody."""
-        code, said = check({"README.md": re.sub(r"(MiB) and not", r"\1 against", README, count=1)})
+        code, said = check({RESULTS_FILE: re.sub(r"(MiB) and not", r"\1 against", LONG, count=1)})
         self.assertEqual(code, 1, said)
         self.assertTrue(red(said, OUTSIDE), said)
 
@@ -451,14 +451,14 @@ def before_the_newest_pass():
     """The repository as it was when this page was online: without the run of 28 December, and with what the README said then. Since that run
     fill.py writes no page any more, because its numbers are those of "the last run that passed"."""
     results, new = "evidence/golden-2/results", "golden-2-2026-12-28-150806"
-    then = README
+    then = LONG
     for old, was in ((f"[4 of 4 came along]({results}/{new}.txt), and each of 31 confirmed", f"[3 of 4 came along]({update()}.txt), and each of 32 confirmed"),
                      (f"run={results}/{new}\n", f"run={update()}\n"), ("one of the 31 saves 1,493 times, 276 of them", "one of the 32 saves 1,614 times, 283 of them"),
                      ("The run after them failed too: all four", "The newest run failed too: all four"), (NEWEST_APART, ""),
                      (f" After release 2 had named its new label, the update passed on 28 December: [all 48 checks]({results}/{new}.txt) were ok, "
                       "all 4 wishes came along, and each of 31 confirmed saves was there once.", "")):
         then = the_same(then, old) and then.replace(old, was)
-    return {"README.md": then} | {f"{results}/{path.name}": None for path in (ROOT / results).glob(f"{new}*")}
+    return {RESULTS_FILE: then} | {f"{results}/{path.name}": None for path in (ROOT / results).glob(f"{new}*")}
 
 
 def build(changes=None):
@@ -494,7 +494,7 @@ def check_page(page, changes=None):
         done = subprocess.run([COMMAND, "--root", root, "--page", file], capture_output=True, text=True, timeout=60, cwd="/")
     if "Traceback" in done.stderr or done.returncode == 2:
         raise AssertionError(done.stderr)
-    return done.returncode, done.stdout
+    return of_results((done.returncode, done.stdout))
 
 
 class TheBuiltPage(unittest.TestCase):
@@ -556,13 +556,14 @@ class TheBuiltPage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = tree(folder, before_the_newest_pass())
             done = subprocess.run([COMMAND, "--root", root, "--page", "-"], input=built(), capture_output=True, text=True, timeout=60, cwd="/")
-        self.assertEqual((done.returncode, red(done.stdout, BUILT)), (0, []), done.stdout + done.stderr)
+        code, said = of_results((done.returncode, done.stdout))
+        self.assertEqual((code, red(said, BUILT)), (0, []), said + done.stderr)
 
     def test_a_pipe_on_windows_is_read_as_utf_8_too(self):
         """Python reads a pipe there in the old encoding of the system. Then the quotation marks of the page are other signs."""
         with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(built().encode()), encoding="cp1252")):
             with tempfile.TemporaryDirectory() as folder:
-                code, said = call("--root", str(tree(folder, before_the_newest_pass())), "--page", "-")
+                code, said = of_results(call("--root", str(tree(folder, before_the_newest_pass())), "--page", "-"))
         self.assertEqual((code, red(said, BUILT)), (0, []), said)
 
     def test_no_page_and_an_empty_one_are_red(self):
