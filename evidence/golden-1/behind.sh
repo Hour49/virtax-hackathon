@@ -140,6 +140,7 @@ hear_the_people() { # until they are done
             cat "$work/checks.said"
             # They ran in this shell, so they are counted.
             echo "            only the wish has: $(<"$work/marks")"
+            [ -z "${WISH:-}" ] || is_ready_to_try
             cat "$work/marks" >&"$to" ;;
         "@ tried "*) is_tried "${line##* }"; echo >&"$to" ;;
         "@ yes "*) said_yes "${line##* }"; echo >&"$to" ;;
@@ -151,6 +152,12 @@ hear_the_people() { # until they are done
         # Only with UPDATE (then-update.sh).
         "@ update") the_update; echo >&"$to" ;;
         "@ saw "*) after_the_update "${line#@ saw }"; echo >&"$to" ;;
+        # Only with WISH (one-of-ten.sh).
+        "@ opened "*) look; keeps_the_files "${line##* }"; echo >&"$to" ;;
+        "@ not-built "*) line=${line#@ not-built }
+            is_not_built "${line%% *}" "${line#* }"; echo >&"$to" ;;
+        "@ kept "*) line=${line#@ kept }
+            is_kept "${line%% *}" "${line#* }"; echo >&"$to" ;;
         # Only with SHARED (then-shared.sh): the moment, a blank, and JSON.
         "@ shared "*) line=${line#@ shared }
             at_shared "${line%% *}" "${line#* }"

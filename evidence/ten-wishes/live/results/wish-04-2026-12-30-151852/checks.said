@@ -1,0 +1,10 @@
+    ok  pupil-1 still uses the main app, and tries exactly their wish: wanted and got 'main 4f71d94ced2499a342c1be0ddea2d6ba'
+    ok  nobody else's row has changed: wanted and got 'parent-1 main -
+parent-2 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'

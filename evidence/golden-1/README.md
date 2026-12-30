@@ -29,6 +29,21 @@ All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, be
 
 **It has run on virtax once, and passed,** on 28 December 2026: [the run, and what it does not show](../shared-branch/README.md). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
 
+## One of the ten wishes
+
+```bash
+node --test evidence/golden-1/one-of-ten.test.js && python3 evidence/golden-1/test_one_of_ten.py    # what is stored, and when. Seconds, no browser
+apps/control/tests/whole-wish.sh ten 3 10    # the rehearsal of these two: containers, stored answers, Chromium. No virtax, no AI
+evidence/ten-wishes/live/all.py              # on virtax, with the AI: all that are missing. It starts live.sh with WISH=N, and the results are called wish-NN-DATE-TIME
+```
+
+Only `all.py` starts the runs that count, because it keeps to the money. Don't start one by hand.
+
+With `WISH=N` the run takes role and words from the frozen [ten wishes](../plans/wishes.md). Nobody knows before what the AI builds, so the run doesn't say if the wish is right: it stores what the pages
+showed, and the changed files. Somebody with the same role looks on, and has to keep the normal app. [What we expect, and when a wish is asked again](../ten-wishes/live/EXPECTED.md) was written before the first run.
+
+In the rehearsal, the "okay" for wishes 4 to 10 is an answer that we wrote ourselves.
+
 ## The second half: the wish goes through an update
 
 ```bash

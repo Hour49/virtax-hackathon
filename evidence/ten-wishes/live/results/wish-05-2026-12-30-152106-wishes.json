@@ -1,0 +1,249 @@
+[
+  {
+    "author": "pupil-1",
+    "build": {
+      "change": [
+        {
+          "file": "lib/html.php",
+          "find": "function posted(string $name): string\n",
+          "kind": "edit",
+          "replace": "// Pupils read how far away a day is; everyone else reads the date.\nfunction when_for(array $me, string $value): string\n{\n    if ($me['person']['role'] !== 'pupil') {\n        return when($value);\n    }\n    if (!valid_timestamp($value)) {\n        throw new DataFailure(false, false);\n    }\n    $utc = new DateTimeZone('UTC');\n    $today = new DateTimeImmutable(substr($me['now'], 0, 10), $utc);\n    $day = new DateTimeImmutable(substr($value, 0, 10), $utc);\n    $days = (int) $today->diff($day)->format('%r%a');\n    $text = match (true) {\n        $days === 0 => 'today',\n        $days === 1 => 'tomorrow',\n        $days === -1 => 'yesterday',\n        $days > 1 => 'in ' . $days . ' days',\n        default => -$days . ' days ago',\n    };\n    return $text . ', ' . substr($value, 11, 5) . ' UTC';\n}\n\nfunction posted(string $name): string\n"
+        },
+        {
+          "file": "pages/assignments.php",
+          "find": "            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'\n",
+          "kind": "edit",
+          "replace": "            . '<span>Deadline: ' . h(when_for($me, $assignment['deadline'])) . '</span>'\n"
+        },
+        {
+          "file": "pages/assignment.php",
+          "find": "        . '<strong>' . h(when($assignment['deadline'])) . '</strong>'\n",
+          "kind": "edit",
+          "replace": "        . '<strong>' . h(when_for($me, $assignment['deadline'])) . '</strong>'\n"
+        },
+        {
+          "file": "pages/assignment.php",
+          "find": "            echo '<p class=\"muted\">' . h(when($submission['submitted_at'])) . '</p>'\n",
+          "kind": "edit",
+          "replace": "            echo '<p class=\"muted\">' . h(when_for($me, $submission['submitted_at'])) . '</p>'\n"
+        },
+        {
+          "file": "pages/messages.php",
+          "find": "            . '<span>' . h(when($message['sent_at'])) . '</span>'\n",
+          "kind": "edit",
+          "replace": "            . '<span>' . h(when_for($me, $message['sent_at'])) . '</span>'\n"
+        },
+        {
+          "file": "pages/home.php",
+          "find": "        . '<p class=\"muted\">School time: ' . h(when($me['now'])) . '</p>';\n",
+          "kind": "edit",
+          "replace": "        . '<p class=\"muted\">School time: ' . h(when_for($me, $me['now'])) . '</p>';\n"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [],
+          "labels": [],
+          "links": [],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "teacher-1",
+            "steps": [
+              {
+                "open": "/new-assignment"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "Class",
+                      "value": "7a"
+                    },
+                    {
+                      "label": "Title",
+                      "value": "Sketch a snowflake"
+                    },
+                    {
+                      "label": "Instructions",
+                      "value": "Draw one snowflake with six arms."
+                    },
+                    {
+                      "label": "Deadline",
+                      "value": "2026-12-26T09:00"
+                    }
+                  ],
+                  "form": {
+                    "label": "Set assignment"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Sketch a snowflake",
+                  "target": {
+                    "page": true
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "as": "pupil-1",
+            "steps": [
+              {
+                "open": "/assignments"
+              },
+              {
+                "expect_text": {
+                  "contains": "tomorrow",
+                  "target": {
+                    "data_id": "assignment-5"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "tomorrow",
+                  "target": {
+                    "data_id": "assignment-6"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "data_id": "assignment-4"
+                  },
+                  "text": "tomorrow"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "in 3 days",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Dec"
+                }
+              },
+              {
+                "follow": {
+                  "link": "Sketch a snowflake"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "in 3 days",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "26 Dec"
+                }
+              },
+              {
+                "open": "/assignment?id=6"
+              },
+              {
+                "expect_text": {
+                  "contains": "tomorrow",
+                  "target": {
+                    "data_id": "assignment-6"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "data_id": "assignment-6"
+                  },
+                  "text": "Dec"
+                }
+              }
+            ]
+          },
+          {
+            "as": "pupil-5",
+            "steps": [
+              {
+                "open": "/assignments"
+              },
+              {
+                "expect_text": {
+                  "contains": "in 6 days",
+                  "target": {
+                    "data_id": "assignment-8"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Dec"
+                }
+              },
+              {
+                "open": "/assignment?id=8"
+              },
+              {
+                "expect_text": {
+                  "contains": "in 6 days",
+                  "target": {
+                    "data_id": "assignment-8"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "data_id": "assignment-8"
+                  },
+                  "text": "Dec"
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_fedf64d43467036423ed",
+      "files": {
+        "lib/html.php": "b79670bfb93e700232ae038b278332a0c068ec4c31fe772fa9efeff41348fdb9",
+        "pages/assignment.php": "9bfe96fd4df44f05b22f990edbf03b2736ae4ea511458d9ce396fd696ae196a5",
+        "pages/assignments.php": "555d7e530aa1fd82f379622c07ed7fcd33fc2aa2bffc0ef714d881edc229c433",
+        "pages/home.php": "b1c02f0844d8a17bbd43827a51b9eaa654e2c39b55ea7d92f4b6347a3e1bd658",
+        "pages/messages.php": "7f3d79fd41e4e9a2317e076c5ce2a2b9b591f5cb74c56ce8ddb6bebb684f98a8"
+      },
+      "hash": "deca6ebd947388e1d326093fd00a486cc791cfd4a642d14ba42364d302c14769",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "3df91f34b3eac45d93d127e542d2212a",
+    "id": "3df91f34b3eac45d93d127e542d2212a",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Don't give me dates, I always count wrong. Just say tomorrow, or in 3 days."
+  }
+]
