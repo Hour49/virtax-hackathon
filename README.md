@@ -73,6 +73,7 @@ Test programs played the people in all of these.
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
 | **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
+| **Ten wishes on virtax,** one run each, with a real AI | virtax, the school app | [9 of 10 were built, tried and kept](evidence/ten-wishes/live/TABLE.md). Wish 6 was not built: it changes only the looks, and our product refuses that. [Only 3 or 4 of the ten](evidence/ten-wishes/live/README.md) were right in every line. Two AI judges each found 31 of 45 lines right, and 31 of 40 without wish 6, in containers and on the same files. The next row is an earlier run with the same builder. A few lines of difference say nothing |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line. Two AI judges found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, one line for each thing to do |
 | **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
 

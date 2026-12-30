@@ -1,0 +1,9 @@
+{"spent_before_micro_dollars":0}
+{"call":1,"reserved":1469328,"question":"288f1f88c0ca17e395a6caa6120249b45dcba83f54901c15bbca2cd7c4fa64ca","prompt":"wish-okay","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":1,"cost":11460,"input_tokens":2805,"output_tokens":12,"request_id":null}
+{"call":2,"reserved":1982440,"question":"47ad79c57b307a144196b2829dc6bdd7bbd7ce248c06de20e2f6d2f440d5502a","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+{"call":2,"cost":170796,"input_tokens":28599,"output_tokens":2820,"request_id":null}
+{"call":3,"reserved":1959760,"question":"bb0cfa9bd80abe36316a64e175601096832147aa2ed0f369fed1c7015c52fe94","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+{"call":3,"cost":156272,"input_tokens":27693,"output_tokens":2275,"request_id":null}
+{"call":4,"reserved":1960872,"question":"d83d71a3469a7a1f928ea1ecb0700a72c826e639a855143a62d90e041690320a","prompt":"wish-cards","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":4,"cost":144080,"input_tokens":27750,"output_tokens":1654,"request_id":null}

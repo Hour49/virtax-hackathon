@@ -1,0 +1,203 @@
+{
+ "/": {
+  "text": "Skip to content\nC\nClassroom\nAna Mără\nPupil\n\nYOUR CLASSROOM\n\nHome\nAssignments\nMessages\n\nPupil home\n\nHello, Ana Mără.\n\nA little progress, every school day. Find your work and keep in touch.\n\nSchool time: (now)\n\nYOUR NEXT STEP\n\nEverything in one place.\n\nOpen an assignment to read the instructions and hand in your work.\n\nView schoolwork →\n\nSCHOOLWORK\n\n6\n\nAssignments to view\n\nAll the work shared with you, in deadline order.\n\nCONVERSATIONS\n\n1\n\nMessages to read\n\nKeep questions and answers together.\n\nYour classes\nClass 7a\nMira Lumen\nClassroom\nOne place for schoolwork and conversations.",
+  "links": [
+   [
+    "Skip to content",
+    "#main"
+   ],
+   [
+    "C Classroom",
+    "/"
+   ],
+   [
+    "Home",
+    "/"
+   ],
+   [
+    "Assignments",
+    "/assignments"
+   ],
+   [
+    "Messages",
+    "/messages"
+   ],
+   [
+    "View schoolwork →",
+    "/assignments"
+   ],
+   [
+    "Class 7a",
+    "/assignments?class=class-7a"
+   ]
+  ],
+  "buttons": [],
+  "fields": []
+ },
+ "/assignments": {
+  "text": "Skip to content\nC\nClassroom\nAna Mără\nPupil\n\nYOUR CLASSROOM\n\nHome\nAssignments\nMessages\n\nSCHOOLWORK\n\nAssignments\n\nOne task at a time. Open an assignment for the instructions and hand-ins.\n\nClass 7a\nDeadline: 14 Dec 2026, 16:00 UTC\nObserve the winter sky\nHanded in\nClass 7a\nDeadline: 16 Dec 2026, 16:00 UTC\nMeasure a shadow\nHanded in\nClass 7a\nDeadline: 18 Dec 2026, 16:00 UTC\nRead a weather chart\nNot handed in · overdue\nClass 7a\nDeadline: 21 Dec 2026, 16:00 UTC\nCompare two leaves\nNot handed in · overdue\nClass 7a\nDeadline: 24 Dec 2026, 16:00 UTC\nBuild a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together\nNot handed in · overdue\nClass 7a\nDeadline: 24 Dec 2026, 16:00 UTC\nA short reflection\nNot handed in · overdue\nClassroom\nOne place for schoolwork and conversations.",
+  "links": [
+   [
+    "Skip to content",
+    "#main"
+   ],
+   [
+    "C Classroom",
+    "/"
+   ],
+   [
+    "Home",
+    "/"
+   ],
+   [
+    "Assignments",
+    "/assignments"
+   ],
+   [
+    "Messages",
+    "/messages"
+   ],
+   [
+    "Observe the winter sky",
+    "/assignment?id=1"
+   ],
+   [
+    "Measure a shadow",
+    "/assignment?id=2"
+   ],
+   [
+    "Read a weather chart",
+    "/assignment?id=3"
+   ],
+   [
+    "Compare two leaves",
+    "/assignment?id=4"
+   ],
+   [
+    "Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together",
+    "/assignment?id=5"
+   ],
+   [
+    "A short reflection",
+    "/assignment?id=6"
+   ]
+  ],
+  "buttons": [],
+  "fields": []
+ },
+ "/assignment?id=5": {
+  "text": "Skip to content\nC\nClassroom\nAna Mără\nPupil\n\nYOUR CLASSROOM\n\nHome\nAssignments\nMessages\n← Back to assignments\n\nCLASS 7a\n\nBuild a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together\n\nDeadline: 24 Dec 2026, 16:00 UTC\n\nInstructions\n\n1. Choose a plant near your window.\n2. Draw its leaves and label the shapes.\n3. Measure one leaf with a ruler.\n4. Describe the colour in two sentences.\n5. Compare it with your first drawing.\n6. Write a question to discuss in class.\n\nHand in work\n\nWrite your answer below. Once handed in, it cannot be changed.\n\nThe deadline has passed. You can still hand in your work.\n\nWork\nHand in\nClassroom\nOne place for schoolwork and conversations.",
+  "links": [
+   [
+    "Skip to content",
+    "#main"
+   ],
+   [
+    "C Classroom",
+    "/"
+   ],
+   [
+    "Home",
+    "/"
+   ],
+   [
+    "Assignments",
+    "/assignments"
+   ],
+   [
+    "Messages",
+    "/messages"
+   ],
+   [
+    "← Back to assignments",
+    "/assignments"
+   ]
+  ],
+  "buttons": [
+   "Hand in"
+  ],
+  "fields": [
+   [
+    "Work",
+    "textarea",
+    ""
+   ]
+  ]
+ },
+ "/assignment?id=1": {
+  "text": "Skip to content\nC\nClassroom\nAna Mără\nPupil\n\nYOUR CLASSROOM\n\nHome\nAssignments\nMessages\n← Back to assignments\n\nCLASS 7a\n\nObserve the winter sky\n\nDeadline: 14 Dec 2026, 16:00 UTC\n\nInstructions\n\nName three things you can see. Describe their shapes.\n\nWork from Ana Mără\nHanded in\n\n14 Dec 2026, 15:00 UTC\n\nThree stars and a cloud.\n\nClassroom\nOne place for schoolwork and conversations.",
+  "links": [
+   [
+    "Skip to content",
+    "#main"
+   ],
+   [
+    "C Classroom",
+    "/"
+   ],
+   [
+    "Home",
+    "/"
+   ],
+   [
+    "Assignments",
+    "/assignments"
+   ],
+   [
+    "Messages",
+    "/messages"
+   ],
+   [
+    "← Back to assignments",
+    "/assignments"
+   ]
+  ],
+  "buttons": [],
+  "fields": []
+ },
+ "/messages": {
+  "text": "Skip to content\nC\nClassroom\nAna Mără\nPupil\n\nYOUR CLASSROOM\n\nHome\nAssignments\nMessages\n\nKEEP IN TOUCH\n\nMessages\n\nQuestions, encouragement and the little things that help.\n\nMira Lumen → Ana Mără\n22 Dec 2026, 09:00 UTC\n\nDisplay this as text: <script>alert('hello')</script>\n\nAbout Ana Mără\n\nNew message\n\nYour parents can read messages you send to your teachers.\n\nRecipient\nChoose recipient\nMira Lumen\nPupil\nChoose pupil\nAna Mără\nMessage\nSend message\nClassroom\nOne place for schoolwork and conversations.",
+  "links": [
+   [
+    "Skip to content",
+    "#main"
+   ],
+   [
+    "C Classroom",
+    "/"
+   ],
+   [
+    "Home",
+    "/"
+   ],
+   [
+    "Assignments",
+    "/assignments"
+   ],
+   [
+    "Messages",
+    "/messages"
+   ]
+  ],
+  "buttons": [
+   "Send message"
+  ],
+  "fields": [
+   [
+    "Recipient",
+    "select-one",
+    ""
+   ],
+   [
+    "Pupil",
+    "select-one",
+    ""
+   ],
+   [
+    "Message",
+    "textarea",
+    ""
+   ]
+  ]
+ }
+}

@@ -150,9 +150,9 @@ Three pages say less, or something else, than one would expect. The words of all
 
 ## What the AI decided for you
 
-*Built (#179), and tested on fakes only: no person has seen a card yet.*
+*Built (#179), tested on fakes, and run on virtax with a real AI, where test programs were the people: no person has seen a card yet.*
 
-**Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
+**Why.** Words never say everything, and a check covers only what its writer thought of. The builder has made nine of the ten frozen wishes twice. Of the 40 lines of what we had asked for, one judge called 7 wrong and another one 10 after the runs [in containers](../../evidence/ten-wishes/README.md) on 24 December, and two others 9 each after those [on virtax](../../evidence/ten-wishes/live/README.md) on 30 December. No check noticed one of them. Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 
 In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 5 named a wrong line, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene). Asked once about the same nine wishes, it named the same four. Of its 24 cards, 4 named a wrong line, 15 were useful, 5 were noise and none was false. That is a second look at the same wishes and not a fresh test.
 
@@ -242,7 +242,7 @@ After that button the person is at `/?again=ID&card=1`, the form for a wish. In 
 
 ### What it costs
 
-In the first try a question took 15 to 27 seconds and cost $0.15 to $0.18 at list price. The ten wishes cost $3.18 without it, so it makes a wish about half as expensive again. In the second round it cost $0.14 to $0.16.
+In the first try a question took 15 to 27 seconds and cost $0.15 to $0.18 at list price. The ten wishes of 24 December cost $3.18 without it, so it makes a wish about half as expensive again. In the second round it cost $0.14 to $0.16.
 
 The question counts towards the common spend cap. So it can use up the money for somebody else's wish, which then waits. If the cap is reached before the question, this wish gets no cards and goes on.
 

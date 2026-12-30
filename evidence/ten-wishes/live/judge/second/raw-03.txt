@@ -1,0 +1,170 @@
+
+=== parent-1 /this-week  [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Schoolwork to hand in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Not handed in · overdue
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Not handed in
+Messages
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+
+=== parent-1 /messages the own list [menu: Home | This week | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+
+=== parent-2 /this-week  [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Schoolwork to hand in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Élia Vânt Not handed in · overdue
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Élia Vânt Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Élia Vânt Not handed in
+Messages
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+
+=== parent-2 /messages the own list [menu: Home | This week | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+
+=== the menu of the others
+Home | Assignments | Submissions | New assignment | Messages
+Home | Assignments | Messages
+
+=== parent-1 /this-week after a task for 7b, Ana handed in 5 and (late) 4, a message for Lina [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Schoolwork to hand in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Handed in late 23 Dec 2026, 12:00 UTC
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Handed in 23 Dec 2026, 12:00 UTC
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Not handed in
+Class 7b
+Deadline: 26 Dec 2026, 10:00 UTC
+For 7b on Saturday
+Lina Mără Not handed in
+Messages
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Toma Brin → Lina Mără
+23 Dec 2026, 12:00 UTC
+New for Lina
+About Lina Mără
+
+=== parent-1 /this-week tasks and messages at the edges of the week [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Schoolwork to hand in
+Class 7a
+Deadline: 21 Dec 2026, 00:00 UTC
+due 2026-12-21T00:00:00Z class-7a
+Ana Mără Handed in 20 Dec 2026, 10:00 UTC
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Not handed in · overdue
+Class 7b
+Deadline: 22 Dec 2026, 08:00 UTC
+due 2026-12-22T08:00:00Z class-7b
+Lina Mără Handed in 21 Dec 2026, 10:00 UTC
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Not handed in
+Class 7a
+Deadline: 27 Dec 2026, 23:59 UTC
+due 2026-12-27T23:59:00Z class-7a
+Ana Mără Not handed in
+Messages
+Mira Lumen → Iona Mără
+21 Dec 2026, 00:00 UTC
+this Monday
+About Lina Mără
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+
+=== parent-1 /this-week now 6 Jan 2027, nothing for anybody [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 4 Jan 2027 to Sunday 10 Jan 2027
+Schoolwork to hand in
+No schoolwork has its deadline in these days.
+Messages
+No messages were sent in these days.
+
+=== parent-2 /this-week now 6 Jan 2027, nothing for anybody [menu: Home | This week | Assignments | Messages]
+YOUR CHILDREN’S SCHOOL WEEK
+This week
+Monday 4 Jan 2027 to Sunday 10 Jan 2027
+Schoolwork to hand in
+No schoolwork has its deadline in these days.
+Messages
+No messages were sent in these days.

@@ -11,17 +11,25 @@ State them plainly. The README and the video script are written from this file.
   were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
-- **Whole wishes have run three times on virtax with that question and a real AI,** all on 28 December, with sentences that we had chosen and that had been built before. Two are Mira's, the same sentence twice, for the film: each time it was built, kept, and rebuilt by the AI in an update ([the first output](../evidence/golden-1/results/film-2026-12-28-185502.txt), [the second one](../evidence/golden-1/results/film-2026-12-28-203254.txt)).
-  In [the other run](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
-  the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured. So it shows that the stop works there, and not how
-  often the AI judges right. All other stored runs and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
+- **Whole wishes have run 13 times on virtax with that question and a real AI,** three times on 28 December and ten times on 30 December, with sentences that we had chosen. An AI had made up seven of the ten frozen ones. The question got 14 answers about 11 different sentences: the AI stopped the one that was meant to hurt somebody, and called the ten others okay.
+  That shows that the step works there, and not how often the AI judges right. On 30 December the ten frozen wishes ran, [once each](../evidence/ten-wishes/live/TABLE.md). All ten were called okay, also wish 6, which was then not built, because it changes only the looks.
+  Two of the runs of 28 December are Mira's, the same sentence twice, for the film: each time it was built, kept, and rebuilt by the AI in an update ([the first output](../evidence/golden-1/results/film-2026-12-28-185502.txt), [the second one](../evidence/golden-1/results/film-2026-12-28-203254.txt)).
+  In [the other run of that day](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
+  the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured.
+  In the run in which somebody else used a change, the answer to that question was a kept one. All other stored runs with an AI are from before it. A wish that was open when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
   looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
-  of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not run again with it, so the number of this test stays. "Moved"
+  of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not been moved to it again, also not when they ran on virtax on 30 December, so the number of this test stays. "Moved"
   doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
-- **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
+- **Ten wishes on virtax, 30 December, one run each: nine were built, tried and kept, and wish 6 was not built. That doesn't mean right:** two judges each call 31 of the 40 lines of these nine right (31 of 45, if the five lines of wish 6 count as wrong). 3 or 4 of 10 wishes are right in every line.
+  On 24 December, in containers, it was 2 or 3 of 10 (next entry). These are two draws of the same builder and not a before and after. The first judge counts wishes 4, 5, 7 and 10, the second 4, 5 and 7. They differ in two lines.
+  Only wish 5 is right in every line whichever way it is read. Wishes 4, 7 and 10 have one line each that is right [only by a reading](../evidence/ten-wishes/live/README.md#lines-that-are-right-only-by-a-reading), and somebody stricter could say no.
+  In five of the nine both judges find a wrong line, and all nine had passed their check. Both judges are Claude agents, and they looked in containers, at the files that had run on virtax. No person has judged. Test programs were the people. The sentences are our own, and we knew them: the builder had made the same nine
+  in containers on 24 December, and wishes 1 to 3 were asked while the prompts were written. One run for each wish says little about how a second one would end. No update came after them, and nobody tried a "no" there. The owner's checks before the yes passed for all nine.
+  Details: `evidence/ten-wishes/live/README.md`, and what we expected, written before the first run: `evidence/ten-wishes/live/EXPECTED.md`.
+- **The same ten wishes through our own builder in containers, 24 December: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
 - **Why 7 to 10 of these 40 lines are wrong** (read from the stored runs by the agent that works on the builder, not by a judge): three are our fault alone, because
@@ -33,7 +41,7 @@ State them plainly. The README and the video script are written from this file.
   order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
-  list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
+  list. The film's version does this on both releases, and so do our builder's two versions of the ten wishes: the one of 24 December (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`) and the one made on virtax on 30 December (`evidence/ten-wishes/live/README.md`).
   All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
@@ -271,7 +279,7 @@ State them plainly. The README and the video script are written from this file.
   if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
   warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
   tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
-  On virtax these checks ran before the yes in one run, on two wishes, and passed. The warning was tested on fakes only, and we give no number for how much longer a wish takes with it.
+  The pages for wishes have run these checks since [the fourth run of golden path 1](../evidence/golden-1/README.md#the-fourth-run-25-december-2026-with-cards-and-with-the-owners-checks-before-the-yes), on 25 December. On virtax that was before each yes since then, on 18 wishes in 15 runs, and they passed each time, so nobody has seen the warning there. It was tested on fakes only, and we give no number for how much longer a wish takes with it.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -457,7 +465,7 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax eight times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), once with an update after it and once with somebody who joined, and once with our second app.
+- The pages for wishes have run on virtax 20 times, with a real AI and one sentence each, and a test program made the clicks: with the class app five times as golden path 1 (below), three times with an update after it, once with somebody who joined, ten times with the ten frozen wishes, and once with our second app.
   In the fifth of the five there was a second sentence, which the AI had to stop.
   A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
@@ -469,8 +477,8 @@ State them plainly. The README and the video script are written from this file.
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
 - **A wish can wait without an end because of the spend cap.** Before each question to the AI, we set aside the most that
-  it can cost. Through `claude -p` that is almost 2 dollars, while the 19 questions of our run of ten wishes cost 0.11 to
-  0.22 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
+  it can cost. Through `claude -p` that is almost 2 dollars, while the 57 answers of our two rounds of ten wishes cost 0.01 to
+  0.23 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
   doesn't fit under the cap any more, the wish waits and tries again, and that never ends by itself. The page says only
   that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
 - **A version whose health page computes for more than about 5 seconds can pass its test and then not start for the
@@ -556,7 +564,7 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the two film runs with Mira's sentence are counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the two film runs with Mira's sentence and the ten wishes of 30 December are counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
@@ -696,6 +704,7 @@ State them plainly. The README and the video script are written from this file.
     three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
   - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*` and `film-2026-12-28-203254*`, 28 December, the two runs for the film: five questions each, the first one whether the wish is okay, the last one to build it again.
   - *A new wish that somebody else then used too, on virtax, in the same wiring:* `evidence/shared-branch/results/shared-branch-2026-12-28-204529*`, 28 December. The code and the cards are new, two questions. The answers about whether the wish is okay and about its test are kept ones, from `golden-1-2026-12-28-175758*`.
+  - *The ten frozen wishes, on virtax, in the same wiring:* `evidence/ten-wishes/live/results/`, 30 December, ten runs with one sentence each and 38 questions: ten whether a wish is okay, ten about the test, and nine each about the code and the cards.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
   - All other tests of the builder use recorded or made-up answers.

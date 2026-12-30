@@ -82,6 +82,9 @@ RAW_OF_2 = tuple(f"-{name}.txt" for name in "got history load looks memory owner
 RUNS_OF_2 = "evidence/golden-2/README.md"
 TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 TEN_PLANS = "evidence/plans/wishes.md"
+# The same ten on virtax, one run for each.
+TEN_LIVE = "evidence/ten-wishes/live/results"
+LIVE_JUDGES = "evidence/ten-wishes/live/judge/*/answers.json"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
@@ -146,6 +149,7 @@ show = module("show", "faults/show.py")
 seen_by_people = module("seen_by_people", "history/check.py")
 fill = module("fill", "site/fill.py")
 memory = module("memory", "../spikes/live/summary.py")
+ten_runs = module("ten_runs", "ten-wishes/live/all.py")
 
 
 def files(root, pattern):
@@ -781,6 +785,100 @@ def ten_wishes(root, _):
     ]
 
 
+class Live(NamedTuple):
+    """The ten wishes on virtax. Whatever became of a wish is what its run stored, read by the program that started the runs."""
+
+    wishes: tuple
+    each: tuple
+    kept: tuple
+    day: tuple
+    not_built: tuple
+    fairer: list
+    fairer_kept: list
+    money: list
+
+
+def ten_live(root):
+    folder = root / TEN_LIVE
+    runs = ten_runs.runs_in(folder)
+    # Nobody may leave a run out: each start has an output, and each output a start whose end was seen.
+    started = [json.loads(line).get("run") for line in text(folder / ten_runs.STARTS).splitlines() if "begun" not in json.loads(line)]
+    if sorted(map(str, started)) != sorted(run.name for run in runs if run.text):
+        raise Wrong(f"{TEN_LIVE}/{ten_runs.STARTS} names other runs than those that have an output")
+    if red := [run.name for run in runs if run.red or not run.is_green]:
+        raise Wrong(f"the row says that no check of a run was red, and {red[0]} is red")
+    if without := [run.name for run in runs if not run.has_a_result or run.lost_files]:
+        raise Wrong(f"{without[0]} has no result, or not all of its files")
+    outcomes = {run.wish: run.outcome for run in runs}
+    kept = {wish for wish, its in outcomes.items() if (its["outcome"], its["state"]) == ("kept", "accepted")}
+    not_built = [wish for wish, its in outcomes.items() if (its["outcome"], its["state"]) == ("not built", "not_built")]
+    if len(kept) + len(not_built) != len(outcomes):
+        raise Wrong("a wish was neither kept nor refused, and the row has no words for that")
+    refused = only(not_built, "a wish that was not built")
+    if "we can't test how something looks" not in outcomes[refused]["told"]:
+        raise Wrong(f"the row says that wish {refused} was refused because it changes only the looks, and its page gave another reason")
+    first, last = map(int, only(re.findall(r"The writer made up (\d+) to (\d+)\b", text(root / TEN_PLANS)), "the wishes that the writer made up"))
+    fairer = [wish for wish in outcomes if first <= wish <= last]
+    day = same(int(only(re.findall(r"^date: +2026-12-(\d\d)T", run.text, re.M), f"a day of December in {run.name}.txt")) for run in runs)
+    results, outputs = f"{TEN_LIVE}/wish-*/outcome.json", f"{TEN_LIVE}/wish-*.txt"
+    whole, cents = divmod(round(sum(run.spent for run in runs) / 10_000), 100)
+    what, ledgers = "list price of all answers of the AI", f"{TEN_LIVE}/wish-*/spent.jsonl"
+    return Live(
+        (len(outcomes), "wishes that ran", outputs),
+        (max(sum(run.wish == wish for run in runs) for wish in outcomes), "runs of one wish, at most", outputs),
+        (len(kept), "wishes that were kept, in runs without a red check", results),
+        (int(day) if day.isdigit() else day, "the day of the runs", outputs),
+        (refused, "the wish that was not built", results),
+        [(first, "the first wish that the writer made up", TEN_PLANS), (last, "the last one", TEN_PLANS)],
+        [(len(kept & set(fairer)), "of these, kept", results), (len(fairer), "wishes that the writer made up, and that ran", results)],
+        [(whole, f"dollars, {what}", ledgers), (cents, f"cents, {what}", ledgers)],
+    )
+
+
+def things_to_do(root):
+    """{wish: how many lines it has below "Done when"}"""
+    wishes = re.split(r"(?m)^## Wish (\d+):.*$", text(root / TEN_PLANS))
+    return {int(number): len(re.findall(r"(?m)^- ", its.partition("**Done when**")[2].partition("\n**")[0])) for number, its in zip(wishes[1::2], wishes[2::2])}
+
+
+def live_judged(root, refused):
+    """(the wishes right in every line, the fewest and the most; the judges; the right lines and all; the same without the wish that was not built). The texts
+    say one number of right lines for each judge, so two numbers are red."""
+    things, right = things_to_do(root), []
+    for file in files(root, LIVE_JUDGES):
+        name, its = from_root(root, file), {int(wish): lines for wish, lines in data(file)["wishes"].items()}
+        if {wish: [line["line"] for line in lines] for wish, lines in its.items()} != {wish: list(range(1, lines + 1)) for wish, lines in things.items()}:
+            raise Wrong(f"{name} has not one answer for each line of {TEN_PLANS}")
+        if any(not isinstance(line["right"], bool) for lines in its.values() for line in lines):
+            raise Wrong(f"{name} has an answer that is neither true nor false")
+        if any(line["right"] for line in its[refused]):
+            raise Wrong(f"{name} calls a line of wish {refused} right, and it was not built")
+        right.append({wish: [line["right"] for line in lines] for wish, lines in its.items()})
+    whole = sorted(sum(map(all, its.values())) for its in right)
+    lines = same(sum(map(sum, its.values())) for its in right), "lines that each judge calls right", LIVE_JUDGES
+    return (
+        [(whole[0], "wishes right in every line, by the judge with the fewest", LIVE_JUDGES), (whole[-1], "wishes right in every line, by the judge with the most", LIVE_JUDGES)],
+        (len(right), "judges with answers", LIVE_JUDGES),
+        [lines, (sum(things.values()), "lines of all wishes", TEN_PLANS)],
+        [lines, (sum(things.values()) - things[refused], "lines without those of the wish that was not built", TEN_PLANS)],
+    )
+
+
+def ten_on_virtax(root, _):
+    ten = ten_live(root)
+    whole, judges, lines, lines_built = live_judged(root, ten.not_built[0])
+    return [
+        Count("but only {} or {} of the {} wishes were right in every line", [*whole, ten.wishes]),
+        Count("{} judges, both fresh AI agents, each found {} of {} lines right, and {} of {} without the lines of wish {}", [judges, *lines, *lines_built, ten.not_built]),
+        Count("{} wishes on virtax, {} run each", [ten.wishes, ten.each]),
+        Count("{} of {} were built, tried and kept, on {} December", [ten.kept, ten.wishes, ten.day]),
+        Count("Wish {} was not built: it changes only the looks, and our product refuses that", [ten.not_built]),
+        Count("Among wishes {} to {}, which are the fairer part, {} of {} were kept", ten.fairer + ten.fairer_kept),
+        Count("No run was repeated, and no check of a run was red", []),
+        Count("All questions to the AI together cost {}.{} dollars at list prices", ten.money),
+    ]
+
+
 def labels(step):
     """Every label that a step of a check names."""
     if isinstance(step, dict):
@@ -902,6 +1000,7 @@ ROWS = {
     "Our own server, killed in its switch": our_own_server,
     "A hostile version": a_hostile_version,
     "{} attack scenes": all_attacks,
+    "{} wishes on virtax": ten_on_virtax,
     "{} wishes through our own builder": ten_wishes,
     "The same {} sentences": same_ten_sentences,
     "Faults that we planted": planted_faults,
@@ -954,10 +1053,16 @@ def the_short_attacks(root, row, long):
 def lines_for_each_thing(root, judged):
     """How many lines the judges answered for each thing that has to be done in the wishes that came out."""
     came_out = [int(folder.name[-2:]) for folder in files(root, TEN_WISHES) if data(folder / "result.json").get("end") == "checked"]
-    wishes = re.split(r"(?m)^## Wish (\d+):.*$", text(root / TEN_PLANS))
-    things = {int(number): len(re.findall(r"(?m)^- ", its.partition("**Done when**")[2].partition("\n**")[0])) for number, its in zip(wishes[1::2], wishes[2::2])}
+    things = things_to_do(root)
     wanted = sum(things[number] for number in came_out)
     return 1 if int(judged) == wanted else f"{judged}/{wanted}", 'lines judged for each line below "Done when" of the wishes that came out', TEN_PLANS
+
+
+def ten_short_on_virtax(root, row, long):
+    its = of_the_long_row(long, "{} wishes on virtax")
+    return [*the_same_words(its, "{} wishes on virtax, {} run each", "Wish {} was not built: it changes only the looks, and our product refuses that"), Count("{} of {} were built, tried and kept", its["{} of {} were built, tried and kept, on {} December"][:2]),
+            Count("Only {} or {} of the {} were right in every line", its["but only {} or {} of the {} wishes were right in every line"]),
+            Count("{} AI judges each found {} of {} lines right, and {} of {} without wish {}", its["{} judges, both fresh AI agents, each found {} of {} lines right, and {} of {} without the lines of wish {}"])]
 
 
 def ten_short_wishes(root, row, long):
@@ -978,6 +1083,7 @@ SHORT_ROWS = {
     "An update": a_short_update,
     "A hostile version": a_short_hostile_version,
     "{} attack scenes": the_short_attacks,
+    "{} wishes on virtax": ten_short_on_virtax,
     "{} wishes through our own builder": ten_short_wishes,
     "Our first update test": the_short_first_test,
 }
@@ -1131,10 +1237,14 @@ def our_ways(root):
 
 
 def our_tens(root):
-    moved = ten_moved(root)
+    moved, live = ten_moved(root), ten_live(root)
+    if updated := [from_root(root, path) for path in files(root, f"{TEN_LIVE}/wish-*/ledger.json") if data(path)["updates"]]:
+        raise Wrong(f"the text says that no update followed in the ten runs, and {updated[0]} has one")
     return [
         Count("{} of {} wishes survived an update", [moved.survived, moved.wishes]),
         Count("and the {} wishes by a test program", [ten_built(root).wishes]),
+        Count(f"On {live.day[0]} December {{}} of the {{}} wishes went the whole way", [live.kept, live.wishes]),
+        Count("In these runs no update followed", []),
     ]
 
 

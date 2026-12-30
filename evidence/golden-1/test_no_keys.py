@@ -22,7 +22,7 @@ ROOT=$2 RESULTS=results NAME=shared-branch stamp=now RUN=run FILES=/nowhere UPDA
 """
 
 
-def ends(planted=(), code=0, keys=KEYS):
+def ends(planted=(), code=0, keys=KEYS, stubs=STUBS):
     """The end of a run whose files have these texts in them, (file, text): its exit code, all that it said, and the names of the files that it stored."""
     script = (HERE / "live.sh").read_text(encoding="utf-8")
     its_end = script[script.index("\nload() {") : script.index("\ntrap clean EXIT\n") + len("\ntrap clean EXIT\n")]
@@ -36,7 +36,7 @@ def ends(planted=(), code=0, keys=KEYS):
             # Between bytes that are no text, as in the file of the ledger.
             (work / name).write_bytes(b"\x00\xff before " + text.encode() + b" after \x00\n")
         begin = "account='' kept='' events='' is_up=''\n"
-        command = ["bash", "-euo", "pipefail", "-c", f"{STUBS}work=$3\n{begin}{its_end}\naccount=nobody-here@example.test\nexit {code}\n", "live.sh", str(HERE), str(root), str(work)]
+        command = ["bash", "-euo", "pipefail", "-c", f"{stubs}work=$3\n{begin}{its_end}\naccount=nobody-here@example.test\nexit {code}\n", "live.sh", str(HERE), str(root), str(work)]
         env = {name: value for name, value in os.environ.items() if name not in KEYS and name != "KEEP"} | keys | {"HOME": folder, "TMPDIR": folder}
         ran = subprocess.run(command, capture_output=True, env=env, timeout=60)
         said = (ran.stdout + ran.stderr).decode(errors="replace")
@@ -64,6 +64,16 @@ class NoKeys(unittest.TestCase):
                 code, said, _ = ends([(name, KEYS["CONTROL_DOORMAN_KEY"])])
                 self.assertEqual(code, 1, said)
                 self.assertRegex(said, rf"do not commit .*{Path(name).name}")
+
+    def test_a_run_of_one_wish_stores_everything_also_before_the_doorman_is_there(self):
+        """evidence/ten-wishes/live/all.py counts what a run has spent from there."""
+        stubs = STUBS.replace("SHARED=yes installs=yes", "SHARED='' WISH=4 installs=''")
+        self.assertNotEqual(stubs, STUBS)
+        code, said, stored = ends(code=1, stubs=stubs)
+        self.assertEqual(code, 1, said)
+        self.assertIn("spent.jsonl", stored)
+        self.assertIn("== FAILED, see above\n", said)
+        self.assertRegex(ends([("live.ledger", PASS)], stubs=stubs)[1], r"do not commit .*live\.ledger")
 
     def test_a_red_run_is_searched_too(self):
         code, said, stored = ends([("live.ledger", PASS)], code=1)

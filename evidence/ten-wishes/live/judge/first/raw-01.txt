@@ -1,0 +1,126 @@
+
+================ the test school as it is
+menu of teacher-1: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Submissions', 'Missed two in a row', 'New assignment', 'Messages']
+
+--- teacher-1 /submissions
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Observe the winter sky
+Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in	
+Three stars and a cloud.
+14 Dec 2026, 15:00 UTC
+Dorian O'Vale	Not handed in · overdue	No work handed in
+Élia Vânt	Handed in	
+I saw the moon.
+14 Dec 2026, 15:00 UTC
+Nico Fenn	Handed in late	
+This work arrived one hour late.
+14 Dec 2026, 17:00 UTC
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+menu of teacher-2: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Submissions', 'Missed two in a row', 'New assignment', 'Messages']
+
+--- teacher-2 /submissions
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Count the garden birds
+Class 7b · Deadline: 18 Dec 2026, 16:00 UTC
+Hand-ins for class 7b
+Pupil	Status	Work
+Lina Mără	Handed in	
+I counted three birds.
+18 Dec 2026, 15:00 UTC
+Sorin Pell	Handed in	
+I counted five birds.
+18 Dec 2026, 15:00 UTC
+
+--- teacher-2 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Nobody at the moment.
+
+================ Ana, who missed 3 and 4, hands in other work: task 5
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+
+================ Ana hands in task 4 late: she has missed only task 3 now, so nobody missed two
+
+--- teacher-1 /submissions?assignment=4
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Compare two leaves
+Class 7a · Deadline: 21 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in late	
+My work.
+23 Dec 2026, 12:00 UTC
+Dorian O'Vale	Handed in	
+One leaf has a smooth edge.
+21 Dec 2026, 15:00 UTC
+Élia Vânt	Not handed in · overdue	No work handed in
+Nico Fenn	Handed in	
+The second leaf is wider.
+21 Dec 2026, 16:00 UTC
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+
+================ Elia missed 4 and 9 with the same deadline. In 7b Lina missed 10 and 11, Sorin handed in both late
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+Élia Vânt
+Class 7a
+Lina Mără
+Class 7b
+Sorin Pell
+Class 7b
+
+--- teacher-2 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Lina Mără
+Class 7b
+Sorin Pell
+Class 7b
+
+================ Dorian missed 1 and 3. In between he handed in 2, late
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+Dorian O'Vale
+Class 7a
+
+================ three tasks with one deadline: Nico missed 9 and 11 and handed in 10. Ana handed in all three, between her 3 and 4
+
+--- teacher-1 /missed-two
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Nobody at the moment.

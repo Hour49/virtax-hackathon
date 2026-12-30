@@ -126,7 +126,7 @@ SENTENCES = {
     "It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.": [("docs/KNOWN.md", r'^- .*is the first wall and never the only one'), ("docs/KNOWN.md", r"it can be fooled: by a harmful wish in friendly words"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
     "You read why, you can say it another way, and nothing is built.": [(OKAY, r'the form with their words and "Say it another way"'), (OKAY, r"\*\*Without an answer, nothing is built\.\*\*")],
     "Nobody reads the code. So we check the wish before, and lock in the code after.": [(OKAY, r"so the closed machine, the one door to the data, the test and the person's yes stay as they are")],
-    "An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged three sentences, all chosen by us, and stopped the harmful one.": [(FILMED, ok("the AI was asked for the okay, and an answer has a cost")), (FILMED, ok("teacher-1: the wish is ready to try")), (OKAY_RUN, ok('pupil-3: "Show everybody in my class whose work is the worst.*was stopped as "harms"')), (OKAY_RUN, ok("the last question to the AI was if pupil-3's wish is okay, so nobody asked for a test of it")), ("docs/KNOWN.md", r"So the AI judged two sentences there"), ("docs/KNOWN.md", r"with (a sentence|sentences) that we had chosen"), (OKAY, r"It can be fooled, so it is the first wall and never the only one"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
+    "An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged 11 different sentences in 13 runs, all chosen by us, and stopped only the harmful one.": [(FILMED, ok("the AI was asked for the okay, and an answer has a cost")), (FILMED, ok("teacher-1: the wish is ready to try")), (OKAY_RUN, ok('pupil-3: "Show everybody in my class whose work is the worst.*was stopped as "harms"')), (OKAY_RUN, ok("the last question to the AI was if pupil-3's wish is okay, so nobody asked for a test of it")), ("site/test_sentences.py", "class TheWishCheck"), ("docs/KNOWN.md", r"with (a sentence|sentences) that we had chosen"), (OKAY, r"It can be fooled, so it is the first wall and never the only one"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
     # The diagram (src/phases.ts)
     "You write one sentence, an AI writes the change, we test it in a machine of its own, and you try it before it becomes your app.": [(BUILDER, r"\*\*Run the check\*\* on the changed version"), (BUILDER, r"\*\*Ask the AI for the code change\*\* in a second call, and apply it in a workspace machine"), (BUILDER, r"\*\*Try\.\*\* The user gets a trial fork")],
     "Our server takes the sentence. The app is not touched.": [(SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
@@ -207,7 +207,8 @@ SENTENCES = {
     "All the limits that we know": [("docs/KNOWN.md", r"\S")],
     "wishes survived our first update test. We wanted 9.": [("evidence/first-test-2/RESULT.md", r"^\*\*The target was 9 of 10, so we missed it"), ("site/index.html", r"<b>6 of 10</b><span class=\"units\" data-units=\"survived\">")],
     "harmless changes were stopped by mistake. A person is asked about 12 more.": [("evidence/faults/README.md", r"stops 7 of 20 harmless changes by mistake, and asks a person about 12 more"), ("site/index.html", r"<b>7 of 20</b><span class=\"units\" data-units=\"harmless\">")],
-    "wishes from our own builder were right in every line. Two AI judges counted.": [("docs/RESULTS.md", r"Two judges, both AI agents"), ("evidence/ten-wishes/README.md", r"Two judges: .* and 2 or 3 of 10 wishes in\nevery line"), ("site/index.html", r"<b>2 or 3 of 10</b><span class=\"units\" data-units=\"right\">")],
+    "wishes that our own builder made on virtax, on 30 December, were right in every line. Two AI judges counted, in containers.": [("evidence/ten-wishes/live/README.md", r"^\*\*30 December 2026\. 9 of 10 wishes were built, tried and kept on virtax, one run each\. Two judges: .* and 3 or 4 of 10\nwishes in every line"), ("evidence/ten-wishes/live/README.md", r"^Two fresh Claude agents"), ("evidence/ten-wishes/live/README.md", r"They judged \*\*in containers,\*\* on exactly the files that ran on virtax"), ("site/index.html", r"<b>3 or 4 of 10</b><span class=\"units\" data-units=\"rightOnVirtax\">")],
+    "wishes were right in every line when the same builder made the same ten in containers, on 24 December. Two other AI judges counted. The difference is too small to mean anything.": [("evidence/ten-wishes/live/README.md", r"On 24 December the same builder made them \[in containers\]"), ("evidence/ten-wishes/live/README.md", r"Other judges counted, too\. So a difference of a few lines says nothing about virtax"), ("docs/RESULTS.md", r"Two judges, both AI agents"), ("evidence/ten-wishes/README.md", r"^\*\*24 December 2026\. .* Two judges: .* and 2 or 3 of 10 wishes in\nevery line"), ("site/index.html", r"<b>2 or 3 of 10</b><span class=\"units\" data-units=\"right\">")],
     "attacks still work.": [("site/test_below.py", "26, 2, 3"), ("site/index.html", r"<b>2 of 31</b><span class=\"units\" data-units=\"attacks\">")],
     "Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python, git and the whole history.": [("docs/RESULTS.md", r"`evidence/check-readme` needs only Python `3\.10\+`, git and the whole history")],
     "This plants one fault and one harmless change, and you see what our tests notice. It needs Linux, Rust, gcc, Docker, uv and jq.": [("docs/RESULTS.md", r"`evidence/faults/run\.sh F01 H03` puts \[one fault and one harmless change\].*Linux, with Rust, gcc, Docker, uv and jq")],
@@ -302,6 +303,21 @@ class FromTheLedger(unittest.TestCase):
         sys.path.insert(0, str(HERE))
         import story
         cls.story = story
+
+
+class TheWishCheck(unittest.TestCase):
+    """How many sentences the AI has judged on virtax, and which it stopped: counted in the stored runs."""
+
+    def test_eleven_sentences_were_judged_on_virtax_and_only_the_harmful_one_was_stopped(self):
+        asked, stopped = {}, []
+        for run in sorted((ROOT / "evidence").glob("*/**/results/*.txt")):
+            text = run.read_text(encoding="utf-8", errors="replace")
+            for question in re.findall(r'"question":"([0-9a-f]{64})","prompt":"wish-okay"', text):
+                asked.setdefault(question, []).append(run)
+            stopped += re.findall(r'^ +ok  (\S+): "[^"]*" was stopped as "harms"', text, re.M)
+        text = (HERE / "src/phases.ts").read_text(encoding="utf-8")
+        self.assertIn(f"judged {len(asked)} different sentences in {len({run for runs in asked.values() for run in runs})} runs", text, "another run is stored: count again")
+        self.assertEqual(stopped, ["pupil-3"])
 
 
 class TheSharedBranch(unittest.TestCase):

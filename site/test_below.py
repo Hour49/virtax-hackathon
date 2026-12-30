@@ -38,7 +38,7 @@ class Below(unittest.TestCase):
         self.assertEqual((states["stopped"], states["still-works"], states["not-shown"]), (26, 2, 3))
         self.assertEqual((sum(s["virtax"] for s in scenes), sum(not s["virtax"] for s in scenes)), (15, 16))
         self.assertEqual(len(below.the_kill()["steps"]), 12)
-        self.assertEqual(below.against(), {"survived": [6, 10], "harmless": [7, 12, 20], "right": [2, 3, 10]})
+        self.assertEqual(below.against(), {"survived": [6, 10], "harmless": [7, 12, 20], "rightOnVirtax": [3, 4, 10], "right": [2, 3, 10]})
 
     def test_two_are_stopped_without_showing_by_what_and_one_was_not_tried_in_these_runs(self):
         """The one is X4b, another machine's address. It ran on virtax elsewhere (evidence/doorman/results) and got nothing, so the page may not say \"never\"."""

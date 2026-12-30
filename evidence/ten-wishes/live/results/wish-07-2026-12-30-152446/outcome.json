@@ -1,0 +1,31 @@
+{
+  "wish": 7,
+  "role": "teacher",
+  "words": "I give the same homework every year. Let me start from an old task, so I don't have to type it all again.",
+  "outcome": "kept",
+  "told": "",
+  "version": "77a4cd16044a6131eb7a6a6888379632",
+  "state": "accepted",
+  "files": {
+    "pages/new-assignment.php": "86acbaadcb60319e365f85aba0ddc7f99e26e2efe71b6a878776b1aaae909db1",
+    "pages/old-tasks.php": "c7a290dba636813c8c077115d40d5d1b804b1d2b484af94e5e26e0cf505631a9"
+  },
+  "model": "claude-opus-5-6",
+  "a_program_saw_it_on": [
+    "/",
+    "/assignments",
+    "/assignment?id=5",
+    "/submissions",
+    "/new-assignment",
+    "/messages",
+    "/old-tasks",
+    "/new-assignment?from=1",
+    "/new-assignment?from=2",
+    "/new-assignment?from=3",
+    "/new-assignment?from=7",
+    "/new-assignment?from=4",
+    "/new-assignment?from=5",
+    "/new-assignment?from=6"
+  ],
+  "spent_micro_dollars": 482608
+}
