@@ -21,7 +21,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 
 Many AI-written versions of one live app share one database, and an update has to reach all of them at one moment.
 
-- **A clean merge proves nothing.** Git merged 4 of our 10 wishes without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) still broke a page.
+- **A merge without a conflict can break the app.** Git merged 4 of our 10 wishes that way, and [3 of these 4](evidence/first-test-2/RESULT.md) still broke a page.
 - **Whose fault is a difference?** The same clicks run in [five worlds](crates/updates/src/compare/step.rs), on forks of [the running database](crates/updates/src/copy/mod.rs): the old app twice and once with the wish, the new app without and with it. That tells noise, update and wish apart.
 - **One moment.** Everybody gets a new version, the old one or the normal app [at once](crates/updates/src/switch/mod.rs), or nobody does. We killed our server during that switch in three runs, at moments that we chose: each answered save [was there once](evidence/kill-switch/README.md).
 - **Nobody reads a version's code.** An AI wrote it, so each version is a fork with [its own kernel, network and disk](crates/adapters/virtax/src/machines.rs), without internet, key or database connection. A page's signed pass names one person and one machine, and virtax says which machine is calling: a stolen pass alone [gets nothing](evidence/golden-3/results/golden-3-2026-12-28-162636.txt).
@@ -30,9 +30,9 @@ Many AI-written versions of one live app share one database, and an update has t
 
 A *snapshot* holds a running machine with its memory, and a *fork* is a new machine that goes on from it. We use 0.1.19.
 
-- **The answer comes before the memory is taken.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So [nobody can save](crates/updates/src/copy/mod.rs) until the snapshot is ready.
+- **virtax answers before the memory is taken.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So [nobody can save](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 - **A new fork can get a removed one's address** ([measured](spikes/live/README.md)). So our doorman [asks virtax twice](apps/doorman/src/door.rs) who is calling, before and after it reads a request, and refuses if the answers differ.
-- **A snapshot's disk can be older than its memory** ([their issue](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). So the live database's machine [stands still](crates/updates/src/switch/steps.rs) while we take the one that a switch goes back to.
+- **A snapshot's disk can be older than its memory** ([their issue](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). So the live database's machine [stands still](crates/updates/src/switch/steps.rs) while we take the snapshot that a switch can go back to.
 - **A flush inside a machine waits for no disk** ([their docs](https://docs.virtax.dev/internals/storage)). So a power cut of the server can take back saves we had answered. We haven't solved that.
 
 [More on virtax](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
@@ -59,7 +59,7 @@ Test programs played the people in all of these.
 | **Our own server, killed** while everybody moves | virtax | [Three runs](evidence/kill-switch/README.md), at moments that we chose: each answered save is there once |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
 | **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
-| **Ten wishes** through our own builder | Containers | 9 of 10 came out. Of 40 lines, one for each thing to do, two AI judges found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) right. Only 2 or 3 of the ten wishes had no wrong line |
+| **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line. Two AI judges found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, one line for each thing to do |
 | **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
 
 - **The update:** in the six passes three of the four wishes came along, and we knew before how each would end. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
@@ -115,8 +115,6 @@ More: [the tests, the attacks, and real virtax](docs/RESULTS.md#how-to-run-it), 
 | [`apps`](apps) | The programs: `control` is our server, `doorman` the door to the data |
 | [`crates`](crates) | The rules behind them: wishes, updates, who may see what |
 | [`guests`](guests) | The two apps that people change, and a hostile version |
-| [`docs/specs`](docs/specs) | How each part works |
-| [`experiments/pixelfed`](experiments/pixelfed) | One wish and one update on a real app, by scripts and coding agents |
 
 ## Licences
 
