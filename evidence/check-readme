@@ -1,16 +1,18 @@
 #!/usr/bin/env -S python3 -I
-"""Compares each number in the README's table "What ran, and what didn't pass" with the stored runs, the numbers in its other
-sentences and in the front page's own words too, and the sentence about the first commit and the lines of Rust with the
-history (docs/specs/09-evidence.md):
+"""Compares each number in the table "What ran, and what didn't pass" of docs/RESULTS.md and in the short one of README.md with the
+stored runs, the numbers in the other sentences of both and in the front page's own words too, and the sentence about the first
+commit and the lines of Rust with the history (docs/specs/09-evidence.md):
 
 evidence/check-readme [--root DIR] [--page INDEX.html]
 
 Each number is counted in the raw file, never read from a text about it. A row with a new run gets its new file here.
+Below, "the README" is both files: on 30 December 2026 its long parts went to docs/RESULTS.md. A sentence has to be in one of
+them, and is compared in each file that has it.
 --page also compares a built front page with the one that evidence/site/fill.py makes of the stored runs now. "-" reads it
 from a pipe. That page was online until 28 December 2026. The one that is online now is made in site/, and its numbers are held by
 site/story.py --check, site/below.py --check and site/test_sentences.py.
 
-What it does not see: outside of the table a number in words ("nine of ten") is compared only in the sentences that this
+What it does not see: outside of the tables a number in words ("nine of ten") is compared only in the sentences that this
 command knows. A new sentence with a result in words is never red, so write a new result in digits. Days, versions, "release 2"
 and what a computer needs ("4 GB", "4 processors") are passed over, and so are code and, on the front page, its title, its
 descriptions and the texts of its pictures.
@@ -23,6 +25,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import sqlite3
 import subprocess
@@ -36,7 +39,9 @@ from typing import NamedTuple
 if sys.version_info < (3, 10):
     sys.exit("evidence/check-readme needs Python 3.10 or later, and this is {}.{}".format(*sys.version_info))
 
+README, RESULTS = "README.md", "docs/RESULTS.md"
 HEADING = "## What ran, and what didn't pass"
+SHORT_HEADING = "## What ran"
 WORDS = {word: number for number, word in enumerate("one two three four five six seven eight nine ten".split(), 1)} | {"sixty": 60, "twice": 2}
 NUMBER = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b"
 RELEASE = r"\brelease \d+"
@@ -151,6 +156,27 @@ def text(path):
 
 def data(path):
     return json.loads(text(path))
+
+
+def texts(root):
+    """README.md and docs/RESULTS.md. A link is written as from the root, and one into docs/RESULTS.md as in that file itself, so a rule finds the same words in both."""
+
+    def as_from_the_root(file):
+        def link(found):
+            if re.match(r"\w+:", found[1]):
+                return found[0]
+            path, mark, place = found[1].partition("#")
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(file), path)) if path else file
+            return f"]({'' if mark and path == RESULTS else path}{mark}{place})"
+
+        return re.sub(r"\]\(([^()\s]+)\)", link, text(root / file))
+
+    return {file: as_from_the_root(file) for file in (README, RESULTS)}
+
+
+def in_one_line(root):
+    """Both texts, without the ends of their lines."""
+    return " ".join(" ".join(texts(root).values()).split())
 
 
 def from_root(root, path):
@@ -270,6 +296,16 @@ def always_the_same(root, passed, since):
 NEWEST_APART = "The newest run, counted apart, [passed too](#what-doesnt-work)."
 
 
+def says_once_that_it_passed(runs, row):
+    # A run with the doubt about smaller pieces has no sentence of its own for the link to lead to.
+    apart = max(runs.normal) in runs.since and not fill.IN_PIECES.search(text(max(runs.normal)))
+    if (row.count(NEWEST_APART), len(re.findall("newest", row, re.I))) != (apart, apart):
+        raise Wrong(f'the newest run {"passed and is counted apart, so the row has to say" if apart else "is none that passed and has a sentence of its own, so the row may not say"} "{NEWEST_APART}"')
+    # A pass more could also be said without a number: "it passed a seventh time".
+    if more := re.findall(r"\bpass\w*.{0,30}", re.sub(r"\bPassed [\w-]+ times\b|\bbetween the passes\b|\bdid not pass\b|\blast of these passes\b", "", row.replace(NEWEST_APART, "")), re.I):
+        raise Wrong(f'the row says once how often it passed, and here it says it again: "{more[0]}"')
+
+
 def an_update(root, row):
     name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
     run, saves, looks = f"{name}.txt", f"{name}-saves.txt", f"{name}-looks.txt"
@@ -285,13 +321,7 @@ def an_update(root, row):
     # Since H11 (#260) a step can have more words behind its page.
     pages = {step.rsplit(" on ", 1)[1].split(": ", 1)[0] for step in named.split("; ")}
     runs = updates(root)
-    # A run with the doubt about smaller pieces has no sentence of its own for the link to lead to.
-    apart = max(runs.normal) in runs.since and not fill.IN_PIECES.search(text(max(runs.normal)))
-    if (row.count(NEWEST_APART), len(re.findall("newest", row, re.I))) != (apart, apart):
-        raise Wrong(f'the newest run {"passed and is counted apart, so the row has to say" if apart else "is none that passed and has a sentence of its own, so the row may not say"} "{NEWEST_APART}"')
-    # A pass more could also be said without a number: "it passed a seventh time".
-    if more := re.findall(r"\bpass\w*.{0,30}", re.sub(r"\bPassed [\w-]+ times\b|\bbetween the passes\b|\bdid not pass\b|\blast of these passes\b", "", row.replace(NEWEST_APART, "")), re.I):
-        raise Wrong(f'the row says once how often it passed, and here it says it again: "{more[0]}"')
+    says_once_that_it_passed(runs, row)
     return [
         Count("Passed {}", [runs.that_passed()]),
         Count("always with the same {} wishes and release", [always_the_same(root, runs.passed, runs.since)]),
@@ -874,6 +904,74 @@ ROWS = {
 }
 
 
+# The short table of README.md. Its rows say less than those of docs/RESULTS.md, by the same counts. Each function takes the root, its row, and what the long rows counted.
+
+
+def of_the_long_row(long, name):
+    """{the words: their numbers} of a row of docs/RESULTS.md. If that one can't be counted, no short one can."""
+    counts, why = long.get(name, ([], "the table has no such row any more"))
+    if why:
+        raise Wrong(f"{RESULTS}, {name}: {why}")
+    return dict(counts)
+
+
+def the_same_words(its, *words):
+    return [Count(one, its[one]) for one in words]
+
+
+def a_short_sentence(root, row, long):
+    return the_same_words(of_the_long_row(long, "From a sentence to an app of your own"), "Passed in {} of {} runs", "with {} sentences")
+
+
+def a_short_update(root, row, long):
+    its, runs = of_the_long_row(long, "An update from beginning to end"), updates(root)
+    red = len(runs.normal) > len(runs.passed + runs.since)
+    if red != ("Other runs did not pass, see below" in row):
+        raise Wrong(f"{'some runs' if red else 'no run'} did not pass, and the row {'does not say' if red else 'says'} \"Other runs did not pass, see below\"")
+    if len(re.findall(r"\bpass", row, re.I)) != 1 + red or "newest" in row.lower():
+        raise Wrong("the row says once how often it passed, and nothing of the newest run: that stands below the table")
+    return the_same_words(its, "Passed {}", "always with the same {} wishes and release")
+
+
+def a_short_kill(root, row, long):
+    """A run in which an answered save is missing, or is there twice, is red in the long row already."""
+    return [Count("{} runs, at moments that we chose: each answered save is there once", of_the_long_row(long, "Our own server, killed in its switch")["In {} runs our script killed it"])]
+
+
+def a_short_hostile_version(root, row, long):
+    its = of_the_long_row(long, "A hostile version")
+    passed = next((numbers for words, numbers in its.items() if words.startswith("It gets nothing: ")), None)
+    if not passed:
+        raise Wrong(f"a run is red, so the row may not say that it gets nothing. {RESULTS} says what came back")
+    return [*the_same_words(its, "data in {} ways"), Count("It gets nothing, in each of {} runs", passed[2:3])]
+
+
+def the_short_attacks(root, row, long):
+    return the_same_words(of_the_long_row(long, "{} attack scenes"), "{} attack scenes", "{} stopped, and we show by what", "{} still work")
+
+
+def ten_short_wishes(root, row, long):
+    its = of_the_long_row(long, "{} wishes through our own builder")
+    return [*the_same_words(its, "{} wishes through our own builder", "{} of {} came out"),
+            Count("only {} or {} of the {} were right in every line", its["{} or {} of the {} wishes were right in every line"])]
+
+
+def the_short_first_test(root, row, long):
+    its = of_the_long_row(long, "The same {} sentences")
+    return [Count("{} of {} wishes survived", its["{} of {} survived"]), *the_same_words(its, "Our target was {}")]
+
+
+SHORT_ROWS = {
+    "A wish,": a_short_sentence,
+    "An update": a_short_update,
+    "Our own server, killed": a_short_kill,
+    "A hostile version": a_short_hostile_version,
+    "{} attack scenes": the_short_attacks,
+    "{} wishes through our own builder": ten_short_wishes,
+    "Our first update test": the_short_first_test,
+}
+
+
 # The other sentences of the README, and the front page's own words. Each function takes the root and gives its counts.
 
 
@@ -905,12 +1003,16 @@ IN_PIECES_AT_THE_TOP = f"[a version may only have read a list in smaller pieces]
 def our_last_update(root):
     """The result at the top of the README: of the newest run that passed."""
     run = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
-    linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
-    if linked != f"{run}.txt":
-        raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
-    in_pieces, says = fill.IN_PIECES.search(text(root / f"{run}.txt")), f"was there once, though {IN_PIECES_AT_THE_TOP}" in " ".join(text(root / "README.md").split())
-    if bool(in_pieces) != says:
-        raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
+    in_pieces = fill.IN_PIECES.search(text(root / f"{run}.txt"))
+    tops = {file: links for file, words in texts(root).items() if (links := re.findall(r"came along\]\(([^)]+)\)", words))}
+    if not tops:
+        raise Wrong("0 times a link at the result at the top, and one was wanted")
+    for file, links in tops.items():
+        if (linked := only(links, f"a link at the result at the top of {file}")) != f"{run}.txt":
+            raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
+        says = f"was there once, though {IN_PIECES_AT_THE_TOP}" in " ".join(texts(root)[file].split())
+        if bool(in_pieces) != says:
+            raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
     return [Count("In the last run with {} wishes on virtax that passed, by test programs, with a release that they had met before, {} of {} came along, and each of {} confirmed saves was there once", [
@@ -967,7 +1069,7 @@ def day_of(run):
 def our_runs_since(root):
     """Each normal run after the first one that failed after the six has a sentence of its own with a link, whether it passed or not
     (decided on 28 December 2026, before there was one). The table counts only the six as passed, and all that did not pass."""
-    runs, readme, counts = updates(root), " ".join(text(root / "README.md").split()), []
+    runs, readme, counts = updates(root), in_one_line(root), []
     for run in sorted(runs.since + runs.after[1:]):
         name, day, said = from_root(root, run), day_of(run), text(run)
         # One that broke off early has fewer files.
@@ -1078,7 +1180,8 @@ def our_faults(root):
 def our_history(root):
     """What the people of the last update saw, by the checker that the README tells a stranger to run on the same files."""
     name = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
-    if f"run={name}\n" not in text(root / "README.md"):
+    # Each command has to be about it, in both files.
+    if set(re.findall(r"^ *run=(.*)$", "\n".join(texts(root).values()), re.M)) != {name}:
         raise Wrong(f"the command that hides one save is not about the newest run that passed, {name}")
     its = f"{name}-saves.txt, {name}-looks.txt"
     history = seen_by_people.History(root / f"{name}-saves.txt", root / f"{name}-looks.txt")
@@ -1190,6 +1293,57 @@ def our_first_build(root):
 OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_shared_change, our_first_build)
 
 
+# The sentences of README.md that docs/RESULTS.md has in other words.
+
+
+def the_update_in_short(root):
+    """What stands below the short table about its row of the update."""
+    line = only(re.findall(r"^- \*\*The update:\*\* (.+)$", texts(root)[README], re.M), "a line about the update below the short table")
+    runs = updates(root)
+    says_once_that_it_passed(runs, re.sub(r"\bin the [\w-]+ passes\b", "", line))
+    moved, wishes = same(len(moved_of(run)[1]) for run in runs.passed), always_the_same(root, runs.passed, runs.since)
+    after = [runs.did_not_pass("after", "after the last that passed")]
+    return [
+        Count("in the {} passes {} of the {} wishes came along", [runs.that_passed(), (moved, "wishes whose new version runs at the end, in each run that passed", GOLDEN_2), wishes]),
+        Count("{} runs between the passes, {} before them" + (" and {} after them did not pass" if runs.after else " did not pass"), [
+            runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.did_not_pass("earlier", "before the first that passed"), *(after if runs.after else []),
+        ]),
+    ]
+
+
+def the_last_failure(root):
+    """The newest normal run that did not pass."""
+    runs = updates(root)
+    failed = max(run for run in runs.normal if run not in runs.passed + runs.since)
+    _, broken, pages = its_pages(root, failed)
+    return [Count("In the last run that failed, {} page was an error page", [(broken, "error pages of the newest run that did not pass", pages)])]
+
+
+def the_attacks_in_short(root):
+    """What stands below the short table about the attacks, and in "What doesn't work"."""
+    its = dict(attack_scenes(root))
+    return [
+        *the_same_words(its, "{} on virtax, {} without it, {} not tried in these runs", "{} were stopped or not tried"),
+        Count("{} attacks still work: {} hostile versions together", its["{} still work"] + its["{} hostile versions together"]),
+    ]
+
+
+def the_faults_in_short(root):
+    rows = [row for row in show.rows(data(root / FAULTS)) if row["id"].startswith("H")]
+    return [Count("{} of {} harmless changes were stopped by mistake when we tested our comparison, and a person is asked about {} more", [
+        (sum(row["with"].startswith("stops") for row in rows), "harmless changes that the comparison stops", FAULTS), (len(rows), "harmless changes", FAULTS),
+        (sum(row["with"] == "asks" for row in rows), "harmless changes about which the comparison asks a person", FAULTS),
+    ])]
+
+
+def the_sleeps_in_short(root):
+    home = went_home(root)
+    return [Count("That ran {}, with the machines of {} people", [home["runs"], home["people"]])]
+
+
+SHORT_OUTSIDE = (the_update_in_short, the_last_failure, the_attacks_in_short, the_faults_in_short, the_sleeps_in_short)
+
+
 def the_pages_memory(root):
     fork, container, machine = one_more_fork(root), one_more_container(root), one_more_machine(root)
     runs = len(files(root, MEMORY.format("forks-256M-10-health")))
@@ -1295,6 +1449,9 @@ def reason(error):
     return " ".join(said.split())
 
 
+NOBODY = "nobody counts this number"
+
+
 def compare(row, counts, number=NUMBER, passed_over=RELEASE, every=True):
     """(is it right, the number as the text has it, what was counted, what that is) for each number of a row, in its order.
     `every`: also a number in words has to be counted, and not only one in digits."""
@@ -1308,45 +1465,91 @@ def compare(row, counts, number=NUMBER, passed_over=RELEASE, every=True):
             counted[found[0].start(group)] = (wanted, f"{what}: {file}")
     for found in re.finditer(rf"{passed_over}|({number})", row, re.I):
         if found[1] and (every or found.start() in counted or found[1][0].isdigit()):
-            wanted, what = counted.get(found.start(), ("-", "nobody counts this number"))
+            wanted, what = counted.get(found.start(), ("-", NOBODY))
             lines.append((found.start(), str(value(found[1])) == str(wanted), found[1], wanted, what))
     return [line[1:] for line in sorted(lines, key=lambda line: line[0])]
 
 
-def check_row(root, markdown):
+def table_and_rest(words, heading):
+    """The rows of the table below the heading, or None, and the text without that table. A sentence may stand between the two."""
+    found = re.search(rf"(?m)^{re.escape(heading)}\n(?:(?![#|]).*\n)*(\|.*\n\|[-| :]+\n((?:\|.*(?:\n|\Z))+))", words)
+    if not found:
+        return None, words
+    return found[2].splitlines(), f"{words[:found.start(1)]}\n{words[found.end(1):]}"
+
+
+def count_row(rows, root, markdown, *more):
+    """(the name of the row, its counts, why it can't be counted)"""
     row = plain(markdown).strip().strip("|").strip()
-    name = next((name for name in ROWS if pattern(name).match(row)), None)
+    name = next((name for name in rows if pattern(name).match(row)), None)
     if not name:
-        counts, why = [], "no raw file is known for this row"
-    else:
-        try:
-            counts, why = ROWS[name](root, markdown), ""
-        # Whatever is wrong with a raw file, its row is red and the other rows are still counted.
-        except (Exception, SystemExit) as error:
-            counts, why = [], reason(error)
-    lines = compare(row, counts)
-    if why:
-        lines = [(False, number, "-", why) for _, number, _, _ in lines] or [(False, "-", "-", why)]
-    return name, row.split("|")[0].strip(), lines
+        return None, [], "no raw file is known for this row"
+    try:
+        return name, rows[name](root, markdown, *more), ""
+    # Whatever is wrong with a raw file, its row is red and the other rows are still counted.
+    except (Exception, SystemExit) as error:
+        return name, [], reason(error)
 
 
-def beside(root, words, functions):
-    """The numbers of a text that is no table. A number in words counts only where one of the functions names it."""
+def check_table(rows, root, file, heading, words, *more):
+    """[(the first cell of a row, its lines)], and {the name of a row: (its counts, why it can't be counted)}."""
+    found, _ = table_and_rest(words, heading)
+    if not found:
+        return [(heading.removeprefix("## "), [(False, "-", "-", f'{file} has no table below "{heading}"')])], {}
+    parts, counted = [], {}
+    for markdown in found:
+        row = plain(markdown).strip().strip("|").strip()
+        name, counts, why = count_row(rows, root, markdown, *more)
+        counted[name] = counts, why
+        lines = compare(row, counts)
+        if why:
+            lines = [(False, number, "-", why) for _, number, _, _ in lines] or [(False, "-", "-", why)]
+        parts.append((row.split("|")[0].strip(), lines))
+    parts += [(name, [(False, "-", "-", "the table has no such row any more")]) for name in rows if name not in counted]
+    return parts, counted
+
+
+def count_all(root, functions):
     counts, why = [], []
     for function in functions:
         try:
             counts += function(root)
         except (Exception, SystemExit) as error:
             why.append((False, "-", "-", reason(error)))
+    return counts, why
+
+
+def beside(root, words, functions):
+    """The numbers of a text that is no table. A number in words counts only where one of the functions names it."""
+    counts, why = count_all(root, functions)
     return compare(words, counts, MORE, NO_RESULT, every=False) + why
 
 
-def outside(root, readme):
-    """The README without its table, code, notes and the sentence that is compared with the history."""
-    left = re.sub(rf"(?m)^{re.escape(HEADING)}\n\s*(?:^\|.*(?:\n|\Z))+", "\n", readme)
-    left = re.sub(r"(?s)```.*?```|<!--.*?-->|`[^`\n]*`", " ", left)
-    left = re.sub(r"(?m)^\d+\. ", "", left)
-    return beside(root, SENTENCE.sub(" ", " ".join(plain(left).split())), OUTSIDE)
+def outside(root, told):
+    """{file: the lines} for both texts without their tables, code, notes and the sentence that is compared with the history. What a function of OUTSIDE counts has to stand
+    in one of them, and what one of SHORT_OUTSIDE counts in README.md. Each text that has it is compared."""
+    left = {}
+    for file, heading in ((README, SHORT_HEADING), (RESULTS, HEADING)):
+        words = table_and_rest(told[file], heading)[1]
+        words = re.sub(r"(?s)```.*?```|<!--.*?-->|`[^`\n]*`", " ", words)
+        words = re.sub(r"(?m)^\d+\. ", "", words)
+        left[file] = SENTENCE.sub(" ", " ".join(plain(words).split()))
+    own = {README: count_all(root, SHORT_OUTSIDE), RESULTS: count_all(root, OUTSIDE)}
+    lines = {}
+    for file, words in left.items():
+        [other] = left.keys() - {file}
+
+        def is_in(count, its):
+            return pattern(count.words, MORE).search(left[its])
+
+        (counts, why), (theirs, _) = own[file], own[other]
+        here = [count for count in counts if file == README or is_in(count, file) or not is_in(count, other)] + [count for count in theirs if is_in(count, file)]
+        lines[file] = compare(words, here, MORE, NO_RESULT, every=False)
+        if why:
+            # Its sentence may be the one that can't be counted.
+            maybe = f"{NOBODY}, or this is why: {'; '.join(what for *_, what in why)}"
+            lines[file] = [(right, number, wanted, maybe if what == NOBODY else what) for right, number, wanted, what in lines[file]] + why
+    return lines
 
 
 # The front page
@@ -1460,8 +1663,9 @@ def last_commit(root, day):
     raise Wrong(f"the history has no commit up to {day}")
 
 
-def check_sentence(root, readme):
-    found = SENTENCE.findall(" ".join(plain(readme).split()))
+def check_sentence(root, told):
+    words = " ".join(" ".join(map(plain, told.values())).split())
+    found = SENTENCE.findall(words)
     if len(found) != 1:
         return [(False, "-", "-", f"the README has the sentence about the first commit and the lines of Rust {len(found)} times, and once was wanted")]
     first_said, evening, *numbers = found[0]
@@ -1471,6 +1675,10 @@ def check_sentence(root, readme):
         first_said = str(datetime.strptime(first_said, "%d %B %Y").date())
         first = first_day(root)
         lines.append((first_said == str(first), first_said, first, "the author date of the first commit: git log"))
+        # The day alone, without the lines of Rust, may stand there more often.
+        for again in re.findall(r"first commit is from (\d+ \w+ \d{4})", SENTENCE.sub(" ", words)):
+            again = str(datetime.strptime(again, "%d %B %Y").date())
+            lines.append((again == str(first), again, first, "the author date of the first commit, said again: git log"))
         day = the_day(evening, first)
         commit = last_commit(root, day)
         counts = [count_lines(root, commit, paths) for paths in (RUST, TESTS_AND_FAKES)]
@@ -1484,15 +1692,6 @@ def check_sentence(root, readme):
     return lines
 
 
-def table(readme):
-    """The rows of the table below the heading."""
-    _, heading, below = readme.partition(f"{HEADING}\n")
-    found = re.match(r"\s*\|.*\n\|[-| :]+\n((?:\|.*(?:\n|$))+)", below)
-    if not heading or not found:
-        raise Wrong(f'README.md has no table below "{HEADING}"')
-    return found[1].splitlines()
-
-
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent, metavar="DIR")
@@ -1500,27 +1699,23 @@ def main(arguments):
     wanted = parser.parse_args(arguments)
     root = wanted.root
     try:
-        readme = text(root / "README.md")
+        told = texts(root)
     except (OSError, ValueError) as error:
         print(f"FAILED  -  -  {reason(error)}")
         return 1
 
-    parts = []
-    try:
-        rows = [check_row(root, markdown) for markdown in table(readme)]
-        parts += [(title, lines) for _, title, lines in rows]
-        gone = [name for name in ROWS if name not in {name for name, _, _ in rows}]
-        parts += [(name, [(False, "-", "-", "the table has no such row any more")]) for name in gone]
-    except Wrong as error:
-        parts.append((HEADING.removeprefix("## "), [(False, "-", "-", reason(error))]))
-    parts.append(("Outside of the table", outside(root, readme)))
+    parts, long = check_table(ROWS, root, RESULTS, HEADING, told[RESULTS])
+    short, _ = check_table(SHORT_ROWS, root, README, SHORT_HEADING, told[README], long)
+    left = outside(root, told)
+    parts.append(("Outside of the table", left[RESULTS]))
+    parts += [(f"{README}: {title}", lines) for title, lines in [*short, ("outside of the table", left[README])]]
     try:
         parts.append((f"The front page's own words, {TEMPLATE}", template(root)))
     except (OSError, ValueError) as error:
         parts.append((f"The front page's own words, {TEMPLATE}", [(False, "-", "-", reason(error))]))
     if wanted.page:
         parts.append(("The built front page", built(root, wanted.page)))
-    parts.append(("Written by AI agents", check_sentence(root, readme)))
+    parts.append(("Written by AI agents", check_sentence(root, told)))
 
     numbers, failed = 0, 0
     for title, lines in parts:

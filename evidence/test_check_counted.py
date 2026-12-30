@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_check_beside import AFTER_THEM, red
-from test_check_readme import NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, call, counts, check, failed, read, side_by_side, tree, update
+from test_check_readme import call, check, counts, failed, LONG, NEWEST_APART, NOT_PLANTED, of_results, OUTSIDE, PLANTED, read, RESULTS_FILE, ROOT, side_by_side, tree, update
 
 RESULTS = "evidence/golden-2/results"
 TABLE_ROW = "An update from beginning to end"
@@ -46,7 +46,7 @@ def a_run(passed=True, more=""):
 def the_readme(sentence, newest=True, doubt=""):
     """The README as it has to be after the run. `newest`: it passed, so the result at the top and the command are about it. `doubt`, or a run that
     did not pass: the row says nothing of the newest run."""
-    words = replaced(README, ("each of 31 confirmed saves was there once.\n", f"each of 31 confirmed saves was there once. {sentence}\n"))
+    words = replaced(LONG, ("each of 31 confirmed saves was there once.\n", f"each of 31 confirmed saves was there once. {sentence}\n"))
     if newest:
         old = "golden-2-2026-12-28-150806"
         words = replaced(words, (f"[4 of 4 came along]({RESULTS}/{old}.txt), and each of 31 confirmed", f"[4 of 4 came along]({NEW}.txt), and each of 33 confirmed"),
@@ -57,7 +57,7 @@ def the_readme(sentence, newest=True, doubt=""):
 
 def asks(run, readme, without=(), files=FILES, folders=FOLDERS, more=None):
     """(exit code, what it says) of a tree with this run in it. `without`: the ends of the names of what is missing."""
-    changes = {"README.md": readme} | (more or {})
+    changes = {RESULTS_FILE: readme} | (more or {})
     if run:
         changes[f"{NEW}.txt"] = run
     with tempfile.TemporaryDirectory() as folder:
@@ -66,7 +66,7 @@ def asks(run, readme, without=(), files=FILES, folders=FOLDERS, more=None):
         for end in (*files, *folders):
             if end not in without:
                 (root / f"{NEW}{end}").symlink_to(ROOT / f"{AFTER_THEM}{end}")
-        return call("--root", str(root))
+        return of_results(call("--root", str(root)))
 
 
 def why(said):
@@ -109,7 +109,7 @@ class ARunThatPassed(unittest.TestCase):
         code, said = asks(a_run(), the_readme(""))
         self.assertEqual(code, 1, said)
         self.assertIn(f"...]({NEW}.txt)", why(said))
-        code, said = asks(a_run(), README)
+        code, said = asks(a_run(), LONG)
         self.assertEqual(code, 1, said)
         self.assertIn("the result at the top links to", why(said))
 
@@ -161,7 +161,7 @@ class ARunThatDidNotPass(unittest.TestCase):
         self.assertIn("the row may not say", failed(said)[0][1])
 
     def test_a_readme_that_leaves_it_out_is_red(self):
-        code, said = asks(a_run(passed=False), replaced(README, (NEWEST_APART, "")))
+        code, said = asks(a_run(passed=False), replaced(LONG, (NEWEST_APART, "")))
         self.assertEqual(code, 1, said)
         [(row, line)] = failed(said)
         self.assertTrue(row.startswith(TABLE_ROW), said)
@@ -173,7 +173,7 @@ class ARunThatDidNotPass(unittest.TestCase):
     def test_a_run_without_its_own_file_or_its_end_is_red(self):
         for name, run in (("no file", None), ("no end", re.sub(r"\nended with: \d+\n\Z", "\n", a_run(passed=False)))):
             with self.subTest(name):
-                code, said = asks(run, README)
+                code, said = asks(run, LONG)
                 self.assertEqual(code, 1, said)
                 self.assertIn(f"no {Path(NEW).name}.txt says how it ended", why(said))
 
@@ -199,7 +199,7 @@ class ARunThatDidNotPass(unittest.TestCase):
         self.assertIn(f"{NEW}-load.txt", why(said))
 
     def test_with_a_planted_mistake_it_is_none_of_these(self):
-        code, said = asks(replaced(a_run(passed=False), (NOT_PLANTED, f"{PLANTED}missed-deadlines")), README)
+        code, said = asks(replaced(a_run(passed=False), (NOT_PLANTED, f"{PLANTED}missed-deadlines")), LONG)
         self.assertEqual((code, len(failed(said)), red(said, OUTSIDE)), (1, 1, []), said)
         self.assertIn("planted mistake", failed(said)[0][1])
 
