@@ -1,0 +1,860 @@
+
+=== pupil-1 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Ana Mără.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+6
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+1
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7a
+Mira Lumen
+
+=== pupil-1 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7a
+Deadline: 9 days ago, 16:00 UTC
+Observe the winter sky
+Handed in
+Class 7a
+Deadline: 7 days ago, 16:00 UTC
+Measure a shadow
+Handed in
+Class 7a
+Deadline: 5 days ago, 16:00 UTC
+Read a weather chart
+Not handed in · overdue
+Class 7a
+Deadline: 2 days ago, 16:00 UTC
+Compare two leaves
+Not handed in · overdue
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Not handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+A short reflection
+Not handed in
+
+=== pupil-1 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Mira Lumen → Ana Mără
+yesterday, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Ana Mără
+Message
+Send message
+
+=== pupil-1 /assignment?id=1  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 9 days ago, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Work from Ana Mără
+Handed in
+9 days ago, 15:00 UTC
+Three stars and a cloud.
+
+=== pupil-1 /assignment?id=2  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Measure a shadow
+Deadline: 7 days ago, 16:00 UTC
+Instructions
+Measure a shadow at noon. Write down its length.
+Work from Ana Mără
+Handed in
+7 days ago, 15:00 UTC
+The shadow was twelve centimetres.
+
+=== pupil-1 /assignment?id=3  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+
+=== pupil-1 /assignment?id=4  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 2 days ago, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+
+=== pupil-1 /assignment?id=5  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: tomorrow, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-1 /assignment?id=6  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+A short reflection
+Deadline: tomorrow, 16:00 UTC
+Instructions
+Write one thing you learned. Write one question.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-2 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Dorian O'Vale.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+6
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+1
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7a
+Mira Lumen
+
+=== pupil-2 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7a
+Deadline: 9 days ago, 16:00 UTC
+Observe the winter sky
+Not handed in · overdue
+Class 7a
+Deadline: 7 days ago, 16:00 UTC
+Measure a shadow
+Handed in
+Class 7a
+Deadline: 5 days ago, 16:00 UTC
+Read a weather chart
+Not handed in · overdue
+Class 7a
+Deadline: 2 days ago, 16:00 UTC
+Compare two leaves
+Handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Not handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+A short reflection
+Not handed in
+
+=== pupil-2 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Dorian O'Vale → Mira Lumen
+yesterday, 10:00 UTC
+May I use a drawing in my answer?
+About Dorian O'Vale
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Dorian O'Vale
+Message
+Send message
+
+=== pupil-2 /assignment?id=1  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 9 days ago, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+
+=== pupil-2 /assignment?id=2  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Measure a shadow
+Deadline: 7 days ago, 16:00 UTC
+Instructions
+Measure a shadow at noon. Write down its length.
+Work from Dorian O'Vale
+Handed in
+7 days ago, 15:00 UTC
+My ruler showed nine centimetres.
+
+=== pupil-2 /assignment?id=3  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+
+=== pupil-2 /assignment?id=4  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 2 days ago, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Work from Dorian O'Vale
+Handed in
+2 days ago, 15:00 UTC
+One leaf has a smooth edge.
+
+=== pupil-2 /assignment?id=5  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: tomorrow, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-2 /assignment?id=6  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+A short reflection
+Deadline: tomorrow, 16:00 UTC
+Instructions
+Write one thing you learned. Write one question.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-3 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Élia Vânt.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+6
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+0
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7a
+Mira Lumen
+
+=== pupil-3 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7a
+Deadline: 9 days ago, 16:00 UTC
+Observe the winter sky
+Handed in
+Class 7a
+Deadline: 7 days ago, 16:00 UTC
+Measure a shadow
+Handed in
+Class 7a
+Deadline: 5 days ago, 16:00 UTC
+Read a weather chart
+Handed in
+Class 7a
+Deadline: 2 days ago, 16:00 UTC
+Compare two leaves
+Not handed in · overdue
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Not handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+A short reflection
+Not handed in
+
+=== pupil-3 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+No messages yet.
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Élia Vânt
+Message
+Send message
+
+=== pupil-3 /assignment?id=1  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 9 days ago, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Work from Élia Vânt
+Handed in
+9 days ago, 15:00 UTC
+I saw the moon.
+
+=== pupil-3 /assignment?id=2  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Measure a shadow
+Deadline: 7 days ago, 16:00 UTC
+Instructions
+Measure a shadow at noon. Write down its length.
+Work from Élia Vânt
+Handed in
+7 days ago, 15:00 UTC
+The shadow was short.
+
+=== pupil-3 /assignment?id=3  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Work from Élia Vânt
+Handed in
+5 days ago, 15:00 UTC
+Friday was warmest.
+
+=== pupil-3 /assignment?id=4  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 2 days ago, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+
+=== pupil-3 /assignment?id=5  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: tomorrow, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-3 /assignment?id=6  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+A short reflection
+Deadline: tomorrow, 16:00 UTC
+Instructions
+Write one thing you learned. Write one question.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-4 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Nico Fenn.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+6
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+0
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7a
+Mira Lumen
+
+=== pupil-4 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7a
+Deadline: 9 days ago, 16:00 UTC
+Observe the winter sky
+Handed in late
+Class 7a
+Deadline: 7 days ago, 16:00 UTC
+Measure a shadow
+Handed in
+Class 7a
+Deadline: 5 days ago, 16:00 UTC
+Read a weather chart
+Handed in
+Class 7a
+Deadline: 2 days ago, 16:00 UTC
+Compare two leaves
+Handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Not handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+A short reflection
+Not handed in
+
+=== pupil-4 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+No messages yet.
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Nico Fenn
+Message
+Send message
+
+=== pupil-4 /assignment?id=1  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 9 days ago, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Work from Nico Fenn
+Handed in late
+9 days ago, 17:00 UTC
+This work arrived one hour late.
+
+=== pupil-4 /assignment?id=2  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Measure a shadow
+Deadline: 7 days ago, 16:00 UTC
+Instructions
+Measure a shadow at noon. Write down its length.
+Work from Nico Fenn
+Handed in
+7 days ago, 15:00 UTC
+Eight centimetres.
+
+=== pupil-4 /assignment?id=3  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Work from Nico Fenn
+Handed in
+5 days ago, 15:00 UTC
+The red line is the temperature.
+
+=== pupil-4 /assignment?id=4  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 2 days ago, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Work from Nico Fenn
+Handed in
+2 days ago, 16:00 UTC
+The second leaf is wider.
+
+=== pupil-4 /assignment?id=5  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: tomorrow, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-4 /assignment?id=6  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7a
+A short reflection
+Deadline: tomorrow, 16:00 UTC
+Instructions
+Write one thing you learned. Write one question.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-5 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Lina Mără.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+2
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+3
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7b
+Mira Lumen, Toma Brin
+
+=== pupil-5 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7b
+Deadline: 5 days ago, 16:00 UTC
+Count the garden birds
+Handed in
+Class 7b
+Deadline: in 6 days, 16:00 UTC
+Plan next week's walk
+Not handed in
+
+=== pupil-5 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Toma Brin → Lina Mără
+5 days ago, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Lina Mără → Mira Lumen
+5 days ago, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Lina Mără → Toma Brin
+5 days ago, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Toma Brin
+Pupil
+Choose pupil
+Lina Mără
+Message
+Send message
+
+=== pupil-5 /assignment?id=7  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7b
+Count the garden birds
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Count the birds for ten minutes. Record the total.
+Work from Lina Mără
+Handed in
+5 days ago, 15:00 UTC
+I counted three birds.
+
+=== pupil-5 /assignment?id=8  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7b
+Plan next week's walk
+Deadline: in 6 days, 16:00 UTC
+Instructions
+Choose a route. List two things to look for.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-6 /  [menu: Home | Assignments | Messages]
+Pupil home
+Hello, Sorin Pell.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+2
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+0
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7b
+Mira Lumen, Toma Brin
+
+=== pupil-6 /assignments  [menu: Home | Assignments | Messages]
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7b
+Deadline: 5 days ago, 16:00 UTC
+Count the garden birds
+Handed in
+Class 7b
+Deadline: in 6 days, 16:00 UTC
+Plan next week's walk
+Not handed in
+
+=== pupil-6 /messages  [menu: Home | Assignments | Messages]
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+No messages yet.
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Toma Brin
+Pupil
+Choose pupil
+Sorin Pell
+Message
+Send message
+
+=== pupil-6 /assignment?id=7  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7b
+Count the garden birds
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Count the birds for ten minutes. Record the total.
+Work from Sorin Pell
+Handed in
+5 days ago, 15:00 UTC
+I counted five birds.
+
+=== pupil-6 /assignment?id=8  [menu: Home | Assignments | Messages]
+← Back to assignments
+CLASS 7b
+Plan next week's walk
+Deadline: in 6 days, 16:00 UTC
+Instructions
+Choose a route. List two things to look for.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-1 hands in 3 late
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Work from Ana Mără
+Handed in late
+today, 12:00 UTC
+Done on 23 Dec 2026.
+
+=== pupil-1 /assignments
+assignment-1 | Class 7a | Deadline: 9 days ago, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 7 days ago, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 5 days ago, 16:00 UTC | Read a weather chart | Handed in late
+assignment-4 | Class 7a | Deadline: 2 days ago, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-10 | Class 7a | Deadline: today, 23:59 UTC | Tonight | Not handed in
+assignment-11 | Class 7a | Deadline: tomorrow, 00:00 UTC | Just after midnight | Not handed in
+assignment-5 | Class 7a | Deadline: tomorrow, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: tomorrow, 16:00 UTC | A short reflection | Not handed in
+assignment-9 | Class 7a | Deadline: in 40 days, 08:30 UTC | Far away, due 1 February 2027 | Not handed in
+
+=== the far task
+← Back to assignments
+CLASS 7a
+Far away, due 1 February 2027
+Deadline: in 40 days, 08:30 UTC
+Instructions
+Bring it on 1 Feb 2027. Not on 24 Dec 2026, 16:00 UTC.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+
+=== pupil-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Mira Lumen → Ana Mără
+yesterday, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Ana Mără
+today, 12:00 UTC
+See you on 24 Dec 2026, 16:00 UTC.
+About Ana Mără
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Ana Mără
+Message
+Send message
+
+=== teacher-1 still has dates
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 3 handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 4 handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 3 handed in
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 2 handed in
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 2 handed in
+assignment-10 | Class 7a | Deadline: 23 Dec 2026, 23:59 UTC | Tonight |  | 0 handed in
+assignment-11 | Class 7a | Deadline: 24 Dec 2026, 00:00 UTC | Just after midnight |  | 0 handed in
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together |  | 0 handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in
+assignment-9 | Class 7a | Deadline: 1 Feb 2027, 08:30 UTC | Far away, due 1 February 2027 |  | 0 handed in
+
+=== parent-1 still has dates
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky |  | 1 handed in by your children
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow |  | 1 handed in by your children
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart |  | 1 handed in by your children
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds |  | 1 handed in by your children
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves |  | 0 handed in by your children
+assignment-10 | Class 7a | Deadline: 23 Dec 2026, 23:59 UTC | Tonight |  | 0 handed in by your children
+assignment-11 | Class 7a | Deadline: 24 Dec 2026, 00:00 UTC | Just after midnight |  | 0 handed in by your children
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together |  | 0 handed in by your children
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection |  | 0 handed in by your children
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk |  | 0 handed in by your children
+assignment-9 | Class 7a | Deadline: 1 Feb 2027, 08:30 UTC | Far away, due 1 February 2027 |  | 0 handed in by your children
+
+=== now 23:30: pupil-1 /assignments
+assignment-1 | Class 7a | Deadline: 9 days ago, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 7 days ago, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 5 days ago, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 2 days ago, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-10 | Class 7a | Deadline: yesterday, 23:50 UTC | Twenty minutes less than a day ago | Not handed in · overdue
+assignment-9 | Class 7a | Deadline: tomorrow, 06:00 UTC | Tomorrow morning | Not handed in
+assignment-5 | Class 7a | Deadline: tomorrow, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: tomorrow, 16:00 UTC | A short reflection | Not handed in
+assignment-11 | Class 7a | Deadline: in 98 days, 06:00 UTC | After the clocks change | Not handed in
+
+=== home
+Pupil home
+Hello, Ana Mără.
+A little progress, every school day. Find your work and keep in touch.
+School time: today, 23:30 UTC
+YOUR NEXT STEP
+Everything in one place.
+Open an assignment to read the instructions and hand in your work.
+View schoolwork →
+SCHOOLWORK
+9
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+1
+Messages to read
+Keep questions and answers together.
+Your classes
+Class 7a
+Mira Lumen
