@@ -1,4 +1,4 @@
-//! What the tests of vx-widget in `pointing` leave open (spec 12, part 2b).
+//! What the tests in `pointing` leave open (spec 12, part 2b).
 
 use crate::app::SECRET;
 use crate::author::WISH;
