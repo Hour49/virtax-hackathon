@@ -642,7 +642,7 @@ def a_save_less_at_the_end(name):
     return once(f"{name}.txt", count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{name}-saves.txt", " saved\n", " unknown\n")
 
 
-LIVE_WISHES = "evidence/ten-wishes/live/results"
+LIVE_WISHES, LIVE_JUDGES = "evidence/ten-wishes/live/results", "evidence/ten-wishes/live/judge"
 
 
 def live_run(wish):
@@ -665,11 +665,27 @@ def a_live_wish_ran_again():
     return {f"{LIVE_WISHES}/{new}.txt": read(f"{run}.txt"), f"{LIVE_WISHES}/starts.jsonl": read(f"{LIVE_WISHES}/starts.jsonl") + starts} | {f"{LIVE_WISHES}/{new}/{name}": what for name, what in its.items()}
 
 
+def judged_live(change, *judges):
+    """The answers of these judges, or of both, after this change."""
+    return {name: text for judge in judges or ("first", "second") for name, text in with_json(f"{LIVE_JUDGES}/{judge}/answers.json", lambda its: change(its["wishes"])).items()}
+
+
+def a_line_was_added_to_wish_2():
+    """In the plan, and both judges call it wrong."""
+    plan = "evidence/plans/wishes.md"
+    before, mark, after = read(plan).partition("## Wish 2:")
+    line = "**Done when**\n\n- "
+    if line not in after:
+        raise AssertionError(f"wish 2 has no {line!r}: change this test")
+    return {plan: before + mark + after.replace(line, f"{line}One thing more.\n- ", 1)} | judged_live(lambda wishes: wishes["2"].append({"line": len(wishes["2"]) + 1, "right": False}))
+
+
 def another_live_wish_was_refused():
-    """Wish 3 in the place of wish 6."""
+    """Wish 3 in the place of wish 6, and the judges call none of its lines right."""
     refused = json.loads(read(f"{live_run(6)}/outcome.json"))
     return (with_json(f"{live_run(6)}/outcome.json", lambda its: its.update(outcome="kept", state="accepted"))
-            | with_json(f"{live_run(3)}/outcome.json", lambda its: its.update(outcome="not built", state="not_built", told=refused["told"])))
+            | with_json(f"{live_run(3)}/outcome.json", lambda its: its.update(outcome="not built", state="not_built", told=refused["told"]))
+            | judged_live(lambda wishes: [line.update(right=False) for line in wishes["3"]]))
 
 
 def a_live_answer_cost_more():
@@ -747,6 +763,14 @@ CHANGES = {
     "another wish was refused on virtax": ([ON_VIRTAX], another_live_wish_was_refused, [-3, 1]),
     "the writer made up fewer wishes": ([ON_VIRTAX], lambda: once("evidence/plans/wishes.md", "made up 4 to 10", "made up 5 to 9"), [1, -1, -2, -2]),
     "an answer on virtax cost a dollar and a cent more": ([ON_VIRTAX], a_live_answer_cost_more, [1, 1]),
+    "both judges call a line less right": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["4"][0].update(right=False)), [-1, -1, -1, -1]),
+    "one judge calls a line less right": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["1"][4].update(right=False), "second"), []),
+    "one judge calls a wish less right in every line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["10"][2].update(right=False), "first"), [-1]),
+    "a third judge": ([ON_VIRTAX], lambda: {f"{LIVE_JUDGES}/{judge}/answers.json": read(f"{LIVE_JUDGES}/first/answers.json") for judge in ("first", "third")}, [1]),
+    "a line more in the plan of a wish": ([ON_VIRTAX], a_line_was_added_to_wish_2, [1, 1]),
+    "a judge left out a line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"].pop(), "second"), []),
+    "a judge gave an answer that is neither": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"][0].update(right="close"), "second"), []),
+    "a judge calls a line right that was not built": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["6"][0].update(right=True)), []),
     "a check on virtax was red": ([ON_VIRTAX], lambda: once(f"{live_run(4)}.txt", "    ok  control stopped cleanly", "FAILED  control stopped cleanly"), []),
     "a run on virtax ended with 1": ([ON_VIRTAX], lambda: once(f"{live_run(4)}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
     "a wish on virtax was only ready to try": ([ON_VIRTAX], lambda: with_json(f"{live_run(4)}/outcome.json", lambda its: its.update(outcome="ready", state="ready")), []),

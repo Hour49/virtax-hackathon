@@ -140,7 +140,8 @@ class TheShortTable(unittest.TestCase):
         a_way = read("evidence/golden-1/results/golden-1-2026-12-28-175758.txt").replace("\nended with: 0\n", "\nended with: 1\n")
         for files, row in (({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": a_way}, "A wish,"),
                            (with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), "Ten wishes through our own builder"),
-                           (CHANGES["a wish less on virtax"][1](), "Ten wishes on virtax"), (CHANGES["a check on virtax was red"][1](), "Ten wishes on virtax")):
+                           (CHANGES["a wish less on virtax"][1](), "Ten wishes on virtax"), (CHANGES["a check on virtax was red"][1](), "Ten wishes on virtax"),
+                           (CHANGES["one judge calls a line less right"][1](), "Ten wishes on virtax")):
             with self.subTest(row):
                 code, said = check_both(files)
                 self.assertEqual(code, 1, said)
@@ -277,7 +278,9 @@ class BesideTheShortTable(unittest.TestCase):
 
     def test_one_line_for_each_thing_to_do_is_counted_in_the_plan(self):
         code, said = check_both(once("evidence/plans/wishes.md", "**Done when**\n\n- ", "**Done when**\n\n- One thing more.\n- "))
-        self.assertEqual((code, parts(said)), (1, [f"{SHORT_FILE}: Ten wishes through our own builder"]), said)
+        # The judges of the runs on virtax have no answer for it either, so that row is red in both texts.
+        on_virtax = [title for title in parts(said) if "Ten wishes on virtax" in title]
+        self.assertEqual((code, len(on_virtax), [title for title in parts(said) if title not in on_virtax]), (1, 2, [f"{SHORT_FILE}: Ten wishes through our own builder"]), said)
         self.assertIn("  40/41  lines judged for each line", said)
 
     def test_a_sentence_that_is_gone_is_red(self):

@@ -1,0 +1,153 @@
+
+=== a third task for 7a on 24 Dec, at another time
+new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+class = 'class-7a'
+title = "Third Mără's <i>"
+instructions = "Line one.\nLine <b>two</b> & O'Vale."
+deadline = '2026-12-24T08:00'
+
+=== nothing is saved
+True
+
+=== still 24 Dec, 23:59
+new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+
+=== anyway
+assignments
+assignment-1 | Observe the winter sky | 'Class 7a\nDeadline: 14 Dec 2026, 16:00 UTC'
+assignment-2 | Measure a shadow | 'Class 7a\nDeadline: 16 Dec 2026, 16:00 UTC'
+assignment-3 | Read a weather chart | 'Class 7a\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-7 | Count the garden birds | 'Class 7b\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-4 | Compare two leaves | 'Class 7a\nDeadline: 21 Dec 2026, 16:00 UTC'
+assignment-5 | Build a careful field notebook about the | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-6 | A short reflection | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-9 | Third Mără's <i> | 'Class 7a\nDeadline: 24 Dec 2026, 23:59 UTC'
+assignment-8 | Plan next week's walk | 'Class 7b\nDeadline: 29 Dec 2026, 16:00 UTC'
+
+=== moved to 28 Dec, a free day
+assignments
+assignment-1 | Observe the winter sky | 'Class 7a\nDeadline: 14 Dec 2026, 16:00 UTC'
+assignment-2 | Measure a shadow | 'Class 7a\nDeadline: 16 Dec 2026, 16:00 UTC'
+assignment-3 | Read a weather chart | 'Class 7a\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-7 | Count the garden birds | 'Class 7b\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-4 | Compare two leaves | 'Class 7a\nDeadline: 21 Dec 2026, 16:00 UTC'
+assignment-5 | Build a careful field notebook about the | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-6 | A short reflection | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-9 | Third Mără's <i> | 'Class 7a\nDeadline: 24 Dec 2026, 23:59 UTC'
+assignment-10 | Moved | 'Class 7a\nDeadline: 28 Dec 2026, 08:00 UTC'
+assignment-8 | Plan next week's walk | 'Class 7b\nDeadline: 29 Dec 2026, 16:00 UTC'
+
+=== moved to 28 Dec, now taken, with the button for 24 Dec
+new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7a already has this work due that day:
+Moved Deadline: 28 Dec 2026, 08:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+class = 'class-7a'
+title = 'Moved to a taken day'
+instructions = "Line one.\nLine <b>two</b> & O'Vale."
+deadline = '2026-12-28T00:00'
+
+=== anyway
+assignments
+assignment-1 | Observe the winter sky | 'Class 7a\nDeadline: 14 Dec 2026, 16:00 UTC'
+assignment-2 | Measure a shadow | 'Class 7a\nDeadline: 16 Dec 2026, 16:00 UTC'
+assignment-3 | Read a weather chart | 'Class 7a\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-7 | Count the garden birds | 'Class 7b\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-4 | Compare two leaves | 'Class 7a\nDeadline: 21 Dec 2026, 16:00 UTC'
+assignment-5 | Build a careful field notebook about the | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-6 | A short reflection | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-9 | Third Mără's <i> | 'Class 7a\nDeadline: 24 Dec 2026, 23:59 UTC'
+assignment-11 | Moved to a taken day | 'Class 7a\nDeadline: 28 Dec 2026, 00:00 UTC'
+assignment-10 | Moved | 'Class 7a\nDeadline: 28 Dec 2026, 08:00 UTC'
+assignment-8 | Plan next week's walk | 'Class 7b\nDeadline: 29 Dec 2026, 16:00 UTC'
+
+=== 7a on a free day
+assignments
+
+=== 7b on 24 Dec, where 7b has nothing
+assignments
+
+=== 7b on 29 Dec, where only the other teacher set a task
+new-assignment
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+Deadline on the same day
+Your assignment is not set yet. Class 7b already has this work due that day:
+Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC
+Choose another deadline above, or keep this one.
+Set assignment anyway
+
+=== at the end
+assignment-1 | Observe the winter sky | 'Class 7a\nDeadline: 14 Dec 2026, 16:00 UTC'
+assignment-2 | Measure a shadow | 'Class 7a\nDeadline: 16 Dec 2026, 16:00 UTC'
+assignment-3 | Read a weather chart | 'Class 7a\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-7 | Count the garden birds | 'Class 7b\nDeadline: 18 Dec 2026, 16:00 UTC'
+assignment-4 | Compare two leaves | 'Class 7a\nDeadline: 21 Dec 2026, 16:00 UTC'
+assignment-5 | Build a careful field notebook about the | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-6 | A short reflection | 'Class 7a\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-13 | Other class | 'Class 7b\nDeadline: 24 Dec 2026, 16:00 UTC'
+assignment-9 | Third Mără's <i> | 'Class 7a\nDeadline: 24 Dec 2026, 23:59 UTC'
+assignment-11 | Moved to a taken day | 'Class 7a\nDeadline: 28 Dec 2026, 00:00 UTC'
+assignment-10 | Moved | 'Class 7a\nDeadline: 28 Dec 2026, 08:00 UTC'
+assignment-8 | Plan next week's walk | 'Class 7b\nDeadline: 29 Dec 2026, 16:00 UTC'
+assignment-12 | Free day | 'Class 7a\nDeadline: 30 Dec 2026, 08:00 UTC'

@@ -744,6 +744,7 @@ check both texts themselves, so `scripts-test/run` turns red with them.
   or there twice, everything about the kills is red there. "The same four wishes and release" is compared too, by the release files at each run's commit: only the owner's checks and the note about the new label may differ.
 - **The ten wishes on virtax** (30 December 2026) are counted from what their runs stored, read by the program that started them (`evidence/ten-wishes/live/all.py`), and never from its TABLE.md. Each start in `starts.jsonl` needs its
   output, and each output its start, so no run can be left out. The row is red as soon as a run is red, a wish has no result, or the wish that was not built was refused for another reason than its looks. The sentences on the wishes that went the whole way on that day are counted from the same files.
+  How many lines are right is counted from the answers of the two judges, and each of them needs an answer for every line of the frozen wishes. The row says one number of right lines for both, so it is red as soon as their numbers differ.
 - **What it doesn't notice at the top:** which lines were left out of the raw output (the run has to have passed, so none of them is a FAILED one).
 
 ```bash

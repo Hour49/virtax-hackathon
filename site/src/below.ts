@@ -137,10 +137,12 @@ if (OKAY_IS_IN) {
 
 /* The numbers against us: one mark for each thing that was counted. */
 {
-  const { survived, harmless, right } = data.against, still = data.scenes.filter((s) => s.state === 'still-works').length
+  const { survived, harmless, rightOnVirtax, right } = data.against, still = data.scenes.filter((s) => s.state === 'still-works').length
+  // Two judges counted: right for both, for one of them, for none.
+  const judged = ([least, most, of]: number[]): [string, number][] => [['good', least!], ['asked', most! - least!], ['bad', of! - most!]]
   const UNITS: Record<string, [string, number][]> = {
     survived: [['good', survived[0]!], ['bad', survived[1]! - survived[0]!]], harmless: [['bad', harmless[0]!], ['asked', harmless[1]!], ['good', harmless[2]! - harmless[0]! - harmless[1]!]],
-    right: [['good', right[0]!], ['asked', right[1]! - right[0]!], ['bad', right[2]! - right[1]!]], attacks: [['bad', still], ['good', data.scenes.length - still]],
+    rightOnVirtax: judged(rightOnVirtax), right: judged(right), attacks: [['bad', still], ['good', data.scenes.length - still]],
   }
   for (const e of document.querySelectorAll<HTMLElement>('[data-units]')) for (const [how, n] of UNITS[e.dataset.units!]!) for (let i = 0; i < n; i++) { const u = document.createElement('i'); u.className = how; e.append(u) }
 }
