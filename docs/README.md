@@ -4,7 +4,7 @@
 
 1. [The architecture](ARCHITECTURE.md): how the parts fit together, in one picture, and one request step by step.
 2. [Known limits](KNOWN.md): what doesn't work, what we have not tried, and what each number does not show.
-3. [What ran](../evidence/README.md): each run with its raw output, also the ones that failed.
+3. [What ran](../evidence/README.md): our stored runs with their raw output, also failed ones.
 
 ## One text for each part
 

@@ -4,7 +4,7 @@ Each folder answers one question. Most have a README that says what was asked, w
 
 **Three to begin with:** [an update from beginning to end](golden-2/README.md), [the attacks](attacks/README.md), and [the planted faults](faults/README.md).
 
-In all runs on virtax the people are test programs. virtax ran in a virtual machine on a desktop PC, so the times are not for publishing.
+In all runs on virtax the people are test programs. virtax ran in a virtual machine on a desktop PC, so the times in the output say nothing about how fast virtax is.
 
 ## On virtax
 
