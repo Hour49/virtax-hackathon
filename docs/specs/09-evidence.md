@@ -724,13 +724,22 @@ Everything can be done with the keyboard, and at 390 px without scrolling sidewa
 
 ## The numbers in the README
 
-**Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
+**Job:** a number in [README.md](../../README.md), in [docs/RESULTS.md](../RESULTS.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
 by hand and found four mistakes that nobody had seen. Later "14 MiB against 22" could be changed to 21 and nothing turned red, because only the table was read, and the front page said "two of two runs" when the
-README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table, `evidence/test_check_beside.py` for the rest, `evidence/test_check_counted.py` for the next update run, `evidence/test_check_ways.py` for the next run from a sentence to a yes, and `evidence/test_check_hostile.py` for the next runs of golden path 3 and of the attacks. They also
-check the README itself, so `scripts-test/run` turns red with it.
+README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table, `evidence/test_check_short.py` for README.md, `evidence/test_check_beside.py` for the rest, `evidence/test_check_counted.py` for the next update run, `evidence/test_check_ways.py` for the next run from a sentence to a yes, and `evidence/test_check_hostile.py` for the next runs of golden path 3 and of the attacks. They also
+check both texts themselves, so `scripts-test/run` turns red with them.
+
+**Two texts since 30 December 2026.** README.md is short, and its long parts are in docs/RESULTS.md, with the table and all rules below. Where this section says "the README", it means both:
+
+- A counted sentence has to stand in one of the two. Each of them that has it is compared, so a copy can't grow old. A number in digits that nobody counts is red in either.
+- Links are compared as if both texts were in the root: `../evidence/x` in docs/RESULTS.md is `evidence/x`, and `docs/RESULTS.md#x` in README.md is `#x` in the other.
+- README.md has a short table below "## What ran". Each row belongs to a row of the long one and takes its counts from there, so if a run turns the long row red, the short one can't stay green with an old number. All rows have to be
+  there, and in it every number in words is compared too. After a red run of golden path 3 its row may not say "It gets nothing". Its row of the update says "Other runs did not pass, see below" as long as there are such runs.
+- These sentences are only in README.md, and have to stand there: the line "**The update:**" below the table, which also points to the newest run in the words below, the line "**The attacks:**", and in "What doesn't work" the
+  two attacks, the last run that failed, and the harmless changes. In "What virtax does here": that the sleeping ran once, with four people. The day of the first commit may stand in both, and is compared each time.
 
 ```bash
-evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
+evidence/check-readme [--root DIR]      # README.md and docs/RESULTS.md in DIR against the files below DIR. Without it: this repository
 evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.py has built, too. With "-" from a pipe
 ```
 

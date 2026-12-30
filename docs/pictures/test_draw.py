@@ -1,6 +1,6 @@
 """Tests the README's pictures: `python3 docs/pictures/test_draw.py`. It needs only Python.
 
-It says that the stored pictures are what draw.py draws, that their steps have the names of the README's lists, that
+It says that the stored pictures are what draw.py draws, that their steps have the names of the lists in docs/RESULTS.md, that
 what request.svg says about its runs is in the runs' own files, and that GitHub can show them. It says nothing about
 how they look: somebody has to look. Whether shapes.json is still what the website's drawings give is not tested
 here, because it needs node: `node docs/pictures/shapes.mjs --check`."""
@@ -15,6 +15,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import draw  # noqa: E402
 
+RESULTS = (ROOT / "docs/RESULTS.md").read_text(encoding="utf-8")
+
 
 class ThePictures(unittest.TestCase):
     def test_each_stored_picture_is_what_draw_writes_now(self):
@@ -22,9 +24,10 @@ class ThePictures(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual((HERE / name).read_text(encoding="utf-8"), make().svg())
 
-    def test_the_readme_shows_each_picture_and_no_other_of_this_folder(self):
+    def test_the_results_show_each_drawing_and_the_readme_the_name_and_the_wish(self):
+        self.assertEqual(sorted(re.findall(r"\]\(pictures/([\w-]+\.svg)\)", RESULTS)), sorted(draw.PICTURES))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertEqual(sorted(re.findall(r"\]\(docs/pictures/([\w-]+\.svg)\)", readme)), sorted(draw.PICTURES))
+        self.assertEqual(re.findall(r"\]\(docs/pictures/([\w-]+\.svg)\)", readme), [*draw.FRONT_PAGE, "wishtree.svg"])
 
     def test_a_picture_needs_nothing_from_outside_and_has_its_words_for_a_screen_reader(self):
         # GitHub shows a picture of a README as an image: no font, no script and no other file is loaded for it.
@@ -57,33 +60,31 @@ class ThePictures(unittest.TestCase):
         self.assertIn("letters.py", str(refused.exception))
 
 
-def listed_in_the_readme(heading):
-    """The names of the numbered steps under a heading of the README, in their order."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    part = readme.split(f"\n### {heading}\n")[1].split("\n#")[0]
+def listed(heading):
+    """The names of the numbered steps under a heading of docs/RESULTS.md, in their order."""
+    part = RESULTS.split(f"\n### {heading}\n")[1].split("\n#")[0]
     return re.findall(r"(?m)^\d+\. \*\*([^*]+?)\.?\*\*", part)
 
 
 class TheSteps(unittest.TestCase):
-    """The pictures name the steps as the README's lists do, with the same numbers."""
+    """The pictures name the steps as the lists in docs/RESULTS.md do, with the same numbers."""
 
-    def test_the_steps_of_both_pictures_are_those_of_the_readme(self):
-        self.assertEqual(len(listed_in_the_readme("A wish")), 6 if draw.OKAY else 5)
-        self.assertEqual([name for _, name, _ in draw.steps("wish", draw.OKAY)], listed_in_the_readme("A wish"))
-        self.assertEqual([name for _, name, _ in draw.steps("update")], listed_in_the_readme("An update"))
+    def test_the_steps_of_both_pictures_are_those_of_the_lists(self):
+        self.assertEqual(len(listed("A wish")), 6 if draw.OKAY else 5)
+        self.assertEqual([name for _, name, _ in draw.steps("wish", draw.OKAY)], listed("A wish"))
+        self.assertEqual([name for _, name, _ in draw.steps("update")], listed("An update"))
         for file, heading in (("wishtree.svg", "A wish"), ("update.svg", "An update")):
             sheet = draw.PICTURES[file]()
-            for number, name in enumerate(listed_in_the_readme(heading), 1):
+            for number, name in enumerate(listed(heading), 1):
                 with self.subTest(file=file, step=name):
                     # the name stands in the picture, and its number with it in the words for a screen reader
                     self.assertIn(name, sheet.texts)
                     self.assertIn(f"{number} {name}", sheet.says)
 
-    def test_the_fourth_tree_tells_of_sharing_as_the_readme_does(self):
-        # The README says that sharing ran once on virtax, with one joining. The picture may not say "not open yet"
+    def test_the_fourth_tree_tells_of_sharing_as_the_results_do(self):
+        # docs/RESULTS.md says that sharing ran once on virtax, with one joining. The picture may not say "not open yet"
         # then, and it shows Mira's branch, with which nobody joined: so it says that the run had another wish.
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("[It ran once on virtax](evidence/shared-branch/README.md), with one test program joining", readme)
+        self.assertIn("[It ran once on virtax](../evidence/shared-branch/README.md), with one test program joining", RESULTS)
         sheet = draw.wishtree()
         for words in ("Others can use it", "a shared branch", "ran once on virtax: one person joined,", "with another person’s wish"):
             with self.subTest(words=words):
@@ -105,7 +106,7 @@ class TheSteps(unittest.TestCase):
                     self.assertIn(f"{phase['n']} {phase['name']}", under_the_tree)
 
     def test_checking_your_wish_is_in_the_picture_only_with_its_setting(self):
-        self.assertIs(draw.OKAY, True)  # as long as the README's list has the step: this line and the setting change together
+        self.assertIs(draw.OKAY, True)  # as long as the list in docs/RESULTS.md has the step: this line and the setting change together
         off, on = draw.wishtree(okay=False), draw.wishtree(okay=True)
         self.assertEqual(draw.wishtree().svg(), on.svg())
         self.assertNotIn("checking", (off.says + " ".join(off.texts)).lower())
