@@ -22,7 +22,7 @@ One app has ten people, four of them with a version of their own that an AI wrot
 48 checks, 0 failed
 ```
 
-*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt) of the newest of [three runs](evidence/kill-switch/README.md), shortened, without the times. The mark is the entry in the database that says "the update has happened": killed before it, the server goes back, and after it, forward. Counted after each restart, while people went on saving: `'0'` answered saves were missing or doubled.*
+*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt) of the newest of [three runs](evidence/kill-switch/README.md), shortened, without the times. The mark is the entry in the database that says "the update has happened": killed before it, the server goes back, and after it, forward. Counted after each restart, when people had saved again: `'0'` answered saves were missing or doubled.*
 
 **What a plain merge can do:** in containers, git merged 4 of our 10 wishes into a new release without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) broke a page, all by one renamed field.
 
