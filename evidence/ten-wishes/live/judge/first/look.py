@@ -57,7 +57,7 @@ def later(a, who, path):
 
 def task(seed, number, deadline, title, school_class="class-7a", by="teacher-1", text="Do it. Then check it."):
     seed["assignments"].append({"id": number, "class": school_class, "title": title, "instructions": text, "deadline": deadline,
-                                "created_by": by, "created_at": "2026-12-10T09:00:00Z"})
+                                "created_by": by, "created_at": "2026-11-02T09:00:00Z"})
 
 
 def work(seed, assignment, pupil, at):
@@ -68,10 +68,10 @@ def message(seed, text, at, sender="teacher-1", to="parent-1", about="pupil-1"):
     seed["messages"].append({"id": max((m["id"] for m in seed["messages"]), default=0) + 1, "from": sender, "to": to, "about_pupil": about, "text": text, "sent_at": at})
 
 
-def tasks_now(a, who="teacher-1"):
+def tasks_now(a, who="teacher-1", width=1280):
     """Every task as the app without help lists it, and how much was handed in."""
     print("\n--- all tasks,", who)
-    for card in a.open(who, "/assignments").locator("main .assignment-list > li").all():
+    for card in a.open(who, "/assignments", width).locator("main .assignment-list > li").all():
         print("   ", " | ".join(card.inner_text().replace(LONG, "<THE VERY LONG TITLE, WHOLE>").split("\n")))
 
 
@@ -209,6 +209,7 @@ def wish_3():
         seed["classes"][0]["pupils"].append("pupil-5")
         seed["classes"][1]["pupils"].remove("pupil-5")
         seed["submissions"] = [s for s in seed["submissions"] if s["pupil"] != "pupil-5"]
+        seed["messages"] = [m for m in seed["messages"] if m["about_pupil"] != "pupil-5"]
     with app(3, change=edges) as a:
         ready(a, "parent-1")
         case("the edges of the week, one task of Monday handed in on time, and both children in 7a")
@@ -422,6 +423,7 @@ def press(page, name, who="teacher-1", **changed):
 def wish_10():
     with app(10) as a:
         ready(a, *TEACHERS, "pupil-1")
+        ready(a, "teacher-1", width=1000)
         case("a third task for 7a on 24 December, at another time")
         typed = "What's \"this\"? <b>Read</b>\n\n  țară"
         page = fill(a, "O'Vale's <i>third</i> \"task\"", "2026-12-24T08:00", text=typed)
@@ -430,9 +432,11 @@ def wish_10():
         tasks_now(a)
         case("another day that is taken too, with 'anyway' and with the normal button; then anyway")
         a.set_task("Something on the 28th", "2026-12-28T09:00")
+        page = fill(a, "O'Vale's <i>third</i> \"task\"", "2026-12-24T08:00", text=typed)
         press(page, "Set assignment anyway", Deadline="2026-12-28T23:59")
         press(page, "Set assignment", Deadline="2026-12-28T00:00")
-        tasks_now(a)
+        print("\n(another window, before 'anyway')")
+        tasks_now(a, "teacher-1", 1000)
         press(page, "Set assignment anyway")
         tasks_now(a)
         see(a, "teacher-1", "/assignment?id=10")

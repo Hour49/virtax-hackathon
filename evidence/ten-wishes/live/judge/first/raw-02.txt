@@ -1,0 +1,423 @@
+
+================ the tasks of the test school, pupil-1
+
+--- pupil-1 /assignment?id=1
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+Steps
+Name three things you can see.
+Done
+Describe their shapes.
+Done
+Save steps
+Work from Ana Mără
+Handed in
+14 Dec 2026, 15:00 UTC
+Three stars and a cloud.
+    field done-1: open
+    field done-2: open
+
+--- pupil-1 /assignment?id=2
+← Back to assignments
+CLASS 7a
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Instructions
+Measure a shadow at noon. Write down its length.
+Steps
+Measure a shadow at noon.
+Done
+Write down its length.
+Done
+Save steps
+Work from Ana Mără
+Handed in
+16 Dec 2026, 15:00 UTC
+The shadow was twelve centimetres.
+    field done-1: open
+    field done-2: open
+
+--- pupil-1 /assignment?id=3
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Steps
+Read the chart.
+Done
+Explain the warmest day.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+    field done-1: open
+    field done-2: open
+    field work: ''
+
+--- pupil-1 /assignment?id=4
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Steps
+Draw two leaves.
+Done
+Explain one difference.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Hand in
+    field done-1: open
+    field done-2: open
+    field work: ''
+
+--- pupil-1 /assignment?id=5
+← Back to assignments
+CLASS 7a
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: open
+    field done-2: open
+    field done-3: open
+    field done-4: open
+    field done-5: open
+    field done-6: open
+    field work: ''
+
+--- pupil-1 /assignment?id=6
+← Back to assignments
+CLASS 7a
+A short reflection
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+Write one thing you learned. Write one question.
+Steps
+Write one thing you learned.
+Done
+Write one question.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: open
+    field done-2: open
+    field work: ''
+
+================ the tasks of the test school, pupil-5
+
+--- pupil-5 /assignment?id=7
+← Back to assignments
+CLASS 7b
+Count the garden birds
+Deadline: 18 Dec 2026, 16:00 UTC
+Instructions
+Count the birds for ten minutes. Record the total.
+Steps
+Count the birds for ten minutes.
+Done
+Record the total.
+Done
+Save steps
+Work from Lina Mără
+Handed in
+18 Dec 2026, 15:00 UTC
+I counted three birds.
+    field done-1: open
+    field done-2: open
+
+--- pupil-5 /assignment?id=8
+← Back to assignments
+CLASS 7b
+Plan next week's walk
+Deadline: 29 Dec 2026, 16:00 UTC
+Instructions
+Choose a route. List two things to look for.
+Steps
+Choose a route.
+Done
+List two things to look for.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: open
+    field done-2: open
+    field work: ''
+
+================ one ticks the first step of task 5, the other has the same task
+
+--- pupil-1 /assignment?id=5
+← Back to assignments
+CLASS 7a
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: ticked
+    field done-2: open
+    field done-3: open
+    field done-4: open
+    field done-5: open
+    field done-6: open
+    field work: ''
+boxes of pupil-2: [False, False, False, False, False, False]
+boxes of pupil-1 in task 6: [False, False]
+
+(a new window, signed in again)
+
+--- pupil-1 /assignment?id=5
+← Back to assignments
+CLASS 7a
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: ticked
+    field done-2: open
+    field done-3: open
+    field done-4: open
+    field done-5: open
+    field done-6: open
+    field work: ''
+
+================ the tick is taken away, then the third one is set
+boxes of pupil-1: [False, False, False, False, False, False]
+boxes of pupil-1: [False, False, True, False, False, False]
+
+================ all steps ticked, with work typed but not handed in; then the work is handed in
+
+--- pupil-1 /assignment?id=5
+← Back to assignments
+CLASS 7a
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field done-1: ticked
+    field done-2: ticked
+    field done-3: ticked
+    field done-4: ticked
+    field done-5: ticked
+    field done-6: ticked
+    field work: ''
+
+--- teacher-1 /submissions?assignment=5
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+<THE VERY LONG TITLE, WHOLE>
+Class 7a · Deadline: 24 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Not handed in	No work handed in
+Dorian O'Vale	Not handed in	No work handed in
+Élia Vânt	Not handed in	No work handed in
+Nico Fenn	Not handed in	No work handed in
+
+--- pupil-1 /assignment?id=5
+← Back to assignments
+CLASS 7a
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Instructions
+1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+Steps
+Choose a plant near your window.
+Done
+Draw its leaves and label the shapes.
+Done
+Measure one leaf with a ruler.
+Done
+Describe the colour in two sentences.
+Done
+Compare it with your first drawing.
+Done
+Write a question to discuss in class.
+Done
+Save steps
+Work from Ana Mără
+Handed in
+23 Dec 2026, 12:00 UTC
+My notebook.
+    field done-1: ticked
+    field done-2: ticked
+    field done-3: ticked
+    field done-4: ticked
+    field done-5: ticked
+    field done-6: ticked
+
+--- teacher-1 /submissions?assignment=5
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+<THE VERY LONG TITLE, WHOLE>
+Class 7a · Deadline: 24 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in	
+My notebook.
+23 Dec 2026, 12:00 UTC
+Dorian O'Vale	Not handed in	No work handed in
+Élia Vânt	Not handed in	No work handed in
+Nico Fenn	Not handed in	No work handed in
+
+================ tasks that a teacher sets in the app
+
+The example: 'Read p. 12 and 13. Write down five new words. Make a sentence with each word.'
+    text on the page: 'Read p. 12 and 13. Write down five new words. Make a sentence with each word.'
+    steps: ['Read p. 12 and 13.', 'Write down five new words.', 'Make a sentence with each word.']
+
+One sentence: 'Write one thing you learned today.'
+    text on the page: 'Write one thing you learned today.'
+    steps: no list, 0 boxes
+
+One sentence with a page: 'Read p. 12 and 13.'
+    text on the page: 'Read p. 12 and 13.'
+    steps: no list, 0 boxes
+
+Lines without full stops: 'Read the story\nDraw the fox\nColour it'
+    text on the page: 'Read the story\nDraw the fox\nColour it'
+    steps: ['Read the story', 'Draw the fox', 'Colour it']
+
+Lines with two sentences: 'Read the story. Draw the fox.\nColour it.'
+    text on the page: 'Read the story. Draw the fox.\nColour it.'
+    steps: ['Read the story.', 'Draw the fox.', 'Colour it.']
+
+A line before the numbers: 'You need a ruler and a pencil.\n1. Draw a line.\n2. Measure it.'
+    text on the page: 'You need a ruler and a pencil.\n1. Draw a line.\n2. Measure it.'
+    steps: ['Draw a line.', 'Measure it.']
+
+A line after the numbers: '1. Draw a line.\n2. Measure it.\nBring your drawing on Monday.'
+    text on the page: '1. Draw a line.\n2. Measure it.\nBring your drawing on Monday.'
+    steps: ['Draw a line.', 'Measure it. Bring your drawing on Monday.']
+
+Numbers with two sentences: '1. Draw a line. Use a ruler.\n2. Measure it.'
+    text on the page: '1. Draw a line. Use a ruler.\n2. Measure it.'
+    steps: ['Draw a line. Use a ruler.', 'Measure it.']
+
+Questions and web code: 'What\'s "3.5" in <b>words</b>? Write it down! Ask Dorian O\'Vale.'
+    text on the page: 'What\'s "3.5" in <b>words</b>? Write it down! Ask Dorian O\'Vale.'
+    steps: ['What\'s "3.5" in <b>words</b>?', 'Write it down!', "Ask Dorian O'Vale."]
+
+Same step twice: 'Draw a leaf. Draw a leaf. Colour one.'
+    text on the page: 'Draw a leaf. Draw a leaf. Colour one.'
+    steps: ['Draw a leaf.', 'Draw a leaf.', 'Colour one.']

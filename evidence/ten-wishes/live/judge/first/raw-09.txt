@@ -1,0 +1,403 @@
+
+================ the test school as it is
+menu of parent-1: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Messages', 'Put away messages']
+
+--- parent-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Put away
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Put away
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Put away
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Put away
+
+--- parent-1 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Nothing here yet.
+menu of parent-2: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Messages', 'Put away messages']
+
+--- parent-2 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+Put away
+
+--- parent-2 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Nothing here yet.
+
+================ teacher-1 writes two messages to parent-1, who puts the first one (7) away
+
+--- parent-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Put away
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Put away
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Put away
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Put away
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+Second: bring warm shoes.
+About Ana Mără
+Put away
+
+--- parent-1 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+First: please sign the letter.
+About Ana Mără
+    buttons: [] links: []
+
+================ the message with web code (1) is put away too
+
+--- parent-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Put away
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Put away
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Put away
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+Second: bring warm shoes.
+About Ana Mără
+Put away
+
+--- parent-1 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+First: please sign the letter.
+About Ana Mără
+    buttons: [] links: []
+    ways back on the list of messages: []
+
+================ later, with a new message after that
+
+(a new window, signed in again)
+
+--- parent-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Put away
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Put away
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Put away
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+Second: bring warm shoes.
+About Ana Mără
+Put away
+Toma Brin → Iona Mără
+23 Dec 2026, 12:00 UTC
+Third: a new one.
+About Lina Mără
+Put away
+
+--- parent-1 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+First: please sign the letter.
+About Ana Mără
+
+--- parent-1 /
+Parent home
+Hello, Iona Mără.
+Stay close to your child’s school day. Find their work and conversations here.
+School time: 23 Dec 2026, 12:00 UTC
+YOUR NEXT STEP
+Everything in one place.
+Choose a child below, or open the assignments and messages in the menu.
+View schoolwork →
+SCHOOLWORK
+8
+Assignments to view
+All the work shared with you, in deadline order.
+CONVERSATIONS
+5
+Messages to read
+Your conversations and your child’s messages.
+Your children
+Ana Mără
+Class 7a
+Work for Ana Mără
+Lina Mără
+Class 7b
+Work for Lina Mără
+
+================ who wrote it, who got it, and the other parent
+
+--- teacher-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Dorian O'Vale → Mira Lumen
+22 Dec 2026, 10:00 UTC
+May I use a drawing in my answer?
+About Dorian O'Vale
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+First: please sign the letter.
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+Second: bring warm shoes.
+About Ana Mără
+New message
+Recipient
+Choose recipient
+Ana Mără
+Dorian O'Vale
+Élia Vânt
+Nico Fenn
+Lina Mără
+Sorin Pell
+Iona Mără
+Cai Vânt
+Pupil
+Choose pupil
+Ana Mără
+Dorian O'Vale
+Élia Vânt
+Nico Fenn
+Lina Mără
+Sorin Pell
+Message
+Send message
+    field to: ''
+    field about_pupil: ''
+    field text: ''
+
+--- teacher-2 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Toma Brin → Lina Mără
+18 Dec 2026, 12:00 UTC
+There is no task due this week.
+About Lina Mără
+Lina Mără → Toma Brin
+18 Dec 2026, 14:05 UTC
+Thank you for helping with my bird count.
+About Lina Mără
+Toma Brin → Iona Mără
+23 Dec 2026, 12:00 UTC
+Third: a new one.
+About Lina Mără
+New message
+Recipient
+Choose recipient
+Lina Mără
+Sorin Pell
+Iona Mără
+Pupil
+Choose pupil
+Lina Mără
+Sorin Pell
+Message
+Send message
+    field to: ''
+    field about_pupil: ''
+    field text: ''
+
+--- pupil-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Ana Mără
+Message
+Send message
+    field to: ''
+    field about_pupil: ''
+    field text: ''
+
+--- parent-2 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+Put away
+
+================ everything is put away
+
+--- parent-2 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+You can read your conversations and your child’s messages. Parents cannot send messages here.
+You have dealt with all your messages.
+
+--- parent-2 /put-away-messages
+KEEP IN TOUCH
+Put away messages
+The messages you have dealt with.
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+
+--- teacher-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Lina Mără → Mira Lumen
+18 Dec 2026, 14:00 UTC
+May I draw the birds for our next walk?
+About Lina Mără
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Dorian O'Vale → Mira Lumen
+22 Dec 2026, 10:00 UTC
+May I use a drawing in my answer?
+About Dorian O'Vale
+Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+The next task has six short steps.
+About Élia Vânt
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+First: please sign the letter.
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+Second: bring warm shoes.
+About Ana Mără
+New message
+Recipient
+Choose recipient
+Ana Mără
+Dorian O'Vale
+Élia Vânt
+Nico Fenn
+Lina Mără
+Sorin Pell
+Iona Mără
+Cai Vânt
+Pupil
+Choose pupil
+Ana Mără
+Dorian O'Vale
+Élia Vânt
+Nico Fenn
+Lina Mără
+Sorin Pell
+Message
+Send message
+    field to: ''
+    field about_pupil: ''
+    field text: ''

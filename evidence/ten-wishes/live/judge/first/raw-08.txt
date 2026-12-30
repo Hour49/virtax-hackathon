@@ -1,0 +1,254 @@
+
+================ the page where a teacher sees who handed in, and the way to a pupil
+menu of teacher-1: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Submissions', 'New assignment', "Parents' evening", 'Messages']
+
+--- teacher-1 /submissions
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Observe the winter sky
+Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in	
+Three stars and a cloud.
+14 Dec 2026, 15:00 UTC
+Dorian O'Vale	Not handed in · overdue	No work handed in
+Élia Vânt	Handed in	
+I saw the moon.
+14 Dec 2026, 15:00 UTC
+Nico Fenn	Handed in late	
+This work arrived one hour late.
+14 Dec 2026, 17:00 UTC
+    links in the table: 0
+
+--- teacher-1 /parents-evening
+PUPIL BY PUPIL
+Parents' evening
+One page for each pupil: what came in on time, what was late and what never came.
+Pupils in your classes
+Pupil	Class	Page
+Ana Mără	7a	Open pupil page
+Dorian O'Vale	7a	Open pupil page
+Élia Vânt	7a	Open pupil page
+Nico Fenn	7a	Open pupil page
+Lina Mără	7b	Open pupil page
+Sorin Pell	7b	Open pupil page
+menu of teacher-2: ['YOUR CLASSROOM', 'Home', 'Assignments', 'Submissions', 'New assignment', "Parents' evening", 'Messages']
+
+--- teacher-2 /submissions
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Count the garden birds
+Class 7b · Deadline: 18 Dec 2026, 16:00 UTC
+Hand-ins for class 7b
+Pupil	Status	Work
+Lina Mără	Handed in	
+I counted three birds.
+18 Dec 2026, 15:00 UTC
+Sorin Pell	Handed in	
+I counted five birds.
+18 Dec 2026, 15:00 UTC
+    links in the table: 0
+
+--- teacher-2 /parents-evening
+PUPIL BY PUPIL
+Parents' evening
+One page for each pupil: what came in on time, what was late and what never came.
+Pupils in your classes
+Pupil	Class	Page
+Lina Mără	7b	Open pupil page
+Sorin Pell	7b	Open pupil page
+
+================ a page for each pupil
+
+--- teacher-1 /pupil?id=pupil-1
+← Back to all pupils
+CLASS 7a
+Ana Mără
+On time
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+    pupils named anywhere on the page: ['Ana Mără']
+
+--- teacher-1 /pupil?id=pupil-2
+← Back to all pupils
+CLASS 7a
+Dorian O'Vale
+On time
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+    pupils named anywhere on the page: ["Dorian O'Vale"]
+
+--- teacher-1 /pupil?id=pupil-3
+← Back to all pupils
+CLASS 7a
+Élia Vânt
+On time
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+    pupils named anywhere on the page: ['Élia Vânt']
+
+--- teacher-1 /pupil?id=pupil-4
+← Back to all pupils
+CLASS 7a
+Nico Fenn
+On time
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 16:00 UTC
+Late
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 17:00 UTC
+Never handed in
+Nothing is missing.
+    pupils named anywhere on the page: ['Nico Fenn']
+
+--- teacher-1 /pupil?id=pupil-5
+← Back to all pupils
+CLASS 7b
+Lina Mără
+On time
+Count the garden birds
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Nothing is missing.
+    pupils named anywhere on the page: ['Lina Mără']
+
+--- teacher-1 /pupil?id=pupil-6
+← Back to all pupils
+CLASS 7b
+Sorin Pell
+On time
+Count the garden birds
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Nothing is missing.
+    pupils named anywhere on the page: ['Sorin Pell']
+
+--- teacher-2 /pupil?id=pupil-5
+← Back to all pupils
+CLASS 7b
+Lina Mără
+On time
+Count the garden birds
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Nothing is missing.
+    pupils named anywhere on the page: ['Lina Mără']
+
+--- teacher-2 /pupil?id=pupil-6
+← Back to all pupils
+CLASS 7b
+Sorin Pell
+On time
+Count the garden birds
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work in this list.
+Never handed in
+Nothing is missing.
+    pupils named anywhere on the page: ['Sorin Pell']
+
+================ Ana hands in 5 on time and 3 late
+
+--- teacher-1 /pupil?id=pupil-1
+← Back to all pupils
+CLASS 7a
+Ana Mără
+On time
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+Deadline: 24 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+Late
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+Never handed in
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+    pupils named anywhere on the page: ['Ana Mără']
+
+================ Ana handed in 2 exactly at its deadline; a task due right now and one due a second ago
+
+--- teacher-1 /pupil?id=pupil-1
+← Back to all pupils
+CLASS 7a
+Ana Mără
+On time
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 16:00 UTC
+Late
+No work in this list.
+Never handed in
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Due a second ago
+Deadline: 23 Dec 2026, 11:59 UTC
+    pupils named anywhere on the page: ['Ana Mără']
