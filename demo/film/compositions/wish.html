@@ -109,8 +109,8 @@
       // "Data comes through one door: only what Mira may see."
       tl.to("#wi-door", { opacity: 1, duration: 0.25 }, S.w7.at + 0.6);
       tl.to("#wi-way", { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut" }, S.w7.at + 0.8);
-      // A moment without a word: the machine asks for another person's data, and is refused.
-      const REACH = S.w7.end + 0.2;
+      // It begins under the last words about the door, and stands a moment without a word: the machine asks for another person's data, and is refused.
+      const REACH = S.w7.end - 0.6;
       tl.to("#wi-reach", { opacity: 1, duration: 0.15 }, REACH);
       tl.to("#wi-reach-way", { strokeDashoffset: 0, duration: 0.3, ease: "power2.in" }, REACH);
       tl.fromTo("#wi-reach-cross", { opacity: 0, scale: 2.2, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, REACH + 0.3);

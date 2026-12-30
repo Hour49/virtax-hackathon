@@ -6,7 +6,7 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". What is in the takes that it shows is in the same
 file, "What is in each take".
 
-**State, 30 December 2026: the seventh cut, rendered once.** It is 174.9 seconds long. New in it is the beginning:
+**State, 30 December 2026: the seventh cut, rendered twice.** The second render is 174.5 seconds long. New in it is the beginning:
 15 seconds of drawing before the first shot, which say what Wishtree is; a first shot that shows more of the same
 take, with the camera on one thing at a time; and a first tree scene that no longer explains the tree. Its frames
 were looked at in sheets, a speech recognition wrote down its sound, which a script compared with the film's words,
@@ -150,7 +150,7 @@ On 30 December 2026, on a desktop PC (16 cores, Debian 13), for the seventh cut:
 - `check`, on the draft's sources: ok, no error. Its warnings are those of the sixth cut (below) and two of the
   introduction: the bubble stood 2.3 s, under the tool's floor for ten words, and stands 2.8 s since; and the words
   in the filled place are too small to read while that window shrinks on its way to the tree. `check` was not run
-  again after the last changes of the introduction.
+  again after the last changes of the introduction, nor for the second render.
 - **The draft render** (174.9 s, sha256 `fa9c224ce6c216122924d8ed0ebceb175c57c4a1e9a4224606abad05e99013ad`; not in the repository) was
   looked at in its first 36 seconds at two frames a second, by the agent that made it and by a second one.
 - **A reader who knew nothing.** An agent that had not seen the project got one frame for each of the draft's first
@@ -164,21 +164,33 @@ On 30 December 2026, on a desktop PC (16 cores, Debian 13), for the seventh cut:
   tree shows through the window that shrinks at the beginning of the tree scene; it found the lines of origin
   under the first shot hard to read, and the names of the two views meant little to it; and it did not know what
   virtax is.
-- **The render** (174.9 s, 1920x1080, 25,599,072 bytes, sha256
+- **The first render** (174.9 s, 1920x1080, 25,599,072 bytes, sha256
   `9b50c0ceb5ce8e6675db64a592ca5f23e985740f3e54814b7c91f6201cac1540`; not in the repository) was looked at in a sheet
   of 44 frames, one every four seconds, at two frames a second in its first 32 seconds, and where the red line of
   the hostile version stands.
-- **What was said in the render.** The same recognition and script as before: 442 words in the script, 443 heard,
+- **The second render** (174.5 s, 1920x1080, 25,570,650 bytes, sha256
+  `3f28f7c9f09d219bb96aae4291727f26121519627a4e65402b151645d02cde4c`; not in the repository) has four changes that a
+  second reading of the first asked for: the first shot's line of origin says "enlarged twice"; "Then her app has
+  that page." is said after "Keep it" is pressed, and no longer while the bar says that she is only trying; the red
+  line of the refusal begins under the last words of the sentence before it, so that it stands longer; and the
+  switch take begins 0.4 s later, after the owner's yes. Ten stills of these places and a sheet of 44 frames were
+  looked at. A script compared the two renders frame by frame, with the frames from the switch on moved by those
+  0.4 s: they differ in the lower strip of the whole first shot, where the red line comes earlier, in the first
+  0.4 s of the switch and where its first subtitle ends. It also found a few frames where nothing was changed (one
+  in the introduction, 0.4 s at the beginning of the tree scene and three short stretches while the switch take is
+  enlarged): two encodings of the same moving picture. Its sound: 442 words in the script, 443 heard, the same 5
+  places; pauses at least 0.33 s; -19.3 LUFS, true peak -1.0 dBFS.
+- **What was said in the first render.** The same recognition and script as before: 442 words in the script, 443 heard,
   and 5 places differ. Four are spellings: "wish tree", and "vertex", "verdex" and "verdax" for virtax. One is a
   word that it did not write down right, "2" for "twenty" in "seven of twenty harmless changes", as in the sixth
   cut. Every new sentence was heard word for word. A person still has to hear it.
-- **The pauses in the render:** at least 0.45 s between each two sentences, except 0.33 s between the last two
+- **The pauses in the first render:** at least 0.45 s between each two sentences, except 0.33 s between the last two
   sentences of the introduction, and twice in the kill's take, 0.34 s and 0.37 s, as before. **Its loudness:**
   -19.3 LUFS, true peak -1.0 dBFS.
-- **Stills:** 53 of the introduction in four rounds, and 16 of the first shot, the beginning of the tree scene and
-  the switch.
-- **The length** with each setting, measured with the voice files: 174.9 s as set (both settings on), 167.1 s with
-  `okay` off, 175.0 s with `shared` as "next".
+- **Stills:** 53 of the introduction in four rounds, 16 of the first shot, the beginning of the tree scene and
+  the switch, and 10 of the places that changed for the second render.
+- **The length** with each setting, measured with the voice files: 174.5 s as set (both settings on), 166.7 s with
+  `okay` off, 174.6 s with `shared` as "next".
 - **Not checked:** how it sounds to a person (nobody listened), and the motion at full speed (frames were looked
   at, not the film).
 

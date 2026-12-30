@@ -1,6 +1,6 @@
 // Written by tools/film.py place from film.json and the voice: when each scene, sentence and phase begins.
 window.FILM = {
-  "length": 174.9,
+  "length": 174.5,
   "with": {
     "okay": true,
     "shared": "real"
@@ -46,12 +46,12 @@ window.FILM = {
           "end": 5.4
         },
         "a3": {
-          "at": 7.3,
-          "end": 8.823
+          "at": 9.1,
+          "end": 10.623
         },
         "a4": {
-          "at": 10.6,
-          "end": 11.371
+          "at": 10.95,
+          "end": 11.721
         }
       },
       "phases": []
@@ -224,19 +224,19 @@ window.FILM = {
     },
     "switch": {
       "start": 114.2,
-      "length": 14.8,
+      "length": 14.4,
       "said": {
         "x1": {
           "at": 0.3,
           "end": 4.022
         },
         "x2": {
-          "at": 7.5,
-          "end": 9.382
+          "at": 7.1,
+          "end": 8.982
         },
         "x3": {
-          "at": 9.832,
-          "end": 13.478
+          "at": 9.432,
+          "end": 13.078
         }
       },
       "phases": [
@@ -247,7 +247,7 @@ window.FILM = {
       ]
     },
     "kill": {
-      "start": 129.0,
+      "start": 128.6,
       "length": 15,
       "said": {
         "c1": {
@@ -270,7 +270,7 @@ window.FILM = {
       "phases": []
     },
     "mark": {
-      "start": 144.0,
+      "start": 143.6,
       "length": 5.3,
       "said": {
         "m1": {
@@ -285,7 +285,7 @@ window.FILM = {
       "phases": []
     },
     "along": {
-      "start": 149.3,
+      "start": 148.9,
       "length": 3.0,
       "said": {
         "l1": {
@@ -296,7 +296,7 @@ window.FILM = {
       "phases": []
     },
     "package": {
-      "start": 152.3,
+      "start": 151.9,
       "length": 4.7,
       "said": {
         "p1": {
@@ -307,7 +307,7 @@ window.FILM = {
       "phases": []
     },
     "against": {
-      "start": 157.0,
+      "start": 156.6,
       "length": 12.9,
       "said": {
         "g1": {
@@ -326,7 +326,7 @@ window.FILM = {
       "phases": []
     },
     "end": {
-      "start": 169.9,
+      "start": 169.5,
       "length": 5.0,
       "said": {
         "z1": {

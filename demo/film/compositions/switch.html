@@ -1,12 +1,12 @@
 <!-- Both views at once. Above the line: the take of the filmed update run of 25 December 2026
-     (golden-2-2026-12-25-041815), one piece of 14.8 s from its second 298.1, nothing drawn on it: the owner's
-     question, then the switch, then each of the four people presses "Open again". From 6.6 s into the shot, when the
+     (golden-2-2026-12-25-041815), one piece of 14.4 s from its second 298.5, nothing drawn on it:
+     the switch, then each of the four people presses "Open again". From 6.2 s into the shot, when the
      four windows fill the take and their yellow bars come, the take is enlarged by a third, to the picture's width:
      its title line leaves the picture at the top and its lower strip goes behind the ground, and so it stays to
      the shot's end. That each answered save is there once is said one shot on, for the kill, and no longer here
      (decided on 28 December 2026: at most 175 s, and no sentence twice). Below the line: the phases of an update with "Switch"
      lit, and one mark, "the one moment", which comes when the take's own strip changes from "release-1" to
-     "release-2" (1.9 s into this shot). That is all the row claims: the run stored no time for a step.
+     "release-2" (1.5 s into this shot). That is all the row claims: the run stored no time for a step.
      Mira is one of the four people of that run. Her version in it was built earlier, outside of our server, from
      the same sentence: the line of origin says so, and no sentence joins it to the wish of the first shot.
      THIS TAKE CAN BE REPLACED by one of Mira's own tab (planned for 29 and 30 December 2026): then the <video>, the
@@ -56,7 +56,7 @@
   </style>
   <div id="root" class="wt-scene" data-composition-id="switch" data-width="1920" data-height="1080">
     <div class="wt-take" id="sw-window">
-      <video id="sw-take" class="clip" src="assets/takes/update.mp4" data-start="0" data-duration="14.8" data-media-start="298.1" data-track-index="1" muted playsinline></video>
+      <video id="sw-take" class="clip" src="assets/takes/update.mp4" data-start="0" data-duration="14.4" data-media-start="298.5" data-track-index="1" muted playsinline></video>
     </div>
     <div id="sw-earth" class="wt-earth">
       <div id="sw-phases" class="wt-phases"></div>
@@ -69,18 +69,18 @@
     (() => {
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("switch");
-      // The take's strip shows "release-2" from 1.9 s into the shot: then the mark comes, behind the row of phases.
-      const FLIP = 1.9;
+      // The take's strip shows "release-2" from 1.5 s into the shot: then the mark comes, behind the row of phases.
+      const FLIP = 1.5;
       const row = document.getElementById("sw-phases");
       WT.phases(tl, row, "update", "switch");
       gsap.set("#sw-moment", { left: row.offsetLeft + row.offsetWidth + 44 });
       tl.fromTo("#sw-moment i", { scaleY: 0.2, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, FLIP);
       tl.fromTo("#sw-moment span", { opacity: 0 }, { opacity: 1, duration: 0.25 }, FLIP + 0.1);
 
-      // The four windows: from 6.6 s they fill the take, and their yellow bars come one after the other until 13 s.
+      // The four windows: from 6.2 s they fill the take, and their yellow bars come one after the other until 12.6 s.
       // The take grows slowly to the picture's width (1872 of 1920), and goes up by its title line (96 px of the
       // take) and the 8 px above it, so that the four windows begin at the picture's upper edge.
-      const NEAR = 6.6;
+      const NEAR = 6.2;
       const WIDE = 1872 / 1408;
       tl.fromTo("#sw-window", { scale: 1, y: 0 }, { scale: WIDE, y: -8 - (96 * 1872) / 1920, duration: 3.4, ease: "power1.inOut" }, NEAR);
       tl.set({}, {}, WT.length("switch"));
