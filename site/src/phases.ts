@@ -11,7 +11,7 @@ export const OKAY: { step: Step; part: Part; title: string; wall: string; text: 
   step: { id: 'okay', name: 'Checking your wish', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
   part: { name: 'Checking your wish', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
   title: 'Nobody reads the code. So we check the wish before, and lock in the code after.',
-  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged 11 different sentences, all chosen by us, and stopped only the harmful one.',
+  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged 11 different sentences in 13 runs, all chosen by us, and stopped only the harmful one.',
 }
 // The words of the wish check: end
 export const STEPS: Step[] = [
