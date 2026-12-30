@@ -6,15 +6,13 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". What is in the takes that it shows is in the same
 file, "What is in each take".
 
-**State, 28 December 2026: the sixth cut, rendered three times.** The third render is 174.9 seconds long. Its first
-shot is a take of Mira's wish: made in the panel beside the app, on virtax with the real AI, on 28 December 2026.
-It is the second take of that evening; the second render had the first one, in which the panel had older words. In
-the third render one more person stands on her branch: sharing ran once on virtax that evening, with another
-person's wish, and the scene says so. Its frames were looked at in sheets, and a speech recognition wrote down its
-sound, which a script compared with the film's words (below). Nobody has heard it. The first render, a draft of
-177.6 seconds, had four stills in the place of a take. Since the draft the switch no longer says that each answered
-save is there once, because the kill says it one shot on, and its take ends 3.2 s earlier; two pictures were
-mended. Nothing here is online.
+**State, 30 December 2026: the seventh cut, rendered once.** It is 174.9 seconds long. New in it is the beginning:
+15 seconds of drawing before the first shot, which say what Wishtree is; a first shot that shows more of the same
+take, with the camera on one thing at a time; and a first tree scene that no longer explains the tree. Its frames
+were looked at in sheets, a speech recognition wrote down its sound, which a script compared with the film's words,
+and an agent that knew nothing of the project was asked what the app does after seeing the first 35 seconds
+(below). Nobody has heard it. The sixth cut, of 28 December, was rendered three times; its third render (174.9 s)
+had the same take in its first shot and the person on her branch. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
 hard to understand at a first glance. The sixth follows Mira, a teacher, and her one wish from the first second to
@@ -22,6 +20,12 @@ the last: she asks, the wish goes through its phases by name, it becomes a branc
 update, and her branch comes along. The tree and the diagram are the website's own two drawings, and the phases
 have the names that the website, the README and the app use. The kill, the switch, "Against us" and one sentence
 on the second app stayed. `docs/DEMO.md` says what left and where it is now.
+
+**Why a seventh cut.** The film began in the middle of the app, and the owner asked on 30 December 2026 for an
+introduction and a beginning that is easier to understand. So the seventh begins with a drawing: everybody gets the
+same app, one person misses something, says it in one sentence and gets a version of their own, and that version
+still gets the updates. Then the name, and that it is built on virtax. The film stayed at 175 seconds at most:
+`docs/DEMO.md` says which sentences and holds gave their seconds.
 
 **The fifth cut** is the last one that was rendered. Its file is not in the repository: 178.0 s, 1920x1080,
 24,254,938 bytes, sha256 `362ba7f94ccec766fa6b0240990e7139cfa417cb7d5b9e818fde1202fedb19fa`. Its scenes are in this
@@ -59,12 +63,16 @@ after its own update). `film.json` and the scenes say for each take which second
 
 Every scene says in its lower left corner what it is: **recorded**, a **replay** with its run, or a **drawing**.
 
+- **The introduction** is a drawing, and says so: plain shapes for four app windows and four people, a speech
+  bubble with the wish of the first shot, word for word, and the website's tree, drawn without its words and
+  without the people who join a branch, with three labels of the film's own. No page of the app and no run is in
+  it.
 - **The first shot** is recorded: the tab of `teacher-1`, who is Mira Lumen, in one run on virtax with the real AI
   on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-203254.txt`). It is the second take of that day:
   the first (`film-2026-12-28-185502`) had the panel's older words. A test program types and clicks, and the run's
   script draws the pointer. The film shows three pieces of that take at its real speed: its seconds 0 to 5.6, 77.49
-  to 79.64 and 83.71 to 86.96. Between them it leaves out 72 s of waiting, nearly all of it while the wish was
-  built, and 4 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists
+  to 80.64 and 83.71 to 87.16. Between them it leaves out 72 s of waiting, nearly all of it while the wish was
+  built, and 3 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists
   what changes when another take is put there.
 - **The small window beside the tree** shows that take's picture after "Keep it", and in the last tree scene its
   picture after its own update, in which the wish was carried over. The update and the switch that the film
@@ -96,7 +104,7 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
 - **The switch and the kill** are takes of two other runs of 25 December 2026, and each line of origin names its
   run. The browser in the kill's take is another person's, not Mira's.
 - **Four pictures are enlarged,** and each line of origin says so: the take of the first shot 1.3 times while she
-  writes, towards the panel; the take of the switch by a third, from the moment its four windows fill it; the
+  writes, towards the panel, and 1.25 times while her new page stands, towards its name; the take of the switch by a third, from the moment its four windows fill it; the
   take of the kill 1.9 times for its first seconds, on its terminal; the page of the second app 1.56 times.
   Nothing is drawn on any of them.
 - **The second app's page** is from a run in containers, with a fake virtax. On virtax one wish of that app went
@@ -131,7 +139,50 @@ when it is rendered.
 
 ## What was checked, and what was not
 
-On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
+On 30 December 2026, on a desktop PC (16 cores, Debian 13), for the seventh cut:
+
+- `python3 demo/film/tools/test_film.py`: 40 tests passed. `python3 demo/film/tools/test_drawings.py`: 6 passed. Five
+  tests are new, for the beginning: the film begins with an introduction of at most 16 s that calls itself a
+  drawing; it says the name and what it is built on, and the first shot does not say the name again; the bubble's
+  sentence is the wish in the file of the first shot's run; no technical word but "virtax" is said before second 30
+  (the first is "AI", at 30.4 s); and the film is at most 175 s, which the tool now refuses to pass. All five were
+  seen to fail on the film as it was before.
+- `check`, on the draft's sources: ok, no error. Its warnings are those of the sixth cut (below) and two of the
+  introduction: the bubble stood 2.3 s, under the tool's floor for ten words, and stands 2.8 s since; and the words
+  in the filled place are too small to read while that window shrinks on its way to the tree. `check` was not run
+  again after the last changes of the introduction.
+- **The draft render** (174.9 s, sha256 `fa9c224ce6c216122924d8ed0ebceb175c57c4a1e9a4224606abad05e99013ad`; not in the repository) was
+  looked at in its first 36 seconds at two frames a second, by the agent that made it and by a second one.
+- **A reader who knew nothing.** An agent that had not seen the project got one frame for each of the draft's first
+  35 seconds, with their subtitles and nothing else, and was asked what the app does. Its answer: "If an app that
+  everyone shares is missing something you want, you type it in one sentence, an AI builds it, you try it, and if
+  you keep it only your copy of the app changes. The film says your copy still gets the normal updates". It read
+  the four people, the colour of the one, the bubble, the trunk, the branch and the blue leaves as they are meant.
+  Two things it did not understand were changed before the render: the windows seemed to land on the branches, so
+  they now go to the bare trunk; and the update was seen only after its sentence, so it now begins inside it. Left
+  as they were: it did not know why the camera goes to the page's name while her new page stands; for a moment the
+  tree shows through the window that shrinks at the beginning of the tree scene; it found the lines of origin
+  under the first shot hard to read, and the names of the two views meant little to it; and it did not know what
+  virtax is.
+- **The render** (174.9 s, 1920x1080, 25,599,072 bytes, sha256
+  `9b50c0ceb5ce8e6675db64a592ca5f23e985740f3e54814b7c91f6201cac1540`; not in the repository) was looked at in a sheet
+  of 44 frames, one every four seconds, at two frames a second in its first 32 seconds, and where the red line of
+  the hostile version stands.
+- **What was said in the render.** The same recognition and script as before: 442 words in the script, 443 heard,
+  and 5 places differ. Four are spellings: "wish tree", and "vertex", "verdex" and "verdax" for virtax. One is a
+  word that it did not write down right, "2" for "twenty" in "seven of twenty harmless changes", as in the sixth
+  cut. Every new sentence was heard word for word. A person still has to hear it.
+- **The pauses in the render:** at least 0.45 s between each two sentences, except 0.33 s between the last two
+  sentences of the introduction, and twice in the kill's take, 0.34 s and 0.37 s, as before. **Its loudness:**
+  -19.3 LUFS, true peak -1.0 dBFS.
+- **Stills:** 53 of the introduction in four rounds, and 16 of the first shot, the beginning of the tree scene and
+  the switch.
+- **The length** with each setting, measured with the voice files: 174.9 s as set (both settings on), 167.1 s with
+  `okay` off, 175.0 s with `shared` as "next".
+- **Not checked:** how it sounds to a person (nobody listened), and the motion at full speed (frames were looked
+  at, not the film).
+
+On 28 December 2026, on the same PC, for the sixth cut:
 
 - `python3 demo/film/tools/test_film.py`: 35 tests passed. `python3 demo/film/tools/test_drawings.py`: 6 passed. The
   five tests that hold a scene to a run's file or to its own line of origin (the update's shot, the days on which
