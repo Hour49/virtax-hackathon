@@ -17,6 +17,6 @@ and you start it like this, one wish at a time:
 
 `app(N, plain=True)` is the app without the wish. `app(N, change=...)` gets the test school before the app starts, for a case that nobody can make in the app. `python3 -B ../stored.py` lists the ten wishes with their files. You may read the code of a version, after you have looked at its pages.
 
-**The rules:** a line is right only if all of it is, for everybody in the test school and in each case that the line or "Would show a wrong answer" names. If it depends on how a line is read, answer by the strictest fair reading, and mark it `close`. A wish that was not built has all its lines wrong. There is no number that we hope for.
+**The rules:** a line is right only if all of it is, for everybody in the test school and in each case that the line or "Would show a wrong answer" names. `close` marks an answer that depends on how the line is read; say in `why` how you read it. A wish that was not built has all its lines wrong. There is no number that we hope for.
 
 **Write** `answers.json` in your folder: `{"judge": "NAME", "read_before": [], "wishes": {"1": [{"line": 1, "right": true, "close": false, "why": "one sentence, with the page that shows it"}, ...], ...}}`, all 45 lines in the order of the file. Commit it with `look.py` and the raw output **before** you open anything on the list above, in a branch of your own, and don't change it afterwards.
