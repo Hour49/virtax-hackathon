@@ -44,10 +44,10 @@ Test programs in Chromium were the people. [The table of the runs](live/TABLE.md
 - **One run for each wish, and none was repeated.** Each of the nine came out at the first try. No check of a run was red.
 - Somebody with the same role looked at their own app before, during and after it, and it stayed the normal one.
 - 38 questions, $4.62 at list prices. Nobody paid that.
-- **If the nine are right is not judged yet,** so nobody can say that this result is better or worse than the one of 24 December. The prompts for the test and the code are the same.
+- **If the nine are right is not judged yet,** so nobody can say that this result is better or worse than the one of 24 December. The prompts for the test and the code are the same, and so is the model.
 - The table says where a program saw a change. For wish 5 it doesn't name the home page, though the wish changed that file too: the comparison leaves out the line with the school's
   time, and that is the line that changed there.
-- None of these versions met an update.
+- In these runs no update followed.
 
 ## The seven lines that are wrong
 

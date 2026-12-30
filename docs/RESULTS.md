@@ -106,7 +106,7 @@ our test typed into "Deadline", a field that the release had renamed. With the n
 
 **Only these three wishes have gone the whole way in the counted virtax runs before 30 December:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](../evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](../evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built before, outside of our server, and the ten wishes by a test program with stand-ins, on 24 December. The wish about the child [met an update](../evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release. On 30 December nine of the ten wishes went the whole way, and the page for this week is one of them. None of these nine met an update.
+The update's four wishes were built before, outside of our server, and the ten wishes by a test program with stand-ins, on 24 December. The wish about the child [met an update](../evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release. On 30 December nine of the ten wishes went the whole way, and the page for this week is one of them. In these runs no update followed.
 
 ## How to run it
 
