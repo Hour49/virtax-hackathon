@@ -3,221 +3,237 @@ WEBVTT
 NOTE Wishtree: apps that become yours. The film's subtitles are its spoken words (an AI voice).
 
 1
-00:00:00.400 --> 00:00:03.350
-This is a school’s app, and Mira is a teacher.
+00:00:00.400 --> 00:00:02.600
+Everybody gets the same app.
 
 2
-00:00:03.350 --> 00:00:05.950
-She writes one wish, in one sentence.
+00:00:02.600 --> 00:00:04.800
+But what if you miss something in it?
 
 3
-00:00:05.950 --> 00:00:08.500
-Then her app has that page.
+00:00:04.800 --> 00:00:07.900
+With Wishtree, you say it in one sentence,
 
 4
-00:00:08.500 --> 00:00:11.000
-Only hers. This is Wishtree.
+00:00:07.900 --> 00:00:09.740
+and get your own version.
 
 5
-00:00:11.400 --> 00:00:15.000
-This tree is the normal app, which everybody uses.
+00:00:10.650 --> 00:00:12.450
+It still gets the updates.
 
 6
-00:00:15.000 --> 00:00:17.570
-Her wish grows out of it as a thin twig.
+00:00:12.450 --> 00:00:15.000
+Built on virtax, for its hackathon.
 
 7
-00:00:17.570 --> 00:00:21.310
-An AI writes the change, and nobody reads its code.
+00:00:15.300 --> 00:00:18.250
+This is a school’s app, and Mira is a teacher.
 
 8
-00:00:21.310 --> 00:00:23.530
-So every version runs locked in,
+00:00:18.250 --> 00:00:21.600
+She writes one wish, in one sentence.
 
 9
-00:00:23.530 --> 00:00:26.660
-in a virtual machine of its own, with virtax.
+00:00:24.100 --> 00:00:25.950
+Then her app has that page.
 
 10
-00:00:26.660 --> 00:00:29.280
-virtax runs whole virtual machines,
+00:00:25.950 --> 00:00:27.200
+Only hers.
 
 11
-00:00:29.280 --> 00:00:31.600
-and can copy one while it runs.
+00:00:27.500 --> 00:00:30.410
+Her wish grows out of the tree as a thin twig.
 
 12
-00:00:32.000 --> 00:00:35.220
-She asks, and her sentence goes to our server.
+00:00:30.410 --> 00:00:34.150
+An AI writes the change, and nobody reads its code.
 
 13
-00:00:35.220 --> 00:00:40.060
-First an AI looks at the wish, and stops what looks meant to harm.
+00:00:34.150 --> 00:00:36.370
+So every version runs locked in,
 
 14
-00:00:40.060 --> 00:00:43.520
-It can be fooled, so it is only the first wall.
+00:00:36.370 --> 00:00:39.500
+in a virtual machine of its own, with virtax.
 
 15
-00:00:43.520 --> 00:00:48.020
-The test comes first: an AI turns her words into a test.
+00:00:39.500 --> 00:00:42.050
+virtax runs whole virtual machines,
 
 16
-00:00:48.020 --> 00:00:52.080
-It has to fail on the normal app, or it proves nothing.
+00:00:42.050 --> 00:00:44.300
+and can copy one while it runs.
 
 17
-00:00:52.080 --> 00:00:54.590
-Then the AI builds the change.
+00:00:44.600 --> 00:00:46.870
+Her sentence goes to our server.
 
 18
-00:00:54.590 --> 00:00:56.980
-It isn’t told what the test expects.
+00:00:46.870 --> 00:00:51.390
+First an AI looks at the wish, and stops what looks meant to harm.
 
 19
-00:00:56.980 --> 00:00:59.450
-Its virtual machine has no internet,
+00:00:51.390 --> 00:00:54.620
+It can be fooled, so it is only the first wall.
 
 20
-00:00:59.450 --> 00:01:01.310
-and no way to the database.
+00:00:54.620 --> 00:00:59.120
+The test comes first: an AI turns her words into a test.
 
 21
-00:01:01.310 --> 00:01:05.710
-Data comes through one door: only what Mira may see.
+00:00:59.120 --> 00:01:02.630
+It has to fail on the normal app, or it proves nothing.
 
 22
-00:01:06.710 --> 00:01:10.160
-She tries her own copy, with her real data.
+00:01:02.630 --> 00:01:05.140
+Then the AI builds the change.
 
 23
-00:01:10.160 --> 00:01:12.760
-A no leaves nothing behind.
+00:01:05.140 --> 00:01:07.530
+It isn’t told what the test expects.
 
 24
-00:01:12.760 --> 00:01:16.000
-She keeps it: her yes changes her app only.
+00:01:07.530 --> 00:01:10.000
+Its virtual machine has no internet,
 
 25
-00:01:16.400 --> 00:01:18.830
-The twig is now a branch of her own.
+00:01:10.000 --> 00:01:11.860
+and no way to the database.
 
 26
-00:01:18.830 --> 00:01:20.930
-Others can use her branch too,
+00:01:11.860 --> 00:01:16.260
+Data comes through one door: only what Mira may see.
 
 27
-00:01:20.930 --> 00:01:23.100
-each in a machine of their own.
+00:01:16.360 --> 00:01:19.460
+She tries her own copy, with her real data.
 
 28
-00:01:23.100 --> 00:01:25.400
-Then the app gets an update.
+00:01:19.460 --> 00:01:22.500
+She keeps it: her yes changes her app only.
 
 29
-00:01:25.800 --> 00:01:30.370
-virtax takes a copy of the running database, with its memory.
+00:01:22.800 --> 00:01:25.230
+The twig is now a branch of her own.
 
 30
-00:01:30.370 --> 00:01:32.640
-Her wish moves to the new app.
+00:01:25.230 --> 00:01:27.130
+Others can use her branch too,
 
 31
-00:01:32.640 --> 00:01:35.590
-Put together with the new app, it broke a page,
+00:01:27.130 --> 00:01:29.100
+each in a machine of their own.
 
 32
-00:01:35.590 --> 00:01:37.410
-and its own test caught that.
+00:01:29.100 --> 00:01:31.200
+Then the app gets an update.
 
 33
-00:01:37.410 --> 00:01:39.970
-So the AI wrote it again.
+00:01:31.500 --> 00:01:35.520
+virtax takes a copy of the running database, with its memory.
 
 34
-00:01:39.970 --> 00:01:42.350
-We compare the old app and the new,
+00:01:35.520 --> 00:01:37.790
+Her wish moves to the new app.
 
 35
-00:01:42.350 --> 00:01:44.320
-with her wish and without it.
+00:01:37.790 --> 00:01:40.740
+Put together with the new app, it broke a page,
 
 36
-00:01:44.320 --> 00:01:46.560
-Her page looks different now.
+00:01:40.740 --> 00:01:42.560
+and its own test caught that.
 
 37
-00:01:46.560 --> 00:01:50.300
-The owner sees both pages and decides: yes.
+00:01:42.560 --> 00:01:44.570
+So the AI wrote it again.
 
 38
-00:01:50.700 --> 00:01:55.620
-Then the switch: everybody moves at one moment, or nobody.
+00:01:44.570 --> 00:01:46.650
+We compare the old app and the new,
 
 39
-00:02:00.800 --> 00:02:03.130
-Mira has the new app, with her wish.
+00:01:46.650 --> 00:01:48.370
+with her wish and without it.
 
 40
-00:02:03.130 --> 00:02:05.670
-One parent keeps the old version:
+00:01:48.370 --> 00:01:50.610
+Her page looks different now.
 
 41
-00:02:05.670 --> 00:02:07.980
-the test for that wish failed.
+00:01:50.610 --> 00:01:54.200
+The owner sees both pages and decides: yes.
 
 42
-00:02:08.300 --> 00:02:11.400
-This is our own server, in the middle of an update.
+00:01:54.500 --> 00:01:59.420
+Then the switch: everybody moves at one moment, or nobody.
 
 43
-00:02:11.400 --> 00:02:13.270
-We kill it.
+00:02:01.300 --> 00:02:03.630
+Mira has the new app, with her wish.
 
 44
-00:02:15.900 --> 00:02:19.300
-Our script chose the moment and started the server again.
+00:02:03.630 --> 00:02:06.170
+One parent keeps the old version:
 
 45
-00:02:19.300 --> 00:02:22.730
-Each save that was answered is there once.
+00:02:06.170 --> 00:02:08.480
+the test for that wish failed.
 
 46
-00:02:23.500 --> 00:02:26.120
-Killed before that moment, it went back.
+00:02:08.800 --> 00:02:11.900
+This is our own server, in the middle of an update.
 
 47
-00:02:26.120 --> 00:02:28.380
-After it, forward.
+00:02:11.900 --> 00:02:13.770
+We kill it.
 
 48
-00:02:28.800 --> 00:02:31.700
-The app grew, and her branch grew along.
+00:02:16.400 --> 00:02:19.800
+Our script chose the moment and started the server again.
 
 49
-00:02:32.100 --> 00:02:36.540
-Another app comes as a package, through the same phases.
+00:02:19.800 --> 00:02:23.230
+Each save that was answered is there once.
 
 50
-00:02:37.200 --> 00:02:41.720
-Against us: six of ten wishes survived our first update test,
+00:02:23.900 --> 00:02:26.520
+Killed before that moment, it went back.
 
 51
-00:02:41.720 --> 00:02:43.120
-and we wanted nine.
+00:02:26.520 --> 00:02:28.780
+After it, forward.
 
 52
-00:02:43.120 --> 00:02:47.550
-The comparison stopped seven of twenty harmless changes by mistake.
+00:02:29.200 --> 00:02:31.900
+The app grew, and her branch grew along.
 
 53
-00:02:47.550 --> 00:02:49.700
-Two attacks still work.
+00:02:32.200 --> 00:02:36.600
+Another app comes as a package, through the same phases.
 
 54
-00:02:50.100 --> 00:02:52.860
-The raw results are in the repository.
+00:02:36.900 --> 00:02:41.410
+Against us: six of ten wishes survived our first update test,
 
 55
-00:02:52.860 --> 00:02:54.900
+00:02:41.410 --> 00:02:42.820
+and we wanted nine.
+
+56
+00:02:42.820 --> 00:02:47.250
+The comparison stopped seven of twenty harmless changes by mistake.
+
+57
+00:02:47.250 --> 00:02:49.500
+Two attacks still work.
+
+58
+00:02:49.800 --> 00:02:52.560
+The raw results are in the repository.
+
+59
+00:02:52.560 --> 00:02:54.500
 Failed runs, too.
