@@ -312,6 +312,63 @@ class TheFilmItself(unittest.TestCase):
         self.assertIn("each in a machine of their own", own["{'shared': 'real'}"])
 
 
+class TheBeginning(unittest.TestCase):
+    """The film's first half minute: an introduction that is a drawing, then the first shot. What the sentences may
+    say there, read from film.json and from the seconds that `film.py place` wrote into assets/film.js."""
+
+    TECHNICAL = {"ai", "code", "virtual", "machine", "machines", "server", "database", "fork", "snapshot", "test", "tests", "container", "kernel", "memory"}
+
+    def setUp(self):
+        self.film = film.read_film()
+        written = (film.HERE / "assets" / "film.js").read_text(encoding="utf-8")
+        self.placed = json.loads(written.split("window.FILM = ", 1)[1].rstrip(";\n"))
+        self.intro, self.app = self.film["scenes"][0], self.film["scenes"][1]
+
+    def said(self, scene):
+        return " ".join(line["sub"].replace(" | ", " ") for line in scene["lines"])
+
+    def test_the_film_begins_with_an_introduction_of_at_most_16_s_that_calls_itself_a_drawing(self):
+        self.assertEqual((self.intro["id"], self.app["id"]), ("intro", "app"))
+        self.assertLessEqual(self.intro["length"], 16)
+        html = (film.HERE / "compositions" / "intro.html").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'class="wt-origin(?: two)?">([^<]+)<', html), ["a drawing"])
+
+    def test_the_introduction_says_the_name_what_it_is_built_on_and_no_rank(self):
+        said = self.said(self.intro)
+        self.assertIn("Wishtree", said)
+        self.assertIn("Built on virtax, for its hackathon.", said)
+        for never in ("the first", "the only", "never before", "nobody else"):
+            self.assertNotIn(never, said.lower())
+        # the name is not said a second time in the first shot
+        self.assertNotIn("Wishtree", self.said(self.app))
+
+    def test_the_sentence_in_the_introductions_bubble_is_the_wish_of_the_first_shots_run(self):
+        html = (film.HERE / "compositions" / "intro.html").read_text(encoding="utf-8").split("<template>", 1)[1]
+        (wish,) = re.findall(r"</i>“([^”]+)”</div>", html)
+        (run,) = re.findall(r"· run (\S+)<", (film.HERE / "compositions" / "app.html").read_text(encoding="utf-8"))
+        stored = (film.HERE.parents[1] / "evidence" / "golden-1" / "results" / (run + ".txt")).read_text(encoding="utf-8")
+        self.assertIn(wish, stored)
+        # and the filled place says it in the wish's own words
+        (got,) = re.findall(r'<text [^>]*text-anchor="middle"[^>]*>([^<]+)</text>', html)
+        self.assertIn(got.lower(), wish.lower())
+
+    def test_no_technical_word_is_said_before_second_30_except_virtax(self):
+        early = []
+        for scene in self.film["scenes"]:
+            at = self.placed["scenes"][scene["id"]]
+            # film.js is what `film.py place` wrote for this film.json: the same sentences, or it is stale
+            self.assertEqual(list(at["said"]), [line["id"] for line in scene["lines"]], scene["id"])
+            early += [line for line in scene["lines"] if at["start"] + at["said"][line["id"]]["at"] < 30]
+        self.assertGreater(len(early), 8)
+        for line in early:
+            with self.subTest(line["id"]):
+                self.assertEqual(set(re.findall(r"[a-z]+", line["sub"].lower())) & self.TECHNICAL, set())
+
+    def test_the_film_is_at_most_175_s_and_the_tool_refuses_a_longer_one(self):
+        self.assertEqual(self.film["longest"], 175)
+        self.assertLessEqual(self.placed["length"], 175)
+
+
 class ThePlan(unittest.TestCase):
     """docs/DEMO.md, "The film in two views": its table is the film. A changed sentence, a changed line of origin or a
     scene that comes or goes turns these red until the plan says the same."""
@@ -483,16 +540,15 @@ class TheNumbers(unittest.TestCase):
         ((runs, day),) = re.findall(
             rf'the phase "{re.escape(name)}": in (\w+) runs on virtax, (\d+) December 2026, one of them the first shot’s take ·', self.scene("wish")
         )
-        # a stored run on virtax in which the AI was asked whether the wish is okay, and that passed
+        # a stored run on virtax, on the day that the line names, in which the AI was asked whether the wish is okay, and that passed
         asked = [
             path
-            for path in sorted((self.root / "evidence").rglob("*.txt"))
+            for path in sorted((self.root / "evidence").rglob(f"*-2026-12-{day}-*.txt"))
             if '"prompt":"wish-okay"' in (said := path.read_text(encoding="utf-8")) and re.search(r"^virtax:", said, re.M)
         ]
         self.assertEqual(len(asked), in_words[runs])
         for path in asked:
             with self.subTest(path.name):
-                self.assertIn(f"-2026-12-{day}-", path.name)
                 said = path.read_text(encoding="utf-8")
                 self.assertTrue(said.endswith("\nended with: 0\n"))
                 # the script's own count and the one of the people in Chromium, which it prints apart

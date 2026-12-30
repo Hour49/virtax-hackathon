@@ -97,7 +97,7 @@ window.WT = (() => {
   const said = (scene) => window.FILM.scenes[scene].said;
   const length = (scene) => window.FILM.scenes[scene].length;
 
-  // The phases, with the names of the one explanation (.agents/reports/the-phases.md). "Checking your wish" is one of them
+  // The phases, with the names that the website, the README and the app use. "Checking your wish" is one of them
   // only when the film's setting says that the wish itself is checked.
   const parts = () => ({
     wish: ["A wish", ["Ask", ...(window.FILM.with.okay ? ["Checking your wish"] : []), "The test first", "Build", "Try", "Keep"]],

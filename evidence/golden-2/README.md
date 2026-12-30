@@ -25,7 +25,7 @@ with a test program that locks the ledger (#510).
 - If a version may only have read a list in smaller pieces, the run counts as a pass, and it is said here. In the main README only the result at the top and the command that hides one save are about it then, because they speak of the last run that passed.
   The result says the doubt in half a sentence, with a link to this page. The run gets no sentence of its own there, and the table stays as it is. There is no second run because of it.
 
-`evidence/check-readme` holds the main README to this.
+`evidence/check-readme` holds the main README to this. Since 30 December 2026 its long part, with these sentences, is [docs/RESULTS.md](../../docs/RESULTS.md).
 
 **Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
 

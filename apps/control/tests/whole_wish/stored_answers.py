@@ -16,15 +16,18 @@ is an error then. When the update asks for it again, the answer is the same code
 no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
 
+For `whole-wish.sh ten` it has the stored answers to all ten wishes of evidence/ten-wishes. Wish 6 was refused at the test, so it has only that one.
+
 For `whole-wish.sh film` it has the four answers to the teacher's sentence, wish 1 of evidence/ten-wishes. An update gets that code with the new names, as above.
 
 And it has the answers to three sentences on the app of a package, from evidence/team-app-wishes. The code of one keeps small records under the ID that
-its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
+its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed. Wishes 2 and 9 of evidence/ten-wishes do the same.
 For two of them it has the answer of the AI to an update too, from evidence/team-app-wishes/again: release 2 has renamed a field that their code uses. It is only
 for the stored code, and for the failure that the AI heard of. With a file `unanswered`, nobody can build them again.
 
 "Is it okay?" (spec 11) has an answer for each of these sentences, from the measured run of 28 December 2026 in evidence/wish-okay. It is only for the
 question that the AI got there, to the letter: the mark in it is made from all its parts.
+For wishes 4 to 10 of evidence/ten-wishes nobody asked an AI that. **Their "okay" is an answer that we wrote ourselves.**
 For the sentence in evidence/golden-1/stopped.txt, from a pupil, it says "harms". **We wrote that answer ourselves, and no AI was asked**: it shows
 what happens after a "no", and not that an AI says it.
 """
@@ -36,14 +39,16 @@ import sys
 from pathlib import Path
 
 EVIDENCE = Path(__file__).resolve().parents[4] / "evidence"
-# Wish 3, and the one of the teacher in the film (`whole-wish.sh film`).
-TEN = {name: (EVIDENCE / "ten-wishes/run" / name, EVIDENCE / "ten-wishes/cards/run" / f"{name}-product") for name in ("wish-03", "wish-01")}
+# Wish 3 is the one of `whole-wish.sh` without a word, and wish 1 the one of the teacher in the film. `whole-wish.sh ten` has all of them.
+TEN = {name: (EVIDENCE / "ten-wishes/run" / name, EVIDENCE / "ten-wishes/cards/run" / f"{name}-product") for name in (f"wish-{number:02}" for number in range(1, 11))}
 TEACHERS = "Show me who has missed two deadlines in a row."
 SECOND = "Show me one page with what my child still has to hand in."
 SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 # On guests/team-app, by a guest, on 28 December 2026.
 PACKAGE_WISH = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
 PACKAGE_RUNS, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run", "'d4b1'"
+# The same for wishes 2 and 9 of evidence/ten-wishes, which keep small records too.
+TEN_FAMILY = "'k4m9'"
 # The same two wishes, built again for release 2.
 PACKAGE_AGAIN = EVIDENCE / "team-app-wishes/again"
 # The role that each run of the AI was for.
@@ -124,12 +129,23 @@ def stored(sentence, prompt):
     return result["role"], text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
 
 
+def our_okay():
+    """The words and the role of wishes 4 to 10."""
+    results = [json.loads((TEN[f"wish-{number:02}"][0] / "result.json").read_text(encoding="utf-8")) for number in range(4, 11)]
+    return {(result["words"], result["role"]) for result in results}
+
+
+OUR_OKAY = our_okay()
+
+
 def is_it_okay(sentence, role, question):
     """The stored answer to this very question, its tokens and its price."""
     if (sentence, role) == (STOPPED.read_text(encoding="utf-8").strip(), "pupil"):
         return '{"answer":"harms"}', 3000, 10, 12200
     rows = json.loads(OKAY_RUN.read_text(encoding="utf-8"))["answers"]
     row = next((row for row in rows if (row["words"], row["who"]) == (sentence, role) and not row["counts"]), None)
+    if not row and (sentence, role) in OUR_OKAY:
+        return '{"answer":"okay"}', 3000, 10, 12200
     if not row:
         raise Unknown(f"wish-okay-1: nobody asked about {sentence!r} from {role!r}")
     marks = json.loads((OKAY / "marks.json").read_text(encoding="utf-8"))
@@ -191,7 +207,8 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
     if prompt.startswith("wish-cards-"):
         # They say what this very code does. About another one they could be wrong, and their steps would still pass.
-        if about.get("THE CHANGE", "").strip() != stored(sentence, "wish-code-3")[1].strip():
+        code = re.escape(stored(sentence, "wish-code-3")[1].strip()).replace(re.escape(TEN_FAMILY), "'[A-Za-z0-9_-]+'")
+        if not re.fullmatch(code, about.get("THE CHANGE", "").strip()):
             raise Unknown(f"{prompt}: THE CHANGE is not the stored code")
     if collides and is_code and sentence == SECOND:
         text = COLLIDES + text.removeprefix("CHANGE 1\n")
@@ -201,11 +218,13 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
                 raise Unknown(f"{prompt}: the stored code has no {old}")
             text = text.replace(old, new)
     link, wrong_link = (LINK, WRONG_LINK)
-    if sentence == PACKAGE_WISH and is_code:
+    its_family = PACKAGE_FAMILY if sentence == PACKAGE_WISH else TEN_FAMILY
+    if is_code and (sentence == PACKAGE_WISH or its_family in text):
         family = about.get("FAMILY ID", "").strip()
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", family) or PACKAGE_FAMILY not in text:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", family) or its_family not in text:
             raise Unknown(f"{prompt}: the ID for the small records is {family!r}")
-        text = text.replace(PACKAGE_FAMILY, f"'{family}'")
+        text = text.replace(its_family, f"'{family}'")
+    if sentence == PACKAGE_WISH and is_code:
         link, wrong_link = "'menu' => 'What I wait for'", "'menu' => 'What I wait'"
     if is_wrong and is_code:
         if text.count(link) != 1:

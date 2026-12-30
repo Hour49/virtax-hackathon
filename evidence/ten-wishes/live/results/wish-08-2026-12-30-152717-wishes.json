@@ -1,0 +1,273 @@
+[
+  {
+    "author": "teacher-1",
+    "build": {
+      "change": [
+        {
+          "content": "<?php\ndeclare(strict_types=1);\n\n$handler = static function (DataApi $api, array $me): string\n{\n    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {\n        throw new PageError('Open this page using a link.', 405);\n    }\n    // A pupil in several of the teacher's classes still gets one row and one page.\n    $pupils = [];\n    foreach ($me['classes'] as $class) {\n        foreach ($class['pupils'] as $pupil) {\n            $pupils[$pupil['id']] ??= ['id' => $pupil['id'], 'name' => $pupil['name'], 'classes' => []];\n            $pupils[$pupil['id']]['classes'][] = $class['name'];\n        }\n    }\n    echo '<p class=\"eyebrow\">PUPIL BY PUPIL</p>'\n        . '<h1>Parents\\' evening</h1>'\n        . '<p class=\"lead\">One page for each pupil: what came in on time, what was late and what never came.</p>';\n    if (!$pupils) {\n        echo '<p class=\"empty\">There are no pupils in your classes yet.</p>';\n        return 'Parents\\' evening';\n    }\n    echo '<table>'\n        . '<caption>Pupils in your classes</caption>'\n        . '<thead>'\n        . '<tr>'\n        . '<th scope=\"col\">Pupil</th>'\n        . '<th scope=\"col\">Class</th>'\n        . '<th scope=\"col\">Page</th>'\n        . '</tr>'\n        . '</thead>'\n        . '<tbody>';\n    foreach ($pupils as $pupil) {\n        echo '<tr id=\"person-' . h($pupil['id']) . '\">'\n            . '<th scope=\"row\">' . h($pupil['name']) . '</th>'\n            . '<td>' . h(implode(', ', $pupil['classes'])) . '</td>'\n            . '<td><a href=\"/pupil?id=' . h(rawurlencode((string) $pupil['id'])) . '\">Open pupil page</a></td>'\n            . '</tr>';\n    }\n    echo '</tbody>'\n        . '</table>';\n    return 'Parents\\' evening';\n};\nreturn ['menu' => 'Parents\\' evening', 'roles' => ['teacher'], 'order' => 35, 'handler' => $handler];\n",
+          "file": "pages/parents-evening.php",
+          "kind": "new"
+        },
+        {
+          "content": "<?php\ndeclare(strict_types=1);\n\n$handler = static function (DataApi $api, array $me): string\n{\n    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {\n        throw new PageError('Open this page using a link.', 405);\n    }\n    $id = $_GET['id'] ?? '';\n    $name = null;\n    $classes = [];\n    foreach ($me['classes'] as $class) {\n        foreach ($class['pupils'] as $pupil) {\n            if ($pupil['id'] === $id) {\n                $name = $pupil['name'];\n                $classes[$class['id']] = $class['name'];\n            }\n        }\n    }\n    if ($name === null) {\n        throw new PageError('This pupil is not in your classes. Use the menu to choose a pupil.', 404);\n    }\n    $handedIn = [];\n    foreach ($api->submissions() as $submission) {\n        if ($submission['pupil'] === $id) {\n            $handedIn[$submission['assignment']] ??= $submission;\n        }\n    }\n    $groups = ['On time' => [], 'Late' => [], 'Never handed in' => []];\n    foreach ($api->assignments() as $assignment) {\n        $submission = $handedIn[$assignment['id']] ?? null;\n        if ($submission !== null) {\n            $group = $submission['submitted_at'] > $assignment['deadline'] ? 'Late' : 'On time';\n        } elseif (isset($classes[$assignment['class']]) && $assignment['deadline'] < $me['now']) {\n            $group = 'Never handed in';\n        } else {\n            // Work that can still come in on time belongs in none of the lists.\n            continue;\n        }\n        $groups[$group][] = [$assignment, $submission];\n    }\n    $empty = ['On time' => 'No work in this list.',\n        'Late' => 'No work in this list.',\n        'Never handed in' => 'Nothing is missing.'];\n    echo '<a class=\"back\" href=\"/parents-evening\">← Back to all pupils</a>'\n        . '<p class=\"eyebrow\">CLASS ' . h(implode(', ', $classes)) . '</p>'\n        . '<h1>' . h($name) . '</h1>';\n    foreach ($groups as $heading => $rows) {\n        echo '<section class=\"panel section\">'\n            . '<h2>' . h($heading) . '</h2>';\n        if (!$rows) {\n            echo '<p class=\"muted\">' . h($empty[$heading]) . '</p>';\n        } else {\n            echo '<ul class=\"class-list\">';\n            foreach ($rows as [$assignment, $submission]) {\n                echo '<li>'\n                    . '<a href=\"/assignment?id=' . h($assignment['id']) . '\">' . h($assignment['title']) . '</a>'\n                    . '<span>Deadline: ' . h(when($assignment['deadline']))\n                    . ($submission !== null ? '<br>Came in: ' . h(when($submission['submitted_at'])) : '')\n                    . '</span>'\n                    . '</li>';\n            }\n            echo '</ul>';\n        }\n        echo '</section>';\n    }\n    return $name;\n};\nreturn ['menu' => null, 'roles' => ['teacher'], 'order' => 36, 'handler' => $handler];\n",
+          "file": "pages/pupil.php",
+          "kind": "new"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [
+            "On time",
+            "Late",
+            "Never handed in"
+          ],
+          "labels": [],
+          "links": [
+            "Parents' evening",
+            "Open pupil page"
+          ],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "teacher-1",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Parents' evening"
+                }
+              },
+              {
+                "follow": {
+                  "link": "Open pupil page",
+                  "within": {
+                    "item": "Nico Fenn"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Nico Fenn",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Measure a shadow",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Read a weather chart",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Compare two leaves",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "On time"
+                  },
+                  "text": "Observe the winter sky"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Observe the winter sky",
+                  "target": {
+                    "heading": "Late"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Late"
+                  },
+                  "text": "Compare two leaves"
+                }
+              },
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Parents' evening"
+                }
+              },
+              {
+                "follow": {
+                  "link": "Open pupil page",
+                  "within": {
+                    "item": "Dorian O'Vale"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Dorian O'Vale",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Measure a shadow",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Compare two leaves",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "On time"
+                  },
+                  "text": "Read a weather chart"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Observe the winter sky",
+                  "target": {
+                    "heading": "Never handed in"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Read a weather chart",
+                  "target": {
+                    "heading": "Never handed in"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Never handed in"
+                  },
+                  "text": "Compare two leaves"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Never handed in"
+                  },
+                  "text": "A short reflection"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Never handed in"
+                  },
+                  "text": "Count the garden birds"
+                }
+              }
+            ]
+          },
+          {
+            "as": "teacher-2",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Parents' evening"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Nico Fenn"
+                }
+              },
+              {
+                "follow": {
+                  "link": "Open pupil page",
+                  "within": {
+                    "item": "Lina Mără"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Lina Mără",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Count the garden birds",
+                  "target": {
+                    "heading": "On time"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "On time"
+                  },
+                  "text": "Plan next week's walk"
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_9ebde9b016ed7dca78bb",
+      "files": {
+        "pages/parents-evening.php": "e98a335268b932b63cf150a99df7db63cbed3498b1d90e1b8c27b9bfa63dd9d0",
+        "pages/pupil.php": "6fa2719202978c0a45ce240ff6c93bca6bc73113491f0927e7b05e7f9f92c60e"
+      },
+      "hash": "6b296166b60ff9bae097bc4332433693bd1df10e5d1b22f97eb005994353cd08",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "bf68be6e451cb67ad753da833130e9ff",
+    "id": "bf68be6e451cb67ad753da833130e9ff",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "For parents' evening I want one page per pupil: what came in on time, what was late and what never came."
+  }
+]

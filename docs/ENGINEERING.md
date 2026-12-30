@@ -57,7 +57,7 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 
 ## CI
 
-Every PR runs eleven jobs side by side, with a target of under 5 minutes:
+Every PR runs twelve jobs side by side, with a target of under 5 minutes:
 
 | Job | Runs |
 |---|---|
@@ -71,6 +71,7 @@ Every PR runs eleven jobs side by side, with a target of under 5 minutes:
 | `scripts` | `scripts-test/run`: every test that is not Rust and needs no Docker, also those of `contracts` and `infra` |
 | `release-checks` | The owner's checks of both releases, on the real app in containers |
 | `class-app` | Both releases of the class app, in a browser |
+| `team-app` | Both releases of the second app, and people who use it over HTTP |
 | `hostile-guest` | The hostile pages, and the attacks on virtax as a rehearsal in containers |
 
 The Rust version is pinned in `rust-toolchain.toml`, and `Cargo.lock` is committed. The first Rust PR brings all of this.

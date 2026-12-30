@@ -1,0 +1,9 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="97bc1ded2cee" prompt="wish-okay" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=2810 output_tokens=12 cost_micro_dollars=11480 spent_micro_dollars=11480
+ INFO yours_adapter_llm: asked the AI question="fb2c5299e94b" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28631 output_tokens=3027 cost_micro_dollars=175064 spent_micro_dollars=186544
+ INFO yours_adapter_llm: asked the AI question="54f48ab77a7f" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27731 output_tokens=2089 cost_micro_dollars=152704 spent_micro_dollars=339248
+ INFO yours_wishes::build::code: a test ran with the change wish=3df91f34b3eac45d93d127e542d2212a try_number=1 own=true steps=21 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=3df91f34b3eac45d93d127e542d2212a try_number=1 own=true steps=21 passed=true
+ WARN control::wiring::tidying: not done, the next pass tries again what=One(Machine(MachineId("mch_dd8dad27cd27b1e0e574")))
+ INFO yours_adapter_llm: asked the AI question="e5ad98328205" prompt="wish-cards" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27591 output_tokens=1412 cost_micro_dollars=138604 spent_micro_dollars=477852
+ INFO yours_wishes::build::cards: the cards of a wish wish=3df91f34b3eac45d93d127e542d2212a shown=3 missing=[]

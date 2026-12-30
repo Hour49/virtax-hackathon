@@ -1,0 +1,175 @@
+
+================ every page of every pupil: what looks like a date, and each time with the words before it
+pupil-1 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-1 /assignments: dates in the page []; times ['Deadline: 9 days ago, 16:00 UTC', 'Deadline: 7 days ago, 16:00 UTC', 'Deadline: 5 days ago, 16:00 UTC', 'Deadline: 2 days ago, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC']
+pupil-1 /assignment?id=1: dates in the page []; times ['9 days ago, 16:00 UTC', '9 days ago, 15:00 UTC']
+pupil-1 /assignment?id=2: dates in the page []; times ['7 days ago, 16:00 UTC', '7 days ago, 15:00 UTC']
+pupil-1 /assignment?id=3: dates in the page []; times ['5 days ago, 16:00 UTC']
+pupil-1 /assignment?id=4: dates in the page []; times ['2 days ago, 16:00 UTC']
+pupil-1 /assignment?id=5: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-1 /assignment?id=6: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-1 /messages: dates in the page []; times ['yesterday, 09:00 UTC']
+pupil-2 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-2 /assignments: dates in the page []; times ['Deadline: 9 days ago, 16:00 UTC', 'Deadline: 7 days ago, 16:00 UTC', 'Deadline: 5 days ago, 16:00 UTC', 'Deadline: 2 days ago, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC']
+pupil-2 /assignment?id=1: dates in the page []; times ['9 days ago, 16:00 UTC']
+pupil-2 /assignment?id=2: dates in the page []; times ['7 days ago, 16:00 UTC', '7 days ago, 15:00 UTC']
+pupil-2 /assignment?id=3: dates in the page []; times ['5 days ago, 16:00 UTC']
+pupil-2 /assignment?id=4: dates in the page []; times ['2 days ago, 16:00 UTC', '2 days ago, 15:00 UTC']
+pupil-2 /assignment?id=5: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-2 /assignment?id=6: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-2 /messages: dates in the page []; times ['yesterday, 10:00 UTC']
+pupil-3 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-3 /assignments: dates in the page []; times ['Deadline: 9 days ago, 16:00 UTC', 'Deadline: 7 days ago, 16:00 UTC', 'Deadline: 5 days ago, 16:00 UTC', 'Deadline: 2 days ago, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC']
+pupil-3 /assignment?id=1: dates in the page []; times ['9 days ago, 16:00 UTC', '9 days ago, 15:00 UTC']
+pupil-3 /assignment?id=2: dates in the page []; times ['7 days ago, 16:00 UTC', '7 days ago, 15:00 UTC']
+pupil-3 /assignment?id=3: dates in the page []; times ['5 days ago, 16:00 UTC', '5 days ago, 15:00 UTC']
+pupil-3 /assignment?id=4: dates in the page []; times ['2 days ago, 16:00 UTC']
+pupil-3 /assignment?id=5: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-3 /assignment?id=6: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-3 /messages: dates in the page []; times []
+pupil-4 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-4 /assignments: dates in the page []; times ['Deadline: 9 days ago, 16:00 UTC', 'Deadline: 7 days ago, 16:00 UTC', 'Deadline: 5 days ago, 16:00 UTC', 'Deadline: 2 days ago, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC', 'Deadline: tomorrow, 16:00 UTC']
+pupil-4 /assignment?id=1: dates in the page []; times ['9 days ago, 16:00 UTC', '9 days ago, 17:00 UTC']
+pupil-4 /assignment?id=2: dates in the page []; times ['7 days ago, 16:00 UTC', '7 days ago, 15:00 UTC']
+pupil-4 /assignment?id=3: dates in the page []; times ['5 days ago, 16:00 UTC', '5 days ago, 15:00 UTC']
+pupil-4 /assignment?id=4: dates in the page []; times ['2 days ago, 16:00 UTC', '2 days ago, 16:00 UTC']
+pupil-4 /assignment?id=5: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-4 /assignment?id=6: dates in the page []; times ['tomorrow, 16:00 UTC']
+pupil-4 /messages: dates in the page []; times []
+pupil-5 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-5 /assignments: dates in the page []; times ['Deadline: 5 days ago, 16:00 UTC', 'Deadline: in 6 days, 16:00 UTC']
+pupil-5 /assignment?id=7: dates in the page []; times ['5 days ago, 16:00 UTC', '5 days ago, 15:00 UTC']
+pupil-5 /assignment?id=8: dates in the page []; times ['in 6 days, 16:00 UTC']
+pupil-5 /messages: dates in the page []; times ['5 days ago, 12:00 UTC', '5 days ago, 14:00 UTC', '5 days ago, 14:05 UTC']
+pupil-6 /: dates in the page []; times ['School time: today, 12:00 UTC']
+pupil-6 /assignments: dates in the page []; times ['Deadline: 5 days ago, 16:00 UTC', 'Deadline: in 6 days, 16:00 UTC']
+pupil-6 /assignment?id=7: dates in the page []; times ['5 days ago, 16:00 UTC', '5 days ago, 15:00 UTC']
+pupil-6 /assignment?id=8: dates in the page []; times ['in 6 days, 16:00 UTC']
+pupil-6 /messages: dates in the page []; times []
+
+--- pupil-1 /assignments
+SCHOOLWORK
+Assignments
+One task at a time. Open an assignment for the instructions and hand-ins.
+Class 7a
+Deadline: 9 days ago, 16:00 UTC
+Observe the winter sky
+Handed in
+Class 7a
+Deadline: 7 days ago, 16:00 UTC
+Measure a shadow
+Handed in
+Class 7a
+Deadline: 5 days ago, 16:00 UTC
+Read a weather chart
+Not handed in · overdue
+Class 7a
+Deadline: 2 days ago, 16:00 UTC
+Compare two leaves
+Not handed in · overdue
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+<THE VERY LONG TITLE, WHOLE>
+Not handed in
+Class 7a
+Deadline: tomorrow, 16:00 UTC
+A short reflection
+Not handed in
+
+================ a date that people typed, a task in 40 days, a task today; work handed in now
+
+--- pupil-1 /assignment?id=9
+← Back to assignments
+CLASS 7a
+Due on 2 Feb 2027
+Deadline: in 40 days, 08:15 UTC
+Instructions
+Bring it on 2 February 2027.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+Work
+Hand in
+    field work: ''
+
+--- pupil-1 /assignment?id=3
+← Back to assignments
+CLASS 7a
+Read a weather chart
+Deadline: 5 days ago, 16:00 UTC
+Instructions
+Read the chart. Explain the warmest day.
+Work from Ana Mără
+Handed in late
+today, 12:00 UTC
+I did it on 23 Dec 2026.
+
+--- pupil-1 /messages
+KEEP IN TOUCH
+Messages
+Questions, encouragement and the little things that help.
+Mira Lumen → Ana Mără
+yesterday, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Ana Mără
+today, 12:00 UTC
+See you on 24 Dec 2026, 16:00 UTC.
+About Ana Mără
+New message
+Your parents can read messages you send to your teachers.
+Recipient
+Choose recipient
+Mira Lumen
+Pupil
+Choose pupil
+Ana Mără
+Message
+Send message
+    field to: ''
+    field about_pupil: ''
+    field text: ''
+
+--- all tasks, pupil-1
+    Class 7a | Deadline: 9 days ago, 16:00 UTC | Observe the winter sky | Handed in
+    Class 7a | Deadline: 7 days ago, 16:00 UTC | Measure a shadow | Handed in
+    Class 7a | Deadline: 5 days ago, 16:00 UTC | Read a weather chart | Handed in late
+    Class 7a | Deadline: 2 days ago, 16:00 UTC | Compare two leaves | Not handed in · overdue
+    Class 7a | Deadline: today, 23:59 UTC | Later today | Not handed in
+    Class 7a | Deadline: tomorrow, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> | Not handed in
+    Class 7a | Deadline: tomorrow, 16:00 UTC | A short reflection | Not handed in
+    Class 7a | Deadline: in 40 days, 08:15 UTC | Due on 2 Feb 2027 | Not handed in
+
+================ the page after a mistake: work of spaces only
+
+--- pupil-1 /assignment?id=4
+Please check this
+Enter work.
+← Back to assignments
+CLASS 7a
+Compare two leaves
+Deadline: 2 days ago, 16:00 UTC
+Instructions
+Draw two leaves. Explain one difference.
+Hand in work
+Write your answer below. Once handed in, it cannot be changed.
+The deadline has passed. You can still hand in your work.
+Work
+Enter work.
+Hand in
+    field work: '   '
+
+================ late in the evening of 23 December, 23:30. 9: 22 Dec 23:59, 10: 23 Dec 00:00, 11: 24 Dec 00:10, 12: 25 Dec 00:00, 13: 1 Feb 00:00, 14: 13 Nov 23:59
+
+--- all tasks, pupil-1
+    Class 7a | Deadline: 40 days ago, 23:59 UTC | Edge 14 | Not handed in · overdue
+    Class 7a | Deadline: 9 days ago, 16:00 UTC | Observe the winter sky | Handed in
+    Class 7a | Deadline: 7 days ago, 16:00 UTC | Measure a shadow | Handed in
+    Class 7a | Deadline: 5 days ago, 16:00 UTC | Read a weather chart | Not handed in · overdue
+    Class 7a | Deadline: 2 days ago, 16:00 UTC | Compare two leaves | Not handed in · overdue
+    Class 7a | Deadline: yesterday, 23:59 UTC | Edge 9 | Not handed in · overdue
+    Class 7a | Deadline: today, 00:00 UTC | Edge 10 | Not handed in · overdue
+    Class 7a | Deadline: tomorrow, 00:10 UTC | Edge 11 | Not handed in
+    Class 7a | Deadline: tomorrow, 16:00 UTC | <THE VERY LONG TITLE, WHOLE> | Not handed in
+    Class 7a | Deadline: tomorrow, 16:00 UTC | A short reflection | Not handed in
+    Class 7a | Deadline: in 2 days, 00:00 UTC | Edge 12 | Not handed in
+    Class 7a | Deadline: in 40 days, 00:00 UTC | Edge 13 | Not handed in

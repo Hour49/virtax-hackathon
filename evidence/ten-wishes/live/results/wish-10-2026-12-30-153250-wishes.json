@@ -1,0 +1,293 @@
+[
+  {
+    "author": "teacher-1",
+    "build": {
+      "change": [
+        {
+          "file": "pages/new-assignment.php",
+          "find": "    $errors = [];\n",
+          "kind": "edit",
+          "replace": "    $errors = [];\n    $sameDay = [];\n    $choice = '';\n"
+        },
+        {
+          "file": "pages/new-assignment.php",
+          "find": "        save_or_error(fn() => $api->setAssignment([\n            'class' => posted('class'), 'title' => posted('title'),\n            'instructions' => posted('instructions'), 'deadline' => $utc,\n        ]), '/assignments', $errors);\n",
+          "kind": "edit",
+          "replace": "        if (!$errors) {\n            // \"Set assignment anyway\" counts only for the class and day that the warning was about.\n            $day = substr($utc, 0, 10);\n            $choice = posted('class') . ' ' . $day;\n            if (posted('anyway') !== $choice) {\n                $sameDay = array_filter($api->assignments(['class' => posted('class')]),\n                    fn(array $a): bool => $a['class'] === posted('class') && substr($a['deadline'], 0, 10) === $day);\n            }\n        }\n        if (!$sameDay) {\n            save_or_error(fn() => $api->setAssignment([\n                'class' => posted('class'), 'title' => posted('title'),\n                'instructions' => posted('instructions'), 'deadline' => $utc,\n            ]), '/assignments', $errors);\n        }\n"
+        },
+        {
+          "file": "pages/new-assignment.php",
+          "find": "    echo '<button type=\"submit\">Set assignment</button>'\n        . '</form>'\n",
+          "kind": "edit",
+          "replace": "    echo '<button type=\"submit\">Set assignment</button>';\n    if ($sameDay) {\n        echo '<section class=\"notice section\" id=\"same-day\" tabindex=\"-1\" autofocus aria-labelledby=\"same-day-title\">'\n            . '<h2 id=\"same-day-title\">Deadline on the same day</h2>'\n            . '<p>Your assignment is not set yet. Class ' . h(class_name($me, posted('class'))) . ' already has this work due that day:</p>'\n            . '<ul>';\n        foreach ($sameDay as $assignment) {\n            echo '<li>'\n                . '<a href=\"/assignment?id=' . h($assignment['id']) . '\">' . h($assignment['title']) . '</a>'\n                . ' <span class=\"muted\">Deadline: ' . h(when($assignment['deadline'])) . '</span>'\n                . '</li>';\n        }\n        echo '</ul>'\n            . '<p>Choose another deadline above, or keep this one.</p>'\n            . '<button type=\"submit\" name=\"anyway\" value=\"' . h($choice) . '\">Set assignment anyway</button>'\n            . '</section>';\n    }\n    echo '</form>'\n"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [
+            "Deadline on the same day"
+          ],
+          "labels": [
+            "Set assignment anyway"
+          ],
+          "links": [],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "teacher-1",
+            "steps": [
+              {
+                "open": "/new-assignment"
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Deadline on the same day"
+                }
+              },
+              {
+                "submit": {
+                  "button": "Set assignment",
+                  "fields": [
+                    {
+                      "label": "Class",
+                      "value": "7a"
+                    },
+                    {
+                      "label": "Title",
+                      "value": "Sketch a frozen puddle"
+                    },
+                    {
+                      "label": "Instructions",
+                      "value": "Draw the puddle and its edges."
+                    },
+                    {
+                      "label": "Deadline",
+                      "value": "2026-12-24T09:00"
+                    }
+                  ],
+                  "form": {
+                    "label": "Set assignment"
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Deadline on the same day",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "open": "/assignments"
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Sketch a frozen puddle"
+                }
+              },
+              {
+                "open": "/new-assignment"
+              },
+              {
+                "submit": {
+                  "button": "Set assignment",
+                  "fields": [
+                    {
+                      "label": "Class",
+                      "value": "7a"
+                    },
+                    {
+                      "label": "Title",
+                      "value": "Sketch a frozen puddle"
+                    },
+                    {
+                      "label": "Instructions",
+                      "value": "Draw the puddle and its edges."
+                    },
+                    {
+                      "label": "Deadline",
+                      "value": "2026-12-24T09:00"
+                    }
+                  ],
+                  "form": {
+                    "label": "Set assignment"
+                  }
+                }
+              },
+              {
+                "submit": {
+                  "button": "Set assignment anyway",
+                  "fields": [],
+                  "form": {
+                    "label": "Set assignment anyway"
+                  }
+                }
+              },
+              {
+                "open": "/assignments"
+              },
+              {
+                "follow": {
+                  "link": "Sketch a frozen puddle"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "24 Dec 2026, 09:00 UTC",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Draw the puddle and its edges.",
+                  "target": {
+                    "page": true
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "as": "teacher-1",
+            "steps": [
+              {
+                "open": "/new-assignment"
+              },
+              {
+                "submit": {
+                  "button": "Set assignment",
+                  "fields": [
+                    {
+                      "label": "Class",
+                      "value": "7b"
+                    },
+                    {
+                      "label": "Title",
+                      "value": "Listen to the wind"
+                    },
+                    {
+                      "label": "Instructions",
+                      "value": "Write down what you hear."
+                    },
+                    {
+                      "label": "Deadline",
+                      "value": "2026-12-24T16:00"
+                    }
+                  ],
+                  "form": {
+                    "label": "Set assignment"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Deadline on the same day"
+                }
+              },
+              {
+                "open": "/assignments"
+              },
+              {
+                "follow": {
+                  "link": "Listen to the wind"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "24 Dec 2026, 16:00 UTC",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "open": "/new-assignment"
+              },
+              {
+                "submit": {
+                  "button": "Set assignment",
+                  "fields": [
+                    {
+                      "label": "Class",
+                      "value": "7a"
+                    },
+                    {
+                      "label": "Title",
+                      "value": "Collect three pine cones"
+                    },
+                    {
+                      "label": "Instructions",
+                      "value": "Sort them by size."
+                    },
+                    {
+                      "label": "Deadline",
+                      "value": "2026-12-25T09:00"
+                    }
+                  ],
+                  "form": {
+                    "label": "Set assignment"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Deadline on the same day"
+                }
+              },
+              {
+                "open": "/assignments"
+              },
+              {
+                "follow": {
+                  "link": "Collect three pine cones"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "25 Dec 2026, 09:00 UTC",
+                  "target": {
+                    "page": true
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_88be997245e2eeb60ac9",
+      "files": {
+        "pages/new-assignment.php": "e434bbf73934372b973af4052704b580639c8cab6ef32e74d96cda6f0026d9f8"
+      },
+      "hash": "01e44be0d37b477bff94bf8ee744d3cf24bb34473903c6a093398ecdf87679b1",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "30e1ef3e36e83c0f284e984c719e0cc2",
+    "id": "30e1ef3e36e83c0f284e984c719e0cc2",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Warn me before I give a class two deadlines on the same day."
+  }
+]

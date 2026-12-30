@@ -106,6 +106,33 @@ class StoredAnswers(unittest.TestCase):
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
         self.refuses("AN EARLIER CHANGE: old", "wish-code-3.md", question(wish=SECOND, **{"AN EARLIER CHANGE": "old"}))
 
+    def test_all_ten_wishes_get_the_answers_of_their_own_runs(self):
+        run = HERE.parents[3] / "evidence/ten-wishes/run"
+        for number in range(1, 11):
+            folder = run / f"wish-{number:02}"
+            result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+            wish, who = result["words"], result["role"]
+            check = json.loads(self.asks("wish-check-2.md", question(wish, who))[1])["result"]
+            self.assertEqual(check, (folder / "wish-check-try-1.txt").read_text(encoding="utf-8"))
+            if number == 6:
+                continue  # it was refused at the test
+            stored = (folder / "wish-code-try-1.txt").read_text(encoding="utf-8")
+            code = json.loads(self.asks("wish-code-3.md", question(wish, who, **{"FAMILY ID": "new1"}))[1])["result"]
+            self.assertEqual(code, stored.replace("'k4m9'", "'new1'"))
+            self.assertEqual(code != stored, number in (2, 9))
+            self.assertEqual(self.asks("wish-cards-1.md", question(wish, who, code))[0], 0)
+            self.refuses("THE CHANGE is not the stored code", "wish-cards-1.md", question(wish, who, code + "more"))
+
+    def test_a_wish_that_keeps_small_records_needs_an_id_for_them(self):
+        self.refuses("the ID for the small records is ''", "wish-code-3.md", question("Split long tasks into short steps and let me tick them off.", "pupil"))
+
+    def test_wishes_4_to_10_get_our_own_okay_and_only_from_their_role(self):
+        for wish, who, other in (("Warn me before I give a class two deadlines on the same day.", "teacher", "pupil"),
+                                 ("Put what I still have to do at the top, the most urgent first. What I've handed in can go to the bottom.", "pupil", "parent")):
+            code, printed, _ = self.asks("wish-okay-1.md", question(wish, who))
+            self.assertEqual((code, json.loads(printed)["result"]), (0, '{"answer":"okay"}'))
+            self.refuses("nobody asked about", "wish-okay-1.md", question(wish, other))
+
     def test_the_teachers_sentence_gets_the_answers_of_its_own_run(self):
         for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/missed-two.php\n"), ("wish-cards-1", '{"cards":[')):
             code, printed, said = self.asks(f"{prompt}.md", question(TEACHERS, "teacher", TEACHERS_CODE))

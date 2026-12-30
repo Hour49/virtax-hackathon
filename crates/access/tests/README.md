@@ -1,5 +1,7 @@
 # W1-5 access: red tests for the implementation handoff
 
+**These tests were written before the code, and this text is from that day.** The code is there now. Where the text says "not built", it means that day.
+
 Source of expectations: issue [#24](https://github.com/Hour49/virtax-hackathon/issues/24),
 `docs/specs/02-data-service.md`, `contracts/pass/README.md`, and the uniform
 refusal in `contracts/class-app-v1/README.md`. The examples in
