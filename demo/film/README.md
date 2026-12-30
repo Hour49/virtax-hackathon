@@ -11,7 +11,8 @@ file, "What is in each take".
 take, with the camera on one thing at a time; and a first tree scene that no longer explains the tree. Its frames
 were looked at in sheets, a speech recognition wrote down its sound, which a script compared with the film's words,
 and an agent that knew nothing of the project was asked what the app does after seeing the first 35 seconds
-(below). Nobody has heard it. The sixth cut, of 28 December, was rendered three times; its third render (174.9 s)
+(below). The owner said yes to the second render on 30 December 2026. We don't know whether anybody has
+listened to all of it. The sixth cut, of 28 December, was rendered three times; its third render (174.9 s)
 had the same take in its first shot and the person on her branch. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
@@ -183,7 +184,7 @@ On 30 December 2026, on a desktop PC (16 cores, Debian 13), for the seventh cut:
 - **What was said in the first render.** The same recognition and script as before: 442 words in the script, 443 heard,
   and 5 places differ. Four are spellings: "wish tree", and "vertex", "verdex" and "verdax" for virtax. One is a
   word that it did not write down right, "2" for "twenty" in "seven of twenty harmless changes", as in the sixth
-  cut. Every new sentence was heard word for word. A person still has to hear it.
+  cut. Every new sentence was heard word for word.
 - **The pauses in the first render:** at least 0.45 s between each two sentences, except 0.33 s between the last two
   sentences of the introduction, and twice in the kill's take, 0.34 s and 0.37 s, as before. **Its loudness:**
   -19.3 LUFS, true peak -1.0 dBFS.
@@ -191,8 +192,8 @@ On 30 December 2026, on a desktop PC (16 cores, Debian 13), for the seventh cut:
   the switch, and 10 of the places that changed for the second render.
 - **The length** with each setting, measured with the voice files: 174.5 s as set (both settings on), 166.7 s with
   `okay` off, 174.6 s with `shared` as "next".
-- **Not checked:** how it sounds to a person (nobody listened), and the motion at full speed (frames were looked
-  at, not the film).
+- **Not checked:** how it sounds to a person (we don't know whether anybody has listened to all of it),
+  and the motion at full speed (frames were looked at, not the film).
 
 On 28 December 2026, on the same PC, for the sixth cut:
 

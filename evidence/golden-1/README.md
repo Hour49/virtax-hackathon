@@ -9,7 +9,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `apps/control/tests/whole-wish.sh people` | `control`'s own wiring, Postgres, the class app and Chromium. Containers stand in for virtax, and the AI's answers are stored ones. The "no" to the wish that has to be stopped is one that we wrote ourselves | By hand, some minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed. The film run, with a teacher and an update, is counted apart: two runs on 28 December, [the first](#the-film-run-of-28-december) and [the second](#the-second-film-run-of-28-december), both passed |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed. The film run, with a teacher and an update, is counted apart: two runs on 28 December, [the first](#the-film-run-of-28-december) and [the second](#the-second-film-run-of-28-december), both passed. [The ten wishes](#one-of-the-ten-wishes) are counted apart too: ten runs on 30 December, all passed, with nine wishes kept and one not built |
 
 ## Somebody else uses the change (spec 13)
 
@@ -28,6 +28,23 @@ The code and the cards are asked anew. The output says which answers were kept. 
 All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, beside the output, also when the run is red. The run looks for its own keys in them and is red if it finds one (`test_no_keys.py`).
 
 **It has run on virtax once, and passed,** on 28 December 2026: [the run, and what it does not show](../shared-branch/README.md). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
+
+## One of the ten wishes
+
+```bash
+node --test evidence/golden-1/one-of-ten.test.js && python3 evidence/golden-1/test_one_of_ten.py    # what is stored, and when. Seconds, no browser
+apps/control/tests/whole-wish.sh ten 3 10    # the rehearsal of these two: containers, stored answers, Chromium. No virtax, no AI
+evidence/ten-wishes/live/all.py              # on virtax, with the AI: all that are missing. It starts live.sh with WISH=N, and the results are called wish-NN-DATE-TIME
+```
+
+Only `all.py` starts the runs that count, because it keeps to the money. Don't start one by hand.
+
+With `WISH=N` the run takes role and words from the frozen [ten wishes](../plans/wishes.md). Nobody knows before what the AI builds, so the run doesn't say if the wish is right: it stores what the pages
+showed, and the changed files. Somebody with the same role looks on, and has to keep the normal app. [What we expect, and when a wish is asked again](../ten-wishes/live/EXPECTED.md) was written before the first run.
+
+In the rehearsal, the "okay" for wishes 4 to 10 is an answer that we wrote ourselves.
+
+**All ten have run on virtax,** on 30 December 2026, one run each: nine were built, tried and kept, and wish 6 was not built. [What came out, and how much of it is right](../ten-wishes/live/README.md).
 
 ## The second half: the wish goes through an update
 

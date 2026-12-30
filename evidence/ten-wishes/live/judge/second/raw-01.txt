@@ -1,0 +1,98 @@
+
+=== teacher-1 /submissions  [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Observe the winter sky
+Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in	
+Three stars and a cloud.
+14 Dec 2026, 15:00 UTC
+Dorian O'Vale	Not handed in · overdue	No work handed in
+Élia Vânt	Handed in	
+I saw the moon.
+14 Dec 2026, 15:00 UTC
+Nico Fenn	Handed in late	
+This work arrived one hour late.
+14 Dec 2026, 17:00 UTC
+links to a pupil or a list: []
+
+=== teacher-1 /missed-two  [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+
+=== teacher-2 /submissions  [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Count the garden birds
+Class 7b · Deadline: 18 Dec 2026, 16:00 UTC
+Hand-ins for class 7b
+Pupil	Status	Work
+Lina Mără	Handed in	
+I counted three birds.
+18 Dec 2026, 15:00 UTC
+Sorin Pell	Handed in	
+I counted five birds.
+18 Dec 2026, 15:00 UTC
+links to a pupil or a list: []
+
+=== teacher-2 /missed-two  [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Nobody at the moment.
+
+=== teacher-1 /missed-two after Ana (missed 3 and 4) handed in 5 and 6, which are due later [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Read a weather chart
+Class 7a · Deadline: 18 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in late	
+My work.
+23 Dec 2026, 12:00 UTC
+Dorian O'Vale	Not handed in · overdue	No work handed in
+Élia Vânt	Handed in	
+Friday was warmest.
+18 Dec 2026, 15:00 UTC
+Nico Fenn	Handed in	
+The red line is the temperature.
+18 Dec 2026, 15:00 UTC
+
+=== teacher-1 /missed-two after Ana handed in 3 as well, late: only 4 is missed now [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+
+=== teacher-1 /missed-two now 28 Dec, 5 and 6 have the same deadline: Dorian missed both and handed in 9; Nico missed 5 (24 Dec) and 9 (26 Dec), and handed in 6 (24 Dec) [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Dorian O'Vale
+Class 7a
+
+=== teacher-1 /missed-two Élia missed 2 and 4 and handed in 3 late, between them [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Ana Mără
+Class 7a
+Élia Vânt
+Class 7a
+
+=== teacher-1 /missed-two Ana handed in 3 on time: nobody missed two in a row [menu: Home | Assignments | Submissions | Missed two in a row | New assignment | Messages]
+Missed two deadlines in a row
+Pupils who did not hand in on time for two tasks of their class, one right after the other.
+Nobody at the moment.

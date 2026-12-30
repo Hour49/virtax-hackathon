@@ -79,7 +79,7 @@ def tree(folder, changes):
     real = {Path()} | {parent for name in changes for parent in Path(name).parents}
     for place in sorted(real, key=lambda path: len(path.parts)):
         (folder / place).mkdir(exist_ok=True)
-        for child in (ROOT / place).iterdir():
+        for child in (ROOT / place).iterdir() if (ROOT / place).is_dir() else ():  # A run that is made up has a new folder.
             name = place / child.name
             if name not in real and str(name) not in changes:
                 (folder / name).symlink_to(child)
@@ -642,13 +642,65 @@ def a_save_less_at_the_end(name):
     return once(f"{name}.txt", count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{name}-saves.txt", " saved\n", " unknown\n")
 
 
+LIVE_WISHES, LIVE_JUDGES = "evidence/ten-wishes/live/results", "evidence/ten-wishes/live/judge"
+
+
+def live_run(wish):
+    """The name of the run of this wish on virtax."""
+    [path] = (ROOT / LIVE_WISHES).glob(f"wish-{wish:02}-*.txt")
+    return f"{LIVE_WISHES}/{path.stem}"
+
+
+def a_live_wish_less():
+    run = live_run(2)
+    lines = [line for line in read(f"{LIVE_WISHES}/starts.jsonl").splitlines(keepends=True) if Path(run).name[8:] not in line]
+    return {f"{run}.txt": None, f"{LIVE_WISHES}/starts.jsonl": "".join(lines)}
+
+
+def a_live_wish_ran_again():
+    run, day = live_run(2), "2026-12-30-235900"
+    new = f"wish-02-{day}"
+    starts = "".join(f"{json.dumps(line)}\n" for line in ({"begun": day, "wish": 2}, {"ended": day, "run": new}))
+    its = {path.relative_to(ROOT / run).as_posix(): path.read_bytes() for path in (ROOT / run).rglob("*") if path.is_file() and (path.parent.name != "shots")}
+    return {f"{LIVE_WISHES}/{new}.txt": read(f"{run}.txt"), f"{LIVE_WISHES}/starts.jsonl": read(f"{LIVE_WISHES}/starts.jsonl") + starts} | {f"{LIVE_WISHES}/{new}/{name}": what for name, what in its.items()}
+
+
+def judged_live(change, *judges):
+    """The answers of these judges, or of both, after this change."""
+    return {name: text for judge in judges or ("first", "second") for name, text in with_json(f"{LIVE_JUDGES}/{judge}/answers.json", lambda its: change(its["wishes"])).items()}
+
+
+def a_line_was_added_to_wish_2():
+    """In the plan, and both judges call it wrong."""
+    plan = "evidence/plans/wishes.md"
+    before, mark, after = read(plan).partition("## Wish 2:")
+    line = "**Done when**\n\n- "
+    if line not in after:
+        raise AssertionError(f"wish 2 has no {line!r}: change this test")
+    return {plan: before + mark + after.replace(line, f"{line}One thing more.\n- ", 1)} | judged_live(lambda wishes: wishes["2"].append({"line": len(wishes["2"]) + 1, "right": False}))
+
+
+def another_live_wish_was_refused():
+    """Wish 3 in the place of wish 6, and the judges call none of its lines right."""
+    refused = json.loads(read(f"{live_run(6)}/outcome.json"))
+    return (with_json(f"{live_run(6)}/outcome.json", lambda its: its.update(outcome="kept", state="accepted"))
+            | with_json(f"{live_run(3)}/outcome.json", lambda its: its.update(outcome="not built", state="not_built", told=refused["told"]))
+            | judged_live(lambda wishes: [line.update(right=False) for line in wishes["3"]]))
+
+
+def a_live_answer_cost_more():
+    name = f"{live_run(1)}/spent.jsonl"
+    cost = re.search(r'"cost":(\d+)', read(name))
+    return once(name, cost[0], f'"cost":{int(cost[1]) + 1_010_000}')
+
+
 # Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 UPDATE, PLANTED_ROW, A_SENTENCE, HOSTILE, SCENES = "An update", "The same update", "From a sentence", "A hostile version", "attack scenes"
 KILLED = "Our own server"
 IN_THE_PAUSE = "evidence/kill-switch/results/kill-switch-2026-12-28-194438"
 THIRD_KILLED = "evidence/kill-switch/results/kill-switch-2026-12-24-000000"
-BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built by agents", "Faults", "A real app"
+ON_VIRTAX, BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "wishes on virtax", "our own builder", "sentences, built by agents", "Faults", "A real app"
 CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
     "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
@@ -705,6 +757,26 @@ CHANGES = {
     "a defence that did not matter": ([SCENES], lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
     "the attack that works is stopped": ([SCENES], lambda: with_json(OFFLINE, the_open_attack_is_stopped), [-1]),
     "more hostile machines": ([SCENES], lambda: with_json(OFFLINE, three_hostile_machines), []),
+    "a wish less on virtax": ([ON_VIRTAX], a_live_wish_less, [-1, -1, -1]),
+    "a wish ran again on virtax": ([ON_VIRTAX], a_live_wish_ran_again, [1]),
+    "the runs on virtax were a day later": ([ON_VIRTAX], lambda: {f"{live_run(wish)}.txt": read(f"{live_run(wish)}.txt").replace("2026-12-30T", "2026-12-31T") for wish in range(1, 11)}, [1]),
+    "another wish was refused on virtax": ([ON_VIRTAX], another_live_wish_was_refused, [-3, 1]),
+    "the writer made up fewer wishes": ([ON_VIRTAX], lambda: once("evidence/plans/wishes.md", "made up 4 to 10", "made up 5 to 9"), [1, -1, -2, -2]),
+    "an answer on virtax cost a dollar and a cent more": ([ON_VIRTAX], a_live_answer_cost_more, [1, 1]),
+    "both judges call a line less right": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["4"][0].update(right=False)), [-1, -1, -1, -1]),
+    "one judge calls a line less right": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["1"][4].update(right=False), "second"), []),
+    "one judge calls a wish less right in every line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["10"][2].update(right=False), "first"), [-1]),
+    "a third judge": ([ON_VIRTAX], lambda: {f"{LIVE_JUDGES}/{judge}/answers.json": read(f"{LIVE_JUDGES}/first/answers.json") for judge in ("first", "third")}, [1]),
+    "a line more in the plan of a wish": ([ON_VIRTAX], a_line_was_added_to_wish_2, [1, 1]),
+    "a judge left out a line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"].pop(), "second"), []),
+    "a judge gave an answer that is neither": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"][0].update(right="close"), "second"), []),
+    "a judge calls a line right that was not built": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["6"][0].update(right=True)), []),
+    "a check on virtax was red": ([ON_VIRTAX], lambda: once(f"{live_run(4)}.txt", "    ok  control stopped cleanly", "FAILED  control stopped cleanly"), []),
+    "a run on virtax ended with 1": ([ON_VIRTAX], lambda: once(f"{live_run(4)}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
+    "a wish on virtax was only ready to try": ([ON_VIRTAX], lambda: with_json(f"{live_run(4)}/outcome.json", lambda its: its.update(outcome="ready", state="ready")), []),
+    "the wish was refused for another reason": ([ON_VIRTAX], lambda: with_json(f"{live_run(6)}/outcome.json", lambda its: its.update(told="We didn't build this wish.")), []),
+    "a run on virtax is gone, and its start is not": ([ON_VIRTAX], lambda: {f"{live_run(5)}.txt": None}, []),
+    "a run on virtax has no start": ([ON_VIRTAX], lambda: {f"{LIVE_WISHES}/starts.jsonl": read(f"{LIVE_WISHES}/starts.jsonl").rsplit("\n", 3)[0] + "\n"}, []),
     "a line less is right": ([BUILDER], lambda: with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), [-1, -1]),
     "a line less is right for the first judge": ([BUILDER], a_line_less_for_the_first_judge, [-1, -1]),
     "a line that nobody judged": ([BUILDER], a_line_that_nobody_judged, [-1]),

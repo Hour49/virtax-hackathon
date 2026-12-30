@@ -94,7 +94,8 @@ def against():
     survived, tests = map(int, said("evidence/first-test-2/RESULT.md", r"^# First test 2: (\d+) of (\d+) wishes survived the update$"))
     stops, of, asks = map(int, said("evidence/faults/README.md", r"^\*\*19 of 20 faults .* The comparison stops (\d+) of (\d+) harmless changes by mistake, and asks a person about (\d+) more\.\*\*"))
     least, most, wishes = map(int, said("evidence/ten-wishes/README.md", r"and (\d+) or (\d+) of (\d+) wishes in\nevery line\.\*\*"))
-    return {"survived": [survived, tests], "harmless": [stops, asks, of], "right": [least, most, wishes]}
+    on_virtax = list(map(int, said("evidence/ten-wishes/live/README.md", r"and (\d+) or (\d+) of (\d+)\nwishes in every line\.\*\*")))
+    return {"survived": [survived, tests], "harmless": [stops, asks, of], "rightOnVirtax": on_virtax, "right": [least, most, wishes]}
 
 
 def main():

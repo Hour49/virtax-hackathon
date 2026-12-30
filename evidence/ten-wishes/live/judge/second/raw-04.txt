@@ -1,0 +1,117 @@
+
+=== pupil-1 /assignments
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+
+=== pupil-1, the app without the wish
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+
+=== pupil-2 /assignments
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Not handed in · overdue
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Handed in
+
+=== pupil-2, the app without the wish
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Not handed in · overdue
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Handed in
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+
+=== pupil-3 /assignments
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in
+
+=== pupil-3, the app without the wish
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+
+=== pupil-4 /assignments
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in late
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Handed in
+
+=== pupil-4, the app without the wish
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in late
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Handed in
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+
+=== pupil-5 /assignments
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk | Not handed in
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds | Handed in
+
+=== pupil-5, the app without the wish
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds | Handed in
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk | Not handed in
+
+=== pupil-6 /assignments
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk | Not handed in
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds | Handed in
+
+=== pupil-6, the app without the wish
+assignment-7 | Class 7b | Deadline: 18 Dec 2026, 16:00 UTC | Count the garden birds | Handed in
+assignment-8 | Class 7b | Deadline: 29 Dec 2026, 16:00 UTC | Plan next week's walk | Not handed in
+
+=== pupil-1 opens it again
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Not handed in · overdue
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+
+=== teacher-2 and parent-2 see what they saw without the wish
+True
+
+=== pupil-1 after handing in 3 (late) and 5
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in late
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Handed in
+
+=== pupil-1 after a new task for tonight
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-9 | Class 7a | Deadline: 23 Dec 2026, 18:00 UTC | Set last, due first | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in late
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Handed in
+
+=== pupil-1 with the class filter
+assignment-4 | Class 7a | Deadline: 21 Dec 2026, 16:00 UTC | Compare two leaves | Not handed in · overdue
+assignment-9 | Class 7a | Deadline: 23 Dec 2026, 18:00 UTC | Set last, due first | Not handed in
+assignment-6 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | A short reflection | Not handed in
+assignment-1 | Class 7a | Deadline: 14 Dec 2026, 16:00 UTC | Observe the winter sky | Handed in
+assignment-2 | Class 7a | Deadline: 16 Dec 2026, 16:00 UTC | Measure a shadow | Handed in
+assignment-3 | Class 7a | Deadline: 18 Dec 2026, 16:00 UTC | Read a weather chart | Handed in late
+assignment-5 | Class 7a | Deadline: 24 Dec 2026, 16:00 UTC | Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together | Handed in

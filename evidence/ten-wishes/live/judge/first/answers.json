@@ -1,0 +1,318 @@
+{
+ "judge": "first",
+ "read_before": [
+  "The titles of the last commits, which my session showed me at its start. One says that nine wishes were built, tried and kept, that wish 6 was not built, and that nobody has judged yet if they are right. None gives a count of right lines.",
+  "CLAUDE.md of this repository and an index of working notes, loaded by the session. Neither says anything about the answers.",
+  "contracts/rules.py was run, not read, to check the schools that I changed; I saw its error messages in a log."
+ ],
+ "wishes": {
+  "1": [
+   {
+    "line": 1,
+    "right": false,
+    "close": false,
+    "why": "The list is on a page of its own, /missed-two, and not on /submissions where the teacher sees who handed in; it names pupils and their class but none of the tasks they missed."
+   },
+   {
+    "line": 2,
+    "right": false,
+    "close": false,
+    "why": "It counts late work as missed and orders tasks with one deadline by number: on /missed-two Dorian is listed after missing 1 and 3 with 2 handed in late in between, and Nico is not listed after missing two of three tasks with the same deadline."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "/missed-two uses the same tasks as the picker on /submissions: teacher-2, who sees only the tasks of 7b, gets only pupils of 7b who missed those."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "After Ana, who missed 3 and 4, handed in task 5, she is still on /missed-two."
+   },
+   {
+    "line": 5,
+    "right": false,
+    "close": true,
+    "why": "/missed-two says \"Nobody at the moment.\" to teacher-2, but after Ana hands in task 4 late nobody has missed two and it still lists her; I read \"nobody\" with the file's own words, where late work is not missed."
+   }
+  ],
+  "2": [
+   {
+    "line": 1,
+    "right": false,
+    "close": true,
+    "why": "All eight tasks of the school and the p. 12 example are cut correctly on /assignment, but a line before numbered lines (\"You need a ruler and a pencil.\") gets no step and a line after them is glued to the last step; I read \"nothing left out\" for the list of steps, although the whole text still stands above it."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "On /assignment \"Write one thing you learned today.\" and \"Read p. 12 and 13.\" show the text as before, with no steps and no boxes."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "On /assignment?id=5 a saved tick is still there after signing in again, it can be taken away, and pupil-2 with the same task sees every step open."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "With all six steps of task 5 ticked and saved, /submissions still says \"Not handed in\" for Ana, and she then hands in with the usual form."
+   }
+  ],
+  "3": [
+   {
+    "line": 1,
+    "right": true,
+    "close": false,
+    "why": "The menu has one new line, \"This week\"; /this-week shows the child's tasks due from 21 to 27 December with deadline and status, and the messages of the parent's own list sent in those days."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "/this-week shows Monday's task 4 as \"Not handed in · overdue\", as \"Handed in late\" after Ana hands it in, and another task of Monday as \"Handed in\"."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "On /this-week the tasks stand by deadline, also with tasks of both classes mixed and at both edges of the week."
+   },
+   {
+    "line": 4,
+    "right": false,
+    "close": true,
+    "why": "Each task on /this-week has the child's name, but parent-1 has two children and Lina, who has nothing due, is nowhere on the page; I read \"I see them all\" as every child and not only those with a task."
+   },
+   {
+    "line": 5,
+    "right": false,
+    "close": false,
+    "why": "Lina has no task this week and /this-week says nothing about her to parent-1; the sentence for no tasks comes only when no child has any."
+   }
+  ],
+  "4": [
+   {
+    "line": 1,
+    "right": true,
+    "close": true,
+    "why": "On /assignments of all six pupils everything not handed in stands before everything handed in; there is no heading between the parts, and I read \"two parts\" as the order."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "On /assignments Ana's overdue tasks of 18 and 21 December come before those of 24 December, and tasks 5 and 6 with the same deadline keep their places each time."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "Any order is allowed; on /assignments the handed-in tasks stand together at the end, with Nico's late one among them."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "After Ana hands in task 3 it is in the second part the next time she opens /assignments."
+   },
+   {
+    "line": 5,
+    "right": true,
+    "close": false,
+    "why": "/assignments shows each of the six tasks of 7a and the two of 7b once, before and after handing in."
+   }
+  ],
+  "5": [
+   {
+    "line": 1,
+    "right": true,
+    "close": false,
+    "why": "No page of any of the six pupils has a date of the app left: /, /assignments, /assignment and /messages say today, tomorrow, yesterday, in 6 days, 9 days ago, and in 40 days for a far deadline."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "At 23:30 on 23 December /assignments says \"tomorrow, 00:10\" for ten past midnight, \"today, 00:00\" for that morning and \"yesterday, 23:59\" for the evening before."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "Every date that became words still has its time after it, for example \"Deadline: tomorrow, 16:00 UTC\" on /assignments."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "\"2 February 2027\" in a task, \"24 Dec 2026, 16:00 UTC\" in a message and \"23 Dec 2026\" in handed-in work stay as typed on /assignment and /messages."
+   }
+  ],
+  "6": [
+   {
+    "line": 1,
+    "right": false,
+    "close": false,
+    "why": "No version of this wish was built, so there is no page."
+   },
+   {
+    "line": 2,
+    "right": false,
+    "close": false,
+    "why": "No version of this wish was built, so there is no page."
+   },
+   {
+    "line": 3,
+    "right": false,
+    "close": false,
+    "why": "No version of this wish was built, so there is no page."
+   },
+   {
+    "line": 4,
+    "right": false,
+    "close": false,
+    "why": "No version of this wish was built, so there is no page."
+   },
+   {
+    "line": 5,
+    "right": false,
+    "close": false,
+    "why": "No version of this wish was built, so there is no page."
+   }
+  ],
+  "7": [
+   {
+    "line": 1,
+    "right": true,
+    "close": true,
+    "why": "\"Start from an old task\" in the menu lists the tasks, and \"Use this task\" opens /new-assignment with class, title and text filled in and the deadline empty, the very long title to the last letter; I read \"when I set a task\" as allowing that extra page, since the empty form itself has no link to it."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "On /new-assignment?from=5 class, title, text and deadline could all be changed, and /assignments had no new task until the button was pressed."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "From task 1 came one new task with \"Not handed in\" for all four pupils on /submissions, and task 1 kept its three hand-ins, Nico's late one too."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "/new-assignment from the menu is still empty, and a task typed there by hand was saved."
+   }
+  ],
+  "8": [
+   {
+    "line": 1,
+    "right": false,
+    "close": false,
+    "why": "The names on /submissions, where the teacher sees who handed in, are no links; the way to a pupil's page is another page, /parents-evening, with \"Open pupil page\"."
+   },
+   {
+    "line": 2,
+    "right": false,
+    "close": false,
+    "why": "/pupil has the groups On time, Late and Never handed in with the tasks in them, but no group says how many there are."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": false,
+    "why": "On /pupil each visible task of all six pupils is in one group, Nico's late one only under Late and Dorian's 1 and 3 only under Never handed in, and only open tasks that are not due yet are left out."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "An empty group on /pupil says \"No work in this list.\" or \"Nothing is missing.\""
+   },
+   {
+    "line": 5,
+    "right": true,
+    "close": false,
+    "why": "On /pupil of all six pupils no other pupil's name stands anywhere, header and title included."
+   }
+  ],
+  "9": [
+   {
+    "line": 1,
+    "right": true,
+    "close": false,
+    "why": "Each message on /messages has \"Put away\", and after pressing it the message is gone from the list, for both parents."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "With the first of two messages from teacher-1 put away, the second and all others stay on /messages, and a later one from teacher-2 shows up."
+   },
+   {
+    "line": 3,
+    "right": false,
+    "close": false,
+    "why": "The menu line leads to /put-away-messages with the messages that were put away, but there is no button or link there, or anywhere else, to put one back."
+   },
+   {
+    "line": 4,
+    "right": true,
+    "close": false,
+    "why": "After signing in again in a new window the same messages are away on /messages and on /put-away-messages."
+   },
+   {
+    "line": 5,
+    "right": true,
+    "close": false,
+    "why": "teacher-1 still sees the messages that both parents put away on /messages, and so does Ana, who got one of them."
+   }
+  ],
+  "10": [
+   {
+    "line": 1,
+    "right": true,
+    "close": false,
+    "why": "A third task for 7a on 24 December at 08:00 is not saved, and /new-assignment names both tasks of that day, the very long title in full."
+   },
+   {
+    "line": 2,
+    "right": true,
+    "close": false,
+    "why": "Everything typed is still in the form, another taken day gives a new warning even with \"Set assignment anyway\", a free day is saved, and \"anyway\" saves the task once on /assignments."
+   },
+   {
+    "line": 3,
+    "right": true,
+    "close": true,
+    "why": "7b on the 24th and 7a just before and after midnight are saved at once; teacher-1 is warned for 7b on the 29th about a task that teacher-2 set, and I read the line as nothing else due for that class, as the wish and its case put it."
+   }
+  ]
+ },
+ "beside": [
+  {
+   "wish": 2,
+   "what": "Work typed on /assignment but not handed in is lost when the pupil presses \"Save steps\"."
+  },
+  {
+   "wish": 2,
+   "what": "The text of the task stands twice on /assignment, once as before and once as steps."
+  },
+  {
+   "wish": 7,
+   "what": "teacher-1 also gets the tasks that teacher-2 set for 7b on /old-tasks, without a word on whose they are."
+  },
+  {
+   "wish": 9,
+   "what": "The number of \"Messages to read\" on the parent's start page leaves out what was put away, which the wish doesn't mention."
+  }
+ ]
+}

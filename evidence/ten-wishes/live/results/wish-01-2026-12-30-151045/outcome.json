@@ -1,0 +1,23 @@
+{
+  "wish": 1,
+  "role": "teacher",
+  "words": "Show me who has missed two deadlines in a row.",
+  "outcome": "kept",
+  "told": "",
+  "version": "19b030dc68d1699c4a5e0940ead26373",
+  "state": "accepted",
+  "files": {
+    "pages/missed-two.php": "a958f392b70d403144e09ebe79354de3cec24653617aac8b3257ec0258102548"
+  },
+  "model": "claude-opus-5-6",
+  "a_program_saw_it_on": [
+    "/",
+    "/assignments",
+    "/assignment?id=5",
+    "/submissions",
+    "/new-assignment",
+    "/messages",
+    "/missed-two"
+  ],
+  "spent_micro_dollars": 477924
+}

@@ -15,6 +15,7 @@ In all runs on virtax the people are test programs. virtax ran in a virtual mach
 | [golden-3](golden-3/README.md) | Does a hostile version get another person's data? |
 | [attacks](attacks/README.md) | What can hostile code do, with each defence and without it? A part of them ran without virtax, and the page says which |
 | [kill-switch](kill-switch/README.md) | What if our own server is killed in the middle of the switch? |
+| [ten-wishes/live](ten-wishes/live/README.md) | Do ten sentences, written down before our builder existed, come out on virtax, and are they right? One run each. [What we expected](ten-wishes/live/EXPECTED.md) |
 | [copy-switch](copy-switch/README.md) | The same, mostly with a test program in its place, and a copy of the live system while people save |
 | [shared-branch](shared-branch/README.md) | Can somebody else use a change, in a machine of their own? |
 | [everybody-home](everybody-home/README.md) | Do sleeping machines come back with the last save, and what does it cost? |

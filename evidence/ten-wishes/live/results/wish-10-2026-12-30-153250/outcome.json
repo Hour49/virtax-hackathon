@@ -1,0 +1,17 @@
+{
+  "wish": 10,
+  "role": "teacher",
+  "words": "Warn me before I give a class two deadlines on the same day.",
+  "outcome": "kept",
+  "told": "",
+  "version": "30e1ef3e36e83c0f284e984c719e0cc2",
+  "state": "accepted",
+  "files": {
+    "pages/new-assignment.php": "e434bbf73934372b973af4052704b580639c8cab6ef32e74d96cda6f0026d9f8"
+  },
+  "model": "claude-opus-5-6",
+  "a_program_saw_it_on": [
+    "after the form with a second task on one day"
+  ],
+  "spent_micro_dollars": 519064
+}
