@@ -2,7 +2,7 @@
 
 # Your own version of a live app, from one sentence. And it still gets the updates.
 
-**In three runs we killed our server in the middle of such an update. Each save that it had confirmed was still there, exactly once.**
+**In three runs we killed our server in the middle of an update. Each save that it had confirmed was still there, exactly once.**
 
 [Website](https://wishtree.bogdantruta.com/) · [Results](docs/RESULTS.md) · [How it is built](docs/ARCHITECTURE.md) · [What doesn't work](#what-doesnt-work)
 
@@ -10,7 +10,7 @@
 
 *Recorded on virtax on 28 December 2026 ([the run](evidence/golden-1/README.md#the-second-film-run-of-28-december)). A test program types and clicks. Waiting is left out, and the view moves closer.*
 
-Ten people (test programs) use one app, four of them in a version of their own that an AI wrote, and an update moves all ten at one moment, or nobody. Our script killed our server, `control`, in the middle of it:
+One app has ten people, four of them with a version of their own that an AI wrote. While six of the ten (test programs) save, an update moves all ten at one moment, or nobody. Our script killed our server, `control`, in the middle of it:
 
 ```text
 == kill -9 before the mark, with the database changed already
@@ -22,11 +22,11 @@ Ten people (test programs) use one app, four of them in a version of their own t
 48 checks, 0 failed
 ```
 
-*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt) of the newest of [three runs](evidence/kill-switch/README.md), shortened, without the times. The mark is the entry in the database that says "the update has happened": killed before it, the server goes back, and after it, forward. `'0'` answered saves were missing or doubled.*
+*From [the raw output](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt) of the newest of [three runs](evidence/kill-switch/README.md), shortened, without the times. The mark is the entry in the database that says "the update has happened": killed before it, the server goes back, and after it, forward. Counted after each restart, while people went on saving: `'0'` answered saves were missing or doubled.*
 
-**What normally happens:** in containers, git merged 4 of our 10 wishes into a new release without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) broke a page, all by one renamed field.
+**What a plain merge can do:** in containers, git merged 4 of our 10 wishes into a new release without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) broke a page, all by one renamed field.
 
-**The price:** the kill runs all had the same four wishes and release, our script chose the moments and helped the kills to hit, no AI wrote during them, and [updates still fail sometimes](#what-doesnt-work).
+**The price:** the kill runs all had the same four wishes and release, our script chose the moments and helped the kills to hit. No AI wrote during them, so [only one of the four versions](evidence/kill-switch/README.md) came along and the other three people kept their old one. [Updates still fail sometimes](#what-doesnt-work).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*

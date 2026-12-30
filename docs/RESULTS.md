@@ -76,7 +76,7 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ## What is new
 
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. So about two thirds are tests and fakes. No code was copied in; we use public libraries.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them, two thirds, tests and fakes. No code was copied in; we use public libraries.
 
 - **We built** the server that makes and tests wishes, the door to the data, the updates, and two small apps.
 - **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](../CLAUDE.md)) and the first files in `docs/` were adapted from older ones.
