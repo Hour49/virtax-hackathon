@@ -10,18 +10,23 @@
     }
   </style>
   <div id="root" data-composition-id="subs" data-width="1920" data-height="1080">
+    <div class="wt-sub" id="sb-i1-1">Everybody gets the same app.</div>
+    <div class="wt-sub" id="sb-i2-1">But what if you miss something in it?</div>
+    <div class="wt-sub" id="sb-i3-1">With Wishtree, you say it in one sentence,</div>
+    <div class="wt-sub" id="sb-i3-2">and get your own version.</div>
+    <div class="wt-sub" id="sb-i4-1">It still gets the updates.</div>
+    <div class="wt-sub" id="sb-i5-1">Built on virtax, for its hackathon.</div>
     <div class="wt-sub" id="sb-a1-1">This is a school’s app, and Mira is a teacher.</div>
     <div class="wt-sub" id="sb-a2-1">She writes one wish, in one sentence.</div>
     <div class="wt-sub" id="sb-a3-1">Then her app has that page.</div>
-    <div class="wt-sub" id="sb-a4-1">Only hers. This is Wishtree.</div>
-    <div class="wt-sub" id="sb-t1-1">This tree is the normal app, which everybody uses.</div>
-    <div class="wt-sub" id="sb-t2-1">Her wish grows out of it as a thin twig.</div>
+    <div class="wt-sub" id="sb-a4-1">Only hers.</div>
+    <div class="wt-sub" id="sb-t2-1">Her wish grows out of the tree as a thin twig.</div>
     <div class="wt-sub" id="sb-t3-1">An AI writes the change, and nobody reads its code.</div>
     <div class="wt-sub" id="sb-t4-1">So every version runs locked in,</div>
     <div class="wt-sub" id="sb-t4-2">in a virtual machine of its own, with virtax.</div>
     <div class="wt-sub" id="sb-t5-1">virtax runs whole virtual machines,</div>
     <div class="wt-sub" id="sb-t5-2">and can copy one while it runs.</div>
-    <div class="wt-sub" id="sb-w1-1">She asks, and her sentence goes to our server.</div>
+    <div class="wt-sub" id="sb-w1-1">Her sentence goes to our server.</div>
     <div class="wt-sub" id="sb-o1-1">First an AI looks at the wish, and stops what looks meant to harm.</div>
     <div class="wt-sub" id="sb-o1-2">It can be fooled, so it is only the first wall.</div>
     <div class="wt-sub" id="sb-w2-1">The test comes first: an AI turns her words into a test.</div>
@@ -32,7 +37,6 @@
     <div class="wt-sub" id="sb-w6-2">and no way to the database.</div>
     <div class="wt-sub" id="sb-w7-1">Data comes through one door: only what Mira may see.</div>
     <div class="wt-sub" id="sb-w8-1">She tries her own copy, with her real data.</div>
-    <div class="wt-sub" id="sb-w9-1">A no leaves nothing behind.</div>
     <div class="wt-sub" id="sb-w10-1">She keeps it: her yes changes her app only.</div>
     <div class="wt-sub" id="sb-b1-1">The twig is now a branch of her own.</div>
     <div class="wt-sub" id="sb-b2r-1">Others can use her branch too,</div>
@@ -69,7 +73,7 @@
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
-      const SUBS = [["sb-a1-1", 0.4, 3.352], ["sb-a2-1", 3.352, 5.95], ["sb-a3-1", 5.95, 8.5], ["sb-a4-1", 8.5, 11.0], ["sb-t1-1", 11.4, 14.999], ["sb-t2-1", 14.999, 17.568], ["sb-t3-1", 17.568, 21.308], ["sb-t4-1", 21.308, 23.534], ["sb-t4-2", 23.534, 26.664], ["sb-t5-1", 26.664, 29.282], ["sb-t5-2", 29.282, 31.6], ["sb-w1-1", 32.0, 35.217], ["sb-o1-1", 35.217, 40.065], ["sb-o1-2", 40.065, 43.518], ["sb-w2-1", 43.518, 48.019], ["sb-w3-1", 48.019, 52.077], ["sb-w4-1", 52.077, 54.589], ["sb-w5-1", 54.589, 56.982], ["sb-w6-1", 56.982, 59.453], ["sb-w6-2", 59.453, 61.307], ["sb-w7-1", 61.307, 65.709], ["sb-w8-1", 66.709, 70.163], ["sb-w9-1", 70.163, 72.76], ["sb-w10-1", 72.76, 76.0], ["sb-b1-1", 76.4, 78.829], ["sb-b2r-1", 78.829, 80.93], ["sb-b2r-2", 80.93, 83.102], ["sb-b3-1", 83.102, 85.4], ["sb-u1-1", 85.8, 90.371], ["sb-u2-1", 90.371, 92.641], ["sb-u3-1", 92.641, 95.592], ["sb-u3-2", 95.592, 97.413], ["sb-u4-1", 97.413, 99.973], ["sb-u5-1", 99.973, 102.35], ["sb-u5-2", 102.35, 104.319], ["sb-u6-1", 104.319, 106.559], ["sb-u7-1", 106.559, 110.3], ["sb-x1-1", 110.7, 115.622], ["sb-x2-1", 120.8, 123.132], ["sb-x3-1", 123.132, 125.67], ["sb-x3-2", 125.67, 127.978], ["sb-c1-1", 128.3, 131.4], ["sb-c2-1", 131.4, 133.271], ["sb-c3-1", 135.9, 139.3], ["sb-c4-1", 139.3, 142.728], ["sb-m1-1", 143.5, 146.123], ["sb-m2-1", 146.123, 148.375], ["sb-l1-1", 148.8, 151.7], ["sb-p1-1", 152.1, 156.538], ["sb-g1-1", 157.2, 161.715], ["sb-g1-2", 161.715, 163.121], ["sb-g2-1", 163.121, 167.552], ["sb-g3-1", 167.552, 169.7], ["sb-z1-1", 170.1, 172.859], ["sb-z2-1", 172.859, 174.9]];
+      const SUBS = [["sb-i1-1", 0.4, 2.6], ["sb-i2-1", 2.6, 4.8], ["sb-i3-1", 4.8, 7.897], ["sb-i3-2", 7.897, 9.741], ["sb-i4-1", 10.65, 12.45], ["sb-i5-1", 12.45, 15.0], ["sb-a1-1", 15.3, 18.252], ["sb-a2-1", 18.252, 21.6], ["sb-a3-1", 22.3, 25.023], ["sb-a4-1", 25.6, 27.2], ["sb-t2-1", 27.5, 30.408], ["sb-t3-1", 30.408, 34.148], ["sb-t4-1", 34.148, 36.373], ["sb-t4-2", 36.373, 39.503], ["sb-t5-1", 39.503, 42.047], ["sb-t5-2", 42.047, 44.3], ["sb-w1-1", 44.6, 46.867], ["sb-o1-1", 46.867, 51.394], ["sb-o1-2", 51.394, 54.618], ["sb-w2-1", 54.618, 59.119], ["sb-w3-1", 59.119, 62.627], ["sb-w4-1", 62.627, 65.138], ["sb-w5-1", 65.138, 67.531], ["sb-w6-1", 67.531, 70.003], ["sb-w6-2", 70.003, 71.857], ["sb-w7-1", 71.857, 76.259], ["sb-w8-1", 76.359, 79.463], ["sb-w10-1", 79.463, 82.5], ["sb-b1-1", 82.8, 85.229], ["sb-b2r-1", 85.229, 87.134], ["sb-b2r-2", 87.134, 89.102], ["sb-b3-1", 89.102, 91.2], ["sb-u1-1", 91.5, 95.521], ["sb-u2-1", 95.521, 97.791], ["sb-u3-1", 97.791, 100.742], ["sb-u3-2", 100.742, 102.563], ["sb-u4-1", 102.563, 104.573], ["sb-u5-1", 104.573, 106.649], ["sb-u5-2", 106.649, 108.369], ["sb-u6-1", 108.369, 110.609], ["sb-u7-1", 110.609, 114.2], ["sb-x1-1", 114.5, 119.422], ["sb-x2-1", 121.7, 124.032], ["sb-x3-1", 124.032, 126.57], ["sb-x3-2", 126.57, 128.878], ["sb-c1-1", 129.2, 132.3], ["sb-c2-1", 132.3, 134.171], ["sb-c3-1", 136.8, 140.2], ["sb-c4-1", 140.2, 143.628], ["sb-m1-1", 144.3, 146.923], ["sb-m2-1", 146.923, 149.175], ["sb-l1-1", 149.6, 152.3], ["sb-p1-1", 152.6, 157.0], ["sb-g1-1", 157.3, 161.815], ["sb-g1-2", 161.815, 163.221], ["sb-g2-1", 163.221, 167.652], ["sb-g3-1", 167.652, 169.9], ["sb-z1-1", 170.2, 172.959], ["sb-z2-1", 172.959, 174.9]];
       SUBS.forEach(([name, at, off]) => {
         const sub = "#" + name;
         tl.fromTo(sub, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "power2.out" }, Math.max(at, 0.001));
