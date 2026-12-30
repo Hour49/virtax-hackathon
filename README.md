@@ -19,6 +19,30 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
 [try to get a mistake past our comparison](https://wishtree.bogdantruta.com/past-us/) (recorded pages; no virtax, no real database).
 
+## What is hard here, and where to look
+
+**What we do with virtax**
+
+- Each person's version is a *fork*, a copy of a running machine, with [its own kernel, network and disk](crates/adapters/virtax/src/machines.rs). Idle ones [sleep and wake](crates/fleet/src/policy/mod.rs).
+- An update is rehearsed on [forks of the running database](crates/updates/src/copy/mod.rs), taken with its memory.
+- virtax says [which machine is calling](apps/doorman/src/door.rs), so a stolen pass alone [gets nothing](evidence/golden-3/results/golden-3-2026-12-28-162636.txt).
+
+**How hard it is**
+
+- All versions move to the new app at one moment, [or nobody does](crates/updates/src/switch/mod.rs).
+- Git merged 4 of our 10 wishes without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) still broke a page.
+- So the same clicks run in [five worlds](crates/updates/src/compare/step.rs), to tell noise, update and wish apart.
+- We killed our own server in the middle of the switch in three runs, at moments that we chose: each answered save [was there once](evidence/kill-switch/README.md).
+
+**How it is built**
+
+- [A test](crates/layers/src/lib.rs) holds the layers. For most ports [the same tests](crates/testkit/src/suite) run on the real part and its fake.
+- Of 20 planted faults [19 were noticed](evidence/faults/README.md), two of them by a rule made after they had slipped through, and 18 are stopped. So are 7 of 20 harmless changes, by mistake.
+- `evidence/check-readme` counts this page's numbers again from the raw files.
+- [Guesses](evidence/faults/EXPECTED-3.md) were committed before the runs. [Failed runs](evidence/golden-2/README.md) are stored too.
+
+[More on virtax](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
+
 ## What it does
 
 1. **Ask.** Mira, a teacher, writes one sentence: "Show me who has missed two deadlines in a row."
@@ -29,18 +53,6 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ![One wish on the tree, and the machines below it](docs/pictures/wishtree.svg)
 
 [Every step, and the same for an update](docs/RESULTS.md#what-it-does)
-
-## What virtax does here
-
-virtax can take a snapshot of a running machine with its memory. A *fork* is a new machine that goes on from there.
-
-- **Everybody's own version** is a fork of a running app, so it starts warm. It has a kernel of its own.
-- **An update is tried first** on forks of the running database. Then everybody moves at one moment, or nobody does.
-- **AI-written code counts as hostile.** Nobody reads it, so its machine has no key, no internet and no database connection.
-- **Data comes through one door.** Our doorman asks virtax which machine is calling, and a signed pass says for which person.
-- **Idle machines sleep** and wake when their person comes back. That ran once, with the machines of four people (test programs), and it saved little memory.
-
-[How we use each part, with the code](docs/RESULTS.md#what-virtax-does-here), and [why not containers](docs/RESULTS.md#why-there-are-walls)
 
 ## What ran
 
@@ -65,10 +77,11 @@ Test programs played the people in all of these.
 
 - Only test programs have made wishes or updates on virtax, no person yet. We don't know how other wishes go.
 - Two attacks still work: two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click.
-- A version may do what its person may, so a bad one can save something in their name.
+- Nobody reads the AI's code. Its machine has no key, no internet and no database connection, but a version may do what its person may, so a bad one can save something in their name.
 - A passed test shows that the app does what the AI understood, not what the person meant.
 - 7 of 20 harmless changes were stopped by mistake when we tested our comparison, and a person is asked about 12 more.
 - Updates still fail sometimes. In the last run that failed, one page was an error page, and why is not proven.
+- Idle machines sleep and wake when their person comes back. That ran once, with the machines of four people (test programs), and it saved little memory.
 - A power cut of the server can take back saves we had answered.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 
@@ -88,7 +101,7 @@ It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make
 
 [The tests, the attacks, and real virtax](docs/RESULTS.md#how-to-run-it)
 
-**Check our numbers:** `evidence/check-readme` counts our numbers again in the raw files. [How, and two more checks](docs/RESULTS.md#check-us-in-five-minutes)
+[Count our numbers again, and two more checks](docs/RESULTS.md#check-us-in-five-minutes)
 
 ## What is new
 
