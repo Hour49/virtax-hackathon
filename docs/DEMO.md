@@ -98,7 +98,7 @@ each of the draft's first 35 seconds, with their subtitles and nothing else, and
 one sentence, an AI builds it, and only one's own copy changes and still gets the updates. Two things that it did not understand were mended before
 the render (where the windows go on the tree, and when the update is seen); `demo/film/README.md` has what it said and what was left as it is. A
 speech recognition on our own computer wrote down each render's sound, and `demo/film/tools/heard.py` compared that with the script word by word and
-measured the silences: `demo/film/README.md` has what it found. Nobody has heard the voice. Open: the owner's look and hearing.
+measured the silences: `demo/film/README.md` has what it found. The owner said yes to the second render on 30 December 2026. We don't know whether anybody has listened to all of it.
 
 **What every shot has.** At the lower left its line of origin, which begins with one of three words: "recorded" (a take, or a real page), "replay" (a
 drawing that plays what a named run stored) or "drawing" ("a drawing" on the two cards). At the lower right the name of its
