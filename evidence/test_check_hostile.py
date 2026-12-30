@@ -10,7 +10,7 @@ import unittest
 
 from test_check_beside import red
 from test_check_counted import replaced
-from test_check_readme import GOLDEN_3, HALF_A_SENTENCE, LIVE, OUTSIDE, README, ROOT, failed, read
+from test_check_readme import failed, GOLDEN_3, HALF_A_SENTENCE, LIVE, LONG, OUTSIDE, read, RESULTS_FILE, ROOT
 from test_check_readme import check as ask
 from test_check_readme import counts
 
@@ -30,11 +30,11 @@ LATER = {str(path.relative_to(ROOT)): None for folder, first in (("golden-3", "g
          for path in (ROOT / f"evidence/{folder}/results").glob(f"{first[:-10]}*") if path.name >= first}
 ALWAYS = "**It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** "
 NEVER = "One of the six never worked, not even without our defences, so we can't say what stops it"
-README = re.sub(rf"(?m)^(\| \*\*{HOSTILE}\*\*.*\| )[^|]+ \|$", lambda row: f"{row[1]}{ALWAYS}{NEVER} |", HALF_A_SENTENCE.sub("", README))
+LONG = re.sub(rf"(?m)^(\| \*\*{HOSTILE}\*\*.*\| )[^|]+ \|$", lambda row: f"{row[1]}{ALWAYS}{NEVER} |", HALF_A_SENTENCE.sub("", LONG))
 
 
 def check(changes=None):
-    return ask(LATER | {"README.md": README} | (changes or {}))
+    return ask(LATER | {RESULTS_FILE: LONG} | (changes or {}))
 
 
 def told(where, name):
@@ -60,7 +60,7 @@ def broke_off(before="    ok  Ana gets", run=None):
 
 def with_a_run(run, *changes, more=None):
     """What it says with this run stored and these changes in the README."""
-    return check({"README.md": replaced(README, *changes), NEW: run} | told(RUNS, NEW) | (more or {}))
+    return check({RESULTS_FILE: replaced(LONG, *changes), NEW: run} | told(RUNS, NEW) | (more or {}))
 
 
 def red_row(bold, more="", never=NEVER):
@@ -91,8 +91,8 @@ def the_attacks(*seen, passed=None):
 
 
 def with_attacks(run, words=None, end=".json", more=None):
-    row = next(line for line in README.splitlines() if line.startswith(f"| **{SCENES}"))
-    changes = {"README.md": replaced(README, (row, f"{row.removesuffix(' |')}. {words} |")) if words else README, f"{NEW_ATTACKS}{end}": run}
+    row = next(line for line in LONG.splitlines() if line.startswith(f"| **{SCENES}"))
+    changes = {RESULTS_FILE: replaced(LONG, (row, f"{row.removesuffix(' |')}. {words} |")) if words else LONG, f"{NEW_ATTACKS}{end}": run}
     return check(changes | told(ATTACKS, f"{NEW_ATTACKS}{end}") | (more or {}))
 
 
@@ -189,7 +189,7 @@ class AThirdRunThatIsRedWithoutALeak(Asks):
         self.is_red(with_a_run(a_run().replace("\nended with: 0\n", "")), HOSTILE, "says how it ended")
 
     def test_a_run_that_is_not_there_can_not_be_told(self):
-        self.is_red(check({"README.md": replaced(README, nothing("one answer came too late"))}), HOSTILE)
+        self.is_red(check({RESULTS_FILE: replaced(LONG, nothing("one answer came too late"))}), HOSTILE)
 
     def test_the_readme_of_the_runs_has_to_name_it(self):
         for run, change in ((a_run(), (OF_24, OF_BOTH_DAYS)), (a_run(WITH_ALL), nothing("one answer came too late"))):
@@ -295,8 +295,8 @@ class ALaterRunOfTheAttacks(Asks):
         self.is_red(with_attacks("["), SCENES)
 
     def test_a_sentence_without_a_run_is_red(self):
-        row = next(line for line in README.splitlines() if line.startswith(f"| **{SCENES}"))
-        self.is_red(check({"README.md": replaced(README, (row, f"{row.removesuffix(' |')}. {self.AGAIN}1 proved nothing. |"))}), SCENES)
+        row = next(line for line in LONG.splitlines() if line.startswith(f"| **{SCENES}"))
+        self.is_red(check({RESULTS_FILE: replaced(LONG, (row, f"{row.removesuffix(' |')}. {self.AGAIN}1 proved nothing. |"))}), SCENES)
 
 
 if __name__ == "__main__":

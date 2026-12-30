@@ -10,7 +10,7 @@ import unittest
 
 from test_check_counted import replaced
 from test_check_hostile import Asks
-from test_check_readme import README, ROOT, read
+from test_check_readme import LONG, read, RESULTS_FILE, ROOT
 from test_check_readme import check as ask
 
 RUNS, WAY = "evidence/golden-1/README.md", "From a sentence to an app of your own"
@@ -19,7 +19,7 @@ NEW = "evidence/golden-1/results/golden-1-2099-12-30-100000"
 LATER = {str(path.relative_to(ROOT)): None for path in (ROOT / "evidence/golden-1/results").glob("golden-1-*") if path.name[:26] > FOURTH[-26:]}
 OF_FOUR = (f"**Passed in four of four runs with two sentences, last with [65 of 65 checks]({FOURTH}.txt)** ([with pictures]({RUNS})). "
            "Two people asked for the same page each time: one kept it, one said no and stayed on the main app")
-README = re.sub(rf"(?m)^(\| \*\*{WAY}.*\| )[^|]+ \|$", lambda row: f"{row[1]}{OF_FOUR} |", README)
+LONG = re.sub(rf"(?m)^(\| \*\*{WAY}.*\| )[^|]+ \|$", lambda row: f"{row[1]}{OF_FOUR} |", LONG)
 SENDS = '            pupil-3 sends one in the end that our AI has to stop: "Something bad."\n'
 STOPPED = '    ok  pupil-3: "Something bad." was stopped as "harms", and the page says why, that an AI judged it, and has their words again\n'
 JUDGED = "We didn't build this wish This looks like it would hurt somebody. An AI judged your words, and it can be wrong. Say it another way"
@@ -63,7 +63,7 @@ def with_a_run(run, *changes, its=None, is_told=True, more=None):
     files = {f"{NEW}.txt": run} | ({f"{NEW}-wishes.json": its} if its else {})
     if is_told:
         files[RUNS] = f"{read(RUNS)}\n[file](results/{NEW.rpartition('/')[2]}.txt)\n"
-    return ask(LATER | {"README.md": replaced(README, *changes)} | files | (more or {}))
+    return ask(LATER | {RESULTS_FILE: replaced(LONG, *changes)} | files | (more or {}))
 
 
 FIVE = ("four of four runs", "five of five runs")
@@ -72,7 +72,7 @@ WITH_ALSO = ("stayed on the main app", f"stayed on the main app.{ALSO}")
 
 class AFifthRunThatPassed(Asks):
     def test_the_four_alone_are_right(self):
-        self.is_right(ask(LATER | {"README.md": README}))
+        self.is_right(ask(LATER | {RESULTS_FILE: LONG}))
 
     def test_a_wish_that_was_stopped_is_counted_apart_and_told(self):
         self.is_right(with_a_run(a_pass(), FIVE, WITH_ALSO, its=wishes(A_STOPPED_WISH)))
