@@ -38,7 +38,7 @@ HEADING = "## What ran, and what didn't pass\n"
 WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "sixty", "twice")
 NUMBER = re.compile(rf"\]\([^)]*\)|\brelease \d+|\b(\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b", re.I)
 LINE = re.compile(r"(    ok|FAILED)  (\S+)  (\S+)  (.+)")
-SENTENCE = re.compile(r"The first commit is from (.+?), and on the evening of (.+?) there were about ([\d,]+) lines of Rust,(?:\*\*)? about ([\d,]+) of them tests and fakes")
+SENTENCE = re.compile(r"The first commit is from (.+?), and on the evening of (.+?) there were about ([\d,]+) lines of Rust,(?:\*\*)? about ([\d,]+) of them(?:, [^,]+,)? tests and fakes")
 ITS_LINES = "Written by AI agents"
 COMMIT = re.compile(r"[0-9a-f]{40}\b")
 MOST_SECONDS = 60
@@ -776,13 +776,13 @@ def small_repository(folder):
 
 
 def a_sentence(first="23 December 2026", day="24 December", lines="1,000", tests="400"):
-    """The one of the README with other days and numbers."""
+    """The one of the README with other days and numbers, and without the part in thirds, which those of the small repository don't have."""
     found, said = SENTENCE.search(LONG), ""
     end = found.start()
     for group, new in enumerate((first, day, lines, tests), 1):
         said += LONG[end : found.start(group)] + new
         end = found.end(group)
-    return said + LONG[end : found.end()]
+    return said + " of them tests and fakes"
 
 
 def in_its_lines(said):
@@ -813,7 +813,7 @@ class CheckReadme(unittest.TestCase):
             self.assertTrue(files, f"no raw file: {line[0]}")
             for file in files:
                 self.assertTrue(list(ROOT.glob(file)), f"there is no {file}")
-        self.assertEqual(len(in_its_lines(said)), 4, said)  # README.md says the first day too.
+        self.assertEqual(len(in_its_lines(said)), 5, said)  # README.md says the first day too, and docs/RESULTS.md the part of the tests.
         everywhere = [line for line in said.splitlines() if line.startswith("    ok")]
         self.assertGreater(len(everywhere), len(wanted) + 3, "nothing is counted outside of the table")
         self.assertEqual(said.splitlines()[-1], f"{len(everywhere)} numbers, 0 failed")

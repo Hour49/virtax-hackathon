@@ -171,10 +171,11 @@ echo 'ready again'""", control=COUNTS)
 
 # `control` in a switch, as far as virtax's events show it. It never goes on by itself, so no test depends on who is quicker. LATE: virtax
 # told us only when the machine ran again. OVER: nobody told us, and the update went through. NEVER: the
-# switch does not come. FORGETS: the next start doesn't wake it.
+# switch does not come. FORGETS: the next start doesn't wake it. LATER: it does, and virtax tells us a moment after we could ask.
 PAUSES = r"""w=${0%/*}; trap 'exit 0' TERM
 says() { echo '{"what":"machine-phase","machine":"'$1'","to":"'$2'","time":"2026-12-28T19:00:0'$3'.250000000Z"}' >>"$w/happens"; }
-[ ! -e "$w/begun" ] || [ -n "${FORGETS:-}" ] || { echo running running >"$w/machine"; says db-1 running 3; }
+[ ! -e "$w/begun" ] || [ -n "${FORGETS:-}" ] || { echo running running >"$w/machine"
+    if [ -n "${LATER:-}" ]; then { until [ -e "$w/answers.stop" ]; do sleep 0.02; done; sleep 0.3; says db-1 running 3; } & else says db-1 running 3; fi; }
 again=$([ ! -e "$w/begun" ] || echo yes)
 echo ready
 until [ -e "$w/begun" ]; do sleep 0.02; done
@@ -193,6 +194,12 @@ class KillInThePause(unittest.TestCase):
                                              "THE SCRIPT STARTS control AGAIN", "it stood still for 2000 ms, by virtax's clock")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_last_event_may_still_be_on_its_way(self):
+        """On a slow computer the script asked before it had come, and called a good run red."""
+        said, _ = run(IN_THE_PAUSE, control=PAUSES, at="take the point", LATER="yes")
+        self.assertIn("it stood still for 2000 ms, by virtax's clock\n", said)
+        self.assertIn("failed: 0\n", said)
+
     def test_a_kill_that_comes_too_late_is_not_hit_and_never_passes(self):
         for why, killed, options in (("the machine runs again", False, {"LATE": "running running"}), ("the machine is on its way", False, {"LATE": "paused running"}),
                                      ("nobody heard it", False, {"OVER": "yes"}), ("the switch was further", True, {"at": "change the database"})):
@@ -205,7 +212,7 @@ class KillInThePause(unittest.TestCase):
 
     def test_a_machine_that_nobody_or_somebody_else_wakes_is_red(self):
         for red, options in (("after the kill the machine of the database still stands still", {"GOES_ON": "yes"}),
-                             ("the machine of the database stood still once, and went on", {"FORGETS": "yes"})):
+                             ("the machine of the database stood still once, and went on", {"FORGETS": "yes", "LAST_NEWS": "1"})):
             with self.subTest(red):
                 said, _ = run(IN_THE_PAUSE, control=PAUSES, at="take the point", **options)
                 self.assertRegex(said, f"FAILED  {red}")

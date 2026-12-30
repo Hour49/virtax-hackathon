@@ -3,6 +3,10 @@
 The long version of [the README](../README.md): how each step works, every result with its raw file, and what didn't pass.
 Each version runs in a virtax machine of its own, and each update is first tried on [copies of the running database](#what-virtax-does-here).
 
+**In a browser:** [one wish and one update, step by step](https://wishtree.bogdantruta.com/) (a drawing, with pages from stored runs),
+[end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
+[try to get a mistake past our comparison](https://wishtree.bogdantruta.com/past-us/) (recorded pages; no virtax, no real database).
+
 [What it does](#what-it-does), [What was hard](#what-was-hard), [What is new](#what-is-new), [What ran](#what-ran-and-what-didnt-pass), [How to run it](#how-to-run-it), [Check us](#check-us-in-five-minutes), [What virtax does here](#what-virtax-does-here), [What doesn't work](#what-doesnt-work)
 
 ## What it does
@@ -72,7 +76,7 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ## What is new
 
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. No code was copied in; we use public libraries.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them, two thirds, tests and fakes. No code was copied in; we use public libraries.
 
 - **We built** the server that makes and tests wishes, the door to the data, the updates, and two small apps.
 - **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](../CLAUDE.md)) and the first files in `docs/` were adapted from older ones.
