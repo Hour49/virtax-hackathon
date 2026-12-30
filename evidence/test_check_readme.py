@@ -769,6 +769,7 @@ CHANGES = {
     "a third judge": ([ON_VIRTAX], lambda: {f"{LIVE_JUDGES}/{judge}/answers.json": read(f"{LIVE_JUDGES}/first/answers.json") for judge in ("first", "third")}, [1]),
     "a line more in the plan of a wish": ([ON_VIRTAX], a_line_was_added_to_wish_2, [1, 1]),
     "a judge left out a line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"].pop(), "second"), []),
+    "both judges left out a line that is wrong": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["6"].pop()), []),
     "a judge gave an answer that is neither": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"][0].update(right="close"), "second"), []),
     "a judge calls a line right that was not built": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["6"][0].update(right=True)), []),
     "a check on virtax was red": ([ON_VIRTAX], lambda: once(f"{live_run(4)}.txt", "    ok  control stopped cleanly", "FAILED  control stopped cleanly"), []),
