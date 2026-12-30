@@ -81,6 +81,7 @@ NEW_LABEL = "golden-2-2026-12-25-091235"
 RAW_OF_2 = tuple(f"-{name}.txt" for name in "got history load looks memory owner pages reads saves steps waits".split()) + (".ledger", "-answers", "-shown")
 RUNS_OF_2 = "evidence/golden-2/README.md"
 TEN_WISHES = "evidence/ten-wishes/run/wish-*"
+TEN_PLANS = "evidence/plans/wishes.md"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
@@ -92,9 +93,13 @@ PLANNED_FAULTS = "evidence/plans/faults.md"
 # What we wrote down before the forty ran.
 EXPECTED_FAULTS = "evidence/faults/EXPECTED-3.md"
 FAULT_LINES = "evidence/faults/lines.json"
+RELEASES = "releases/{}/release.json"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 OWN_KILLS_SAVES = "evidence/kill-switch/results/kill-switch-*-saves.txt"
+# The ledger as it was at the last kill. The oldest run has kept none.
+OWN_KILLS_LEDGERS = "evidence/kill-switch/results/kill-switch-*-killed-after.ledger"
 STEPS = "crates/updates/src/switch/steps.rs"
+WORLDS = "crates/updates/src/compare/step.rs"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
@@ -107,7 +112,7 @@ PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
 SENTENCE = re.compile(
     r"The first commit is from (\d+ \w+ \d{4}), and on the evening of (\d+ \w+) "
-    r"there were about ([\d,]+) lines of Rust, about ([\d,]+) of them tests and fakes"
+    r"there were about ([\d,]+) lines of Rust, about ([\d,]+) of them(?:, ([^,]+),)? tests and fakes"
 )
 RUST = ("*.rs",)
 TESTS_AND_FAKES = ("*/tests/*.rs", "*/tests.rs", "crates/testkit/*.rs")
@@ -920,7 +925,8 @@ def the_same_words(its, *words):
 
 
 def a_short_sentence(root, row, long):
-    return the_same_words(of_the_long_row(long, "From a sentence to an app of your own"), "Passed in {} of {} runs", "with {} sentences")
+    its = of_the_long_row(long, "From a sentence to an app of your own")
+    return [*the_same_words(its, "Passed in {} of {} runs"), Count("with {} different wishes", its["with {} sentences"])]
 
 
 def a_short_update(root, row, long):
@@ -931,11 +937,6 @@ def a_short_update(root, row, long):
     if len(re.findall(r"\bpass", row, re.I)) != 1 + red or "newest" in row.lower():
         raise Wrong("the row says once how often it passed, and nothing of the newest run: that stands below the table")
     return the_same_words(its, "Passed {}", "always with the same {} wishes and release")
-
-
-def a_short_kill(root, row, long):
-    """A run in which an answered save is missing, or is there twice, is red in the long row already."""
-    return [Count("{} runs, at moments that we chose: each answered save is there once", of_the_long_row(long, "Our own server, killed in its switch")["In {} runs our script killed it"])]
 
 
 def a_short_hostile_version(root, row, long):
@@ -950,10 +951,21 @@ def the_short_attacks(root, row, long):
     return the_same_words(of_the_long_row(long, "{} attack scenes"), "{} attack scenes", "{} stopped, and we show by what", "{} still work")
 
 
+def lines_for_each_thing(root, judged):
+    """How many lines the judges answered for each thing that has to be done in the wishes that came out."""
+    came_out = [int(folder.name[-2:]) for folder in files(root, TEN_WISHES) if data(folder / "result.json").get("end") == "checked"]
+    wishes = re.split(r"(?m)^## Wish (\d+):.*$", text(root / TEN_PLANS))
+    things = {int(number): len(re.findall(r"(?m)^- ", its.partition("**Done when**")[2].partition("\n**")[0])) for number, its in zip(wishes[1::2], wishes[2::2])}
+    wanted = sum(things[number] for number in came_out)
+    return 1 if int(judged) == wanted else f"{judged}/{wanted}", 'lines judged for each line below "Done when" of the wishes that came out', TEN_PLANS
+
+
 def ten_short_wishes(root, row, long):
     its = of_the_long_row(long, "{} wishes through our own builder")
     return [*the_same_words(its, "{} wishes through our own builder", "{} of {} came out"),
-            Count("only {} or {} of the {} were right in every line", its["{} or {} of the {} wishes were right in every line"])]
+            Count("only {} or {} of the {} were right in every line", its["{} or {} of the {} wishes were right in every line"]),
+            Count("{} AI judges found {} and {} of {} lines right, {} line for each thing to do",
+                  its["{} judges"] + its["found {} and {} of {} lines right"] + [lines_for_each_thing(root, its["found {} and {} of {} lines right"][2][0])])]
 
 
 def the_short_first_test(root, row, long):
@@ -964,7 +976,6 @@ def the_short_first_test(root, row, long):
 SHORT_ROWS = {
     "A wish,": a_short_sentence,
     "An update": a_short_update,
-    "Our own server, killed": a_short_kill,
     "A hostile version": a_short_hostile_version,
     "{} attack scenes": the_short_attacks,
     "{} wishes through our own builder": ten_short_wishes,
@@ -1177,6 +1188,11 @@ def our_faults(root):
     ]
 
 
+def our_worlds(root):
+    worlds = only(re.findall(r"^pub\(super\) fn judge\(key: &StepKey, five: \[&RecordedStep; (\d+)\]", text(root / WORLDS), re.M), f"the worlds of {WORLDS}")
+    return [Count("The same clicks run in {} worlds", [(int(worlds), "set, the worlds that a step is compared in", WORLDS)])]
+
+
 def our_history(root):
     """What the people of the last update saw, by the checker that the README tells a stranger to run on the same files."""
     name = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
@@ -1290,7 +1306,7 @@ def our_first_build(root):
         (round((int(took[1] or 0) * 60 + int(took[2])) / 60), "minutes, rounded", name), (round(int(disk[1]) / 1024), "GiB in target/, rounded", name)])]
 
 
-OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_shared_change, our_first_build)
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_worlds, our_history, our_guess, our_copies, our_memory, our_sleeps, our_shared_change, our_first_build)
 
 
 # The sentences of README.md that docs/RESULTS.md has in other words.
@@ -1328,9 +1344,108 @@ def the_attacks_in_short(root):
     ]
 
 
+# What may be cut from a line of the raw output that README.md shows: its time.
+A_TIME = re.compile(r" \(after \d+ s\)$|(?<= failed), \d+ s$")
+
+
+def the_kill_at_the_top(root):
+    """README.md begins with what became of the saves in all stored kill runs, and with lines of the newest one. Each has to be one of its lines, in their order. Only
+    times may be cut. A run that did not pass, or in which an answered save is missing or is there twice, is refused, so all of this is red then."""
+    newest, older = all_kills_in_the_switch(root, in_the_pause=True), all_kills_in_the_switch(root)
+    run, readme = f"{newest['name']}.txt", texts(root)[README]
+    shown, link = only(re.findall(r"(?s)```text\n(.*?)\n```\n\n\*From \[the raw output\]\(([^)]+)\)", readme), "a block of raw output with a link to its run")
+    if link != run:
+        raise Wrong(f"the raw output at the top is from {link}, and the newest kill run is {run}")
+    raw = iter(A_TIME.sub("", line) for line in text(root / run).splitlines())
+    for line in shown.splitlines():
+        if line not in raw:  # `in` goes on where the line before was found
+            raise Wrong(f'the raw output at the top says "{line.strip()}", and {run} does not say that there')
+
+    def versions(name):
+        """{person: their version}, the same after each kill of a run."""
+        said = re.findall(r"^    ok  [^\n]*: everybody has the version that they had: wanted and got '([^']+)'$", text(root / f"{name}.txt"), re.M)
+        if len(set(said)) != 1:
+            raise Wrong(f"{name}.txt has {len(set(said))} lists of who has which version, and one was wanted")
+        return dict(line.split("|") for line in said[0].splitlines())
+
+    names = {from_root(root, path).removesuffix(".txt") for path in files(root, OWN_KILLS)}
+    every = [versions(name) for name in sorted(names)]
+    if any(one != every[0] for one in every):
+        raise Wrong("the people had other versions in one kill run than in another")
+    to_the_same_release(root, sorted(names))
+    runs = older["runs"][0] + newest["runs"][0], "stored runs in which the real server was killed, and all passed", OWN_KILLS
+    people = len(every[0]), "people in the stored list of who has which version", run
+    senders = {only(re.findall(r" save-(\w+-\d+)-\d+ ", line), f"a person in a line of {newest['name']}-saves.txt") for line in text(root / f"{newest['name']}-saves.txt").splitlines()}
+    senders = len(senders & every[0].keys()), "people who sent a save", f"{newest['name']}-saves.txt"
+    own = sum(version != "main" for version in every[0].values()), "people with a version of their own, the same in each kill run", OWN_KILLS
+    return [
+        Count("One app has {} people, {} of them with a version of their own that an AI wrote. While {} of the {} (test programs) save, an update moves all {} at one moment", [people, own, senders, people, people]),
+        Count("In {} runs we killed our server in the middle of an update. Each save that it had confirmed was still there, exactly once.", [runs]),
+        Count("of the newest of {} runs, shortened, without the times", [runs]),
+        Count("the kill runs all had the same {} wishes and release", [own]),
+        Count("No AI wrote during them, so only {} of the {} versions came along and the other {} people kept their old one", who_came_along(root)),
+    ]
+
+
+def who_came_along(root):
+    """The versions in the update that was under way at the last kill of a run, the same in each run whose ledger is stored."""
+    each = []
+    for file in files(root, OWN_KILLS_LEDGERS):
+        name, base = from_root(root, file), sqlite3.connect(f"{file.as_uri()}?mode=ro&immutable=1", uri=True)
+        try:
+            update = json.loads(only([rest for rest, in base.execute("SELECT rest FROM updates WHERE state = 'switching'")], f"an update that was switching in {name}"))
+        finally:
+            base.close()
+        built = [(its["tries"]["last"] or {}).get("built") if isinstance(its["tries"]["last"], dict) else None for its in update["versions"].values()]
+        if wrote := [one["how"] for one in built if one and one["how"] != "carried_over"]:
+            raise Wrong(f"in {name} an AI wrote ({', '.join(wrote)}), and the README says that none did")
+        kept = [its for one, its in zip(built, update["versions"].values(), strict=True) if not one and (its["old_version"] or {}).get("safety") == "safe"]
+        each.append((sum(map(bool, built)), len(built), len(kept)))
+    whats = "versions that git alone carried over", "versions in the update", "versions that didn't come along, and whose old one is safe"
+    return [(same(one[at] for one in each), f"{what}, in each stored ledger", OWN_KILLS_LEDGERS) for at, what in enumerate(whats)]
+
+
+def to_the_same_release(root, names):
+    """Each kill run went from the same release to the same one, by its own name for them and the files at its commit. The owner's checks are ours, and the note that release 2
+    has a new label came between the runs (#144): it changes nothing in the app or in its data."""
+    first = None
+    for name in names:
+        said = text(root / f"{name}.txt")
+        commit = only(re.findall(r"^commit: +([0-9a-f]{40})$", said, re.M), f"the commit of {name}")
+        went = {way: only(re.findall(rf"^    ok  after going {way}: the release, the gate and the columns: wanted and got '(\S+) ", said, re.M), f"the release after going {way} in {name}") for way in ("back", "forward")}
+        its = {way: json.loads(git(root, "show", f"{commit}:{RELEASES.format(release)}")) for way, release in went.items()}
+        first = first or its
+        for way in went:
+            if other := set(another_release(first[way], its[way])) - {"owner_checks", "label_renames"}:
+                raise Wrong(f"{name}.txt did not have the releases of {names[0]}.txt: another {', '.join(sorted(other))}")
+
+
+def the_renamed_field(root):
+    """The fields that release 2 calls something else, and that the wishes read whose page broke. Each of these has to read one."""
+    renamed = {old for one in data(root / RELEASES.format("release-2"))["operation_renames"] for old in one.get("renamed_fields", {})}
+    read = []
+    for folder in files(root, FIRST_TEST_2):
+        move = data(folder / "move/result.json")
+        if move["conflicts"] == [] and "merge" in move:
+            read.append({old for old in renamed if f"['{old}']" in text(folder / "build-1/change.txt")})
+    if not all(read):
+        raise Wrong(f"a page broke in a wish that reads none of the fields that release 2 renamed ({', '.join(sorted(renamed))})")
+    return len(set().union(*read)), "renamed fields that the wishes read whose page broke", f"{FIRST_TEST_2}/build-1/change.txt, {RELEASES.format('release-2')}"
+
+
+def the_merges_in_short(root):
+    git = merges(root)
+    return [Count("in containers, git merged {} of our {} wishes into a new release without a conflict, and {} of these {} broke a page, all by {} renamed field", [
+        git.without_conflict, git.wishes, git.unavailable, git.without_conflict, the_renamed_field(root),
+    ])]
+
+
 def the_faults_in_short(root):
-    rows = [row for row in show.rows(data(root / FAULTS)) if row["id"].startswith("H")]
-    return [Count("{} of {} harmless changes were stopped by mistake when we tested our comparison, and a person is asked about {} more", [
+    rows, its = [row for row in show.rows(data(root / FAULTS)) if row["id"].startswith("H")], dict(planted_faults(root, ""))
+    noticed, faults = its["{} of {} faults noticed"]
+    return [Count("Planted faults: of {} in versions of the school app, in containers, {} were noticed, {} only by a rule made afterwards, and {} stopped", [
+        faults, noticed, *its["{} of them by a rule"], its["only {} of {} faulty versions are stopped"][0],
+    ]), Count("{} of {} harmless changes were stopped by mistake when we tested our comparison, and a person is asked about {} more", [
         (sum(row["with"].startswith("stops") for row in rows), "harmless changes that the comparison stops", FAULTS), (len(rows), "harmless changes", FAULTS),
         (sum(row["with"] == "asks" for row in rows), "harmless changes about which the comparison asks a person", FAULTS),
     ])]
@@ -1341,7 +1456,7 @@ def the_sleeps_in_short(root):
     return [Count("That ran {}, with the machines of {} people", [home["runs"], home["people"]])]
 
 
-SHORT_OUTSIDE = (the_update_in_short, the_last_failure, the_attacks_in_short, the_faults_in_short, the_sleeps_in_short)
+SHORT_OUTSIDE = (the_kill_at_the_top, the_merges_in_short, the_update_in_short, the_last_failure, the_attacks_in_short, the_faults_in_short, the_sleeps_in_short)
 
 
 def the_pages_memory(root):
@@ -1668,7 +1783,7 @@ def check_sentence(root, told):
     found = SENTENCE.findall(words)
     if len(found) != 1:
         return [(False, "-", "-", f"the README has the sentence about the first commit and the lines of Rust {len(found)} times, and once was wanted")]
-    first_said, evening, *numbers = found[0]
+    first_said, evening, *numbers, part_said = found[0]
     whats = ("lines of Rust", "lines of Rust in tests and fakes")
     lines = []
     try:
@@ -1689,6 +1804,10 @@ def check_sentence(root, told):
     for said, what, counted in zip(numbers, whats, counts, strict=True):
         right = abs(value(said) - counted) * 20 <= counted
         lines.append((right, said, counted, f"{what} at the end of {day}, at most 5 % away: git, commit {commit[:12]}"))
+    if part_said:
+        part, thirds = counts[1] / counts[0], re.fullmatch(rf"({NUMBER}) thirds?", part_said, re.I)
+        about = value(thirds[1]) / 3 if thirds else 0  # in other words nobody can compare it, and that is red
+        lines.append((abs(part - about) * 20 <= about, f"{value(thirds[1])}/3" if thirds else "-", f"{part:.2f}", f"the part of tests and fakes in these lines, at most 5 % away: git, commit {commit[:12]}"))
     return lines
 
 

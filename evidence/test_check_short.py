@@ -5,9 +5,9 @@ Nothing here names a number of the README. The tests change one thing in one of 
 import re
 import unittest
 
-from test_check_beside import red
+from test_check_beside import in_a_ledger, red
 from test_check_readme import (
-    LINE, LONG, NOT_PLANTED, NUMBER, OUTSIDE, PLANTED, RESULTS_FILE, SHORT, a_sentence, check_both, did_not_pass, other, read, side_by_side,
+    IN_THE_PAUSE, LINE, LONG, NOT_PLANTED, NUMBER, OUTSIDE, PLANTED, RESULTS_FILE, SHORT, SECOND_JUDGE, a_sentence, a_save_less_at_the_end, check_both, did_not_pass, faults, forget, now_says, once, other, read, right_wishes, side_by_side, with_json,
 )
 
 SHORT_FILE = "README.md"
@@ -138,9 +138,8 @@ class TheShortTable(unittest.TestCase):
     def test_its_numbers_come_from_the_raw_files(self):
         """One more stored run, and what docs/RESULTS.md says of it doesn't matter here."""
         a_way = read("evidence/golden-1/results/golden-1-2026-12-28-175758.txt").replace("\nended with: 0\n", "\nended with: 1\n")
-        a_kill = "evidence/kill-switch/results/kill-switch-2026-12-25-043751"
         for files, row in (({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": a_way}, "A wish,"),
-                           ({f"{a_kill[:-17]}2026-12-25-060000{end}": read(f"{a_kill}{end}") for end in (".txt", "-saves.txt")}, "Our own server, killed")):
+                           (with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), "Ten wishes through our own builder")):
             with self.subTest(row):
                 code, said = check_both(files)
                 self.assertEqual(code, 1, said)
@@ -188,8 +187,103 @@ class BesideTheShortTable(unittest.TestCase):
                 turned.append(SHORT[slice(*place)].lower())
         self.assertEqual(sorted(turned), counted)
 
+    def test_the_raw_output_at_the_top_is_the_one_of_the_newest_kill_run(self):
+        saves = re.search(r"(?m)^    ok  after going back: each of (\d+) answered saves is there once.*\n", SHORT)
+        later = re.search(r"(?m)^    ok  after going forward: each of (\d+) answered saves is there once.*\n", SHORT)
+        sums = re.search(r"(?m)^\d+ checks, 0 failed\n", SHORT)
+        link = re.search(r"From \[the raw output\]\((evidence/kill-switch/results/[^)]+)\)", SHORT)
+        for name, (old, new) in {
+            "another number": (saves[0], saves[0].replace(saves[1], str(int(saves[1]) + 1))), "another number after the second kill": (later[0], later[0].replace(later[1], str(int(later[1]) + 1))), "another sum": (sums[0], "49 checks, 0 failed\n"),
+            "a line that nobody printed": (saves[0], f"{saves[0]}    ok  nothing was lost\n"), "words cut from a line": (saves[0], saves[0].replace(": wanted and got '0'", "")),
+            "another order": (sums[0], f"{sums[0]}{saves[0]}"), "an older run": (link[1], "evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt"),
+        }.items():
+            with self.subTest(name):
+                self.assertIn(old, SHORT)
+                code, said = check_both({SHORT_FILE: SHORT.replace(old, new, 1)})
+                self.assertEqual((code, parts(said)), (1, [THE_REST]), said)
+                self.assertIn("the raw output at the top", said)
+
+    def test_who_has_which_version_comes_from_the_kill_runs(self):
+        name = "evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt"
+        self.assertIn("|put-away", read(name))
+        code, said = check_both({name: read(name).replace("|put-away", "|main")})
+        self.assertEqual((code, parts(said)), (1, [THE_REST]), said)
+        self.assertIn("other versions in one kill run than in another", said)
+
+    def test_the_part_of_the_tests_is_worked_out(self):
+        """Its two numbers may each be five percent away, and so may this one."""
+        _, said = check_both()
+        self.assertRegex(said, r"(?m)^    ok  2/3  0\.6\d  the part of tests and fakes")
+        for words in ("one third", "three thirds", "most"):
+            with self.subTest(words):
+                code, said = check_both({RESULTS_FILE: replaced("of them, two thirds, tests", f"of them, {words}, tests", LONG)})
+                self.assertEqual((code, parts(said)), (1, ["Written by AI agents"]), said)
+
+    def test_what_it_says_of_the_kills_comes_from_all_stored_runs(self):
+        """The first screen says it in place of a row of the short table, so it has to turn red whenever that row did."""
+        older = "evidence/kill-switch/results/kill-switch-2026-12-25-043751"
+        other_people = {f"{name}.txt": read(f"{name}.txt").replace("\npupil-6|main", "") for name in (older, older.replace("043751", "051828"), IN_THE_PAUSE)}
+        its_commit = re.search(r"(?m)^commit: .*", read(f"{older}.txt"))[0]
+        for name, change, about in (
+            ("one more run", {f"{older[:-6]}060000{end}": read(f"{older}{end}") for end in (".txt", "-saves.txt")}, "  4  stored runs in which the real server was killed"),
+            ("a run less", {f"{older}.txt": None, f"{older}-saves.txt": None}, "  2  stored runs in which the real server was killed"),
+            ("a run that did not pass", once(f"{older}.txt", "\nended with: 0\n", "\nended with: 1\n"), "did not pass"),
+            ("an answered save that is missing", once(f"{IN_THE_PAUSE}.txt", "    ok  after going back: each of", "FAILED  after going back: each of"), "has 48 and 1"),
+            ("a save less in the newest run", a_save_less_at_the_end(IN_THE_PAUSE), "the raw output at the top"),
+            ("nine people", other_people, "  9  people in the stored list"),
+            ("a person less who saves", {f"{IN_THE_PAUSE}-saves.txt": read(f"{IN_THE_PAUSE}-saves.txt").replace(" save-pupil-6-", " save-pupil-5-")}, "  5  people who sent a save"),
+            ("another release", once(f"{older}.txt", "after going forward: the release, the gate and the columns: wanted and got 'release-2 ", "after going forward: the release, the gate and the columns: wanted and got 'release-1 "), "did not have the releases of"),
+            ("a commit that nobody has", once(f"{older}.txt", its_commit, f"commit:   {'0' * 40}"), "git show"),
+        ):
+            with self.subTest(name):
+                code, said = check_both(change)
+                self.assertEqual(code, 1, said)
+                self.assertIn(about, "\n".join(line[0] for line in red(said, THE_REST)), said)
+
+    def test_who_came_along_comes_from_the_ledgers_of_the_kills(self):
+        newest, last = f"{IN_THE_PAUSE}-killed-after.ledger", "WHERE state = 'switching'"
+        for name, command, about in (
+            ("one more came along", f"""UPDATE updates SET rest = json_set(rest, '$.versions.put-away.tries.last', json('{{"built": {{"how": "carried_over"}}}}')) {last}""", "  1/2  versions that git alone carried over"),
+            ("an old version isn't safe", f"UPDATE updates SET rest = json_set(rest, '$.versions.put-away.old_version.safety', 'not_safe') {last}", "  2/3  versions that didn't come along"),
+            ("a version less", f"UPDATE updates SET rest = json_remove(rest, '$.versions.put-away') {last}", "  3/4  versions in the update"),
+            ("an AI wrote one", f"UPDATE updates SET rest = json_set(rest, '$.versions.handed-in.tries.last.built.how', 'written') {last}", "an AI wrote (written)"),
+            ("no update was under way", f"UPDATE updates SET state = 'stopped' {last}", "an update that was switching"),
+        ):
+            with self.subTest(name):
+                code, said = check_both(in_a_ledger(newest, command))
+                self.assertEqual((code, parts(said)), (1, [THE_REST]), said)
+                self.assertIn(about, "\n".join(line[0] for line in red(said, THE_REST)), said)
+
+    def test_the_other_new_sentences_come_from_the_raw_files(self):
+        release, step = "releases/release-2/release.json", "crates/updates/src/compare/step.rs"
+        merged = "evidence/first-test-2/run/wish-08/move/result.json"
+        a_wish = "evidence/first-test-2/run/wish-01/build-1/change.txt"
+        two_fields = with_json(release, lambda its: its["operation_renames"][0]["renamed_fields"].update(id="number"))
+        for name, change, about in (
+            ("a merge more had a conflict", with_json(merged, lambda its: its.update(conflicts=["public/app.css"])), "  3  wishes that git merged without a conflict"),
+            ("two renamed fields", two_fields, "  2  renamed fields"),
+            ("no field was renamed", with_json(release, lambda its: its["operation_renames"][0].pop("renamed_fields")), "reads none of the fields"),
+            ("one of the three reads another field", {a_wish: read(a_wish).replace("['deadline']", "['title']")}, "reads none of the fields"),
+            ("a sixth world", once(step, "five: [&RecordedStep; 5]", "five: [&RecordedStep; 6]"), "  6  set, the worlds"),
+            ("a fault less was noticed", with_json(faults(), forget("F01")), "  18  faults that some test notices"),
+            ("the rule finds one less", with_json(faults(), forget("F13")), "  1  faults that no test noticed in"),
+            ("a faulty version is not stopped", with_json(faults(), now_says("F14", "asks")), "  17  faulty versions that at least one test stops"),
+        ):
+            with self.subTest(name):
+                code, said = check_both(change)
+                self.assertEqual(code, 1, said)
+                self.assertIn(about, "\n".join(line[0] for line in red(said, THE_REST)), said)
+
+    def test_one_line_for_each_thing_to_do_is_counted_in_the_plan(self):
+        code, said = check_both(once("evidence/plans/wishes.md", "**Done when**\n\n- ", "**Done when**\n\n- One thing more.\n- "))
+        self.assertEqual((code, parts(said)), (1, [f"{SHORT_FILE}: Ten wishes through our own builder"]), said)
+        self.assertIn("  40/41  lines judged for each line", said)
+
     def test_a_sentence_that_is_gone_is_red(self):
-        for old, new in (("three of the four wishes came along", "most of the wishes came along"), ("Two attacks still work: two", "Attacks still work: two"),
+        for old, new in (("git merged 4 of our 10 wishes into", "git merged some of our wishes into"), ("of the newest of [three runs]", "of the newest of [our runs]"),
+                         ("the kill runs all had the same four wishes", "the kill runs all had the same wishes"), ("two only by a rule", "some only by a rule"),
+                         ("In three runs we killed our server", "In our runs we killed our server"), ("still there, exactly once", "still there"), ("all by one renamed field", "all by a renamed field"), ("only one of the four versions]", "only some of the versions]"), ("While six of the ten (test programs) save", "While some of them (test programs) save"),
+                         ("three of the four wishes came along", "most of the wishes came along"), ("Two attacks still work: two", "Attacks still work: two"),
                          ("one page was an error page", "there was an error page"), ("were stopped by mistake when we tested", "were stopped when we tested"),
                          ("That ran once, with the machines", "That ran, with the machines"), ("3 were stopped or not tried", "Some were stopped or not tried")):
             with self.subTest(new):

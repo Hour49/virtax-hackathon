@@ -109,16 +109,16 @@
       // "Data comes through one door: only what Mira may see."
       tl.to("#wi-door", { opacity: 1, duration: 0.25 }, S.w7.at + 0.6);
       tl.to("#wi-way", { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut" }, S.w7.at + 0.8);
-      // Two seconds without a word: the machine asks for another person's data, and is refused.
-      const REACH = S.w7.end + 0.35;
+      // It begins under the last words about the door, and stands a moment without a word: the machine asks for another person's data, and is refused.
+      const REACH = S.w7.end - 0.6;
       tl.to("#wi-reach", { opacity: 1, duration: 0.15 }, REACH);
-      tl.to("#wi-reach-way", { strokeDashoffset: 0, duration: 0.35, ease: "power2.in" }, REACH);
-      tl.fromTo("#wi-reach-cross", { opacity: 0, scale: 2.2, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, REACH + 0.35);
-      tl.fromTo("#wi-reach-1, #wi-reach-2", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.35 }, REACH + 0.45);
+      tl.to("#wi-reach-way", { strokeDashoffset: 0, duration: 0.3, ease: "power2.in" }, REACH);
+      tl.fromTo("#wi-reach-cross", { opacity: 0, scale: 2.2, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, REACH + 0.3);
+      tl.fromTo("#wi-reach-1, #wi-reach-2", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.2 }, REACH + 0.4);
       // Try and Keep: the diagram draws her way itself, and the film's signs step back.
-      tl.to("#wi-reach, #wi-door", { opacity: 0, duration: 0.3 }, S.w8.at);
-      tl.to("#wi-walls", { opacity: 0.5, duration: 0.3 }, S.w8.at);
-      step(4, S.w8.at + 0.3, 1.6);
+      tl.to("#wi-reach, #wi-door", { opacity: 0, duration: 0.3 }, S.w8.at + 0.25);
+      tl.to("#wi-walls", { opacity: 0.5, duration: 0.3 }, S.w8.at + 0.25);
+      step(4, S.w8.at + 0.55, 1.6);
       step(5, S.w10.at, 1.6);
       tl.set({}, {}, WT.length("wish"));
       window.__timelines["wish"] = tl;

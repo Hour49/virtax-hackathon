@@ -12,4 +12,4 @@ Three answers changed what we built:
 
 The numbers for each are in [live](live/README.md), with what may be said about them and what not.
 
-**Next:** [what the product does with it](../README.md#what-virtax-does-here).
+**Next:** [what the product does with it](../docs/RESULTS.md#what-virtax-does-here).

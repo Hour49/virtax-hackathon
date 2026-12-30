@@ -221,14 +221,18 @@ def in_each_look(when, what, change):
 
 
 def in_the_shared_ledger(*commands):
-    """The ledger of the shared run after these commands."""
+    return in_a_ledger(f"{SHARED}/live.ledger", *commands)
+
+
+def in_a_ledger(name, *commands):
+    """This stored ledger after these commands."""
     base = sqlite3.connect(":memory:")
-    base.deserialize((ROOT / f"{SHARED}/live.ledger").read_bytes())
+    base.deserialize((ROOT / name).read_bytes())
     for command in commands:
         if base.execute(command).rowcount < 1:
             raise AssertionError(f"{command} changes nothing: change this test")
     base.commit()
-    return {f"{SHARED}/live.ledger": base.serialize()}
+    return {name: base.serialize()}
 
 
 # The parts that turn red, one change in the raw files, and what the red lines are about.
