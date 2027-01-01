@@ -1,5 +1,5 @@
 import { OKAY_IS_IN } from './phases'
-/** The button and the popup of the app, with the words and the look of vx-widget's (apps/control). Whoever changes them there changes them here. */
+/** The button and the popup of the app, with the words and the look of the real one (apps/control). Whoever changes them there changes them here. */
 export type Widget = 'shut' | 'write' | 'point' | 'note' | 'okay' | 'building' | 'building-shut' | 'ready' | 'ready-shut' | 'trying' | 'removed'
 const icon = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 const WAND = icon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3'), PIN = icon('M5 3l14 8-6 2-3 6z'), X = icon('M5 5l14 14M19 5L5 19')

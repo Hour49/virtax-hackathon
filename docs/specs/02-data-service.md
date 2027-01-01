@@ -146,7 +146,7 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 ## Long lists
 
-Nobody can delete a message. If a list that is too long were refused, one hostile version could make the teacher's list unreadable for good (#111). So a list of messages or assignments always has an answer, and nobody can fill the list of somebody else quickly. All numbers are starting values.
+Nobody can delete a message. If a list that is too long were refused, one hostile version could make the teacher's list unreadable for good. So a list of messages or assignments always has an answer, and nobody can fill the list of somebody else quickly. All numbers are starting values.
 
 1. **Size is counted on the stored text that a person typed,** in bytes of UTF-8: the text of a message, or the title and the instructions of an assignment. It is not counted on the JSON, so every contract cuts a list at the same item.
 2. **A list of messages or assignments has the newest items within 1,000 items and 400 KiB.** It starts with the newest and ends before the first item that doesn't fit; an older and shorter one behind it stays out. "Newest" goes by `created_at` or `sent_at` and then by `id`, which we set. It never goes by a deadline, because its author chooses that. The list is then sorted as always.

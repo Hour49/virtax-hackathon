@@ -2,7 +2,7 @@
 
 **These tests were written before the code, and this text is from that day.** The code is there now. Where the text says "not built", it means that day.
 
-Source of expectations: issue [#24](https://github.com/Hour49/virtax-hackathon/issues/24),
+Source of expectations: work package W1-5 ([WORK_PACKAGES.md](../../../docs/WORK_PACKAGES.md)),
 `docs/specs/02-data-service.md`, `contracts/pass/README.md`, and the uniform
 refusal in `contracts/class-app-v1/README.md`. The examples in
 `contracts/pass/examples/` are read from their original files at runtime.
@@ -14,7 +14,7 @@ trusted initial router records so setup does not depend on unimplemented signing
 or registration. `open` and `end` are the runtime registration/revocation API.
 Only the router may construct those records; a fresh process starts with none.
 
-## Issue #24: every “Done when” line
+## W1-5: every “Done when” line
 
 | Done when | Tests / evidence | Still unproved |
 |---|---|---|
@@ -124,5 +124,5 @@ The page, its pass, its form and its four places have the same rules for both co
 - End-to-end hostile guest, browser/network isolation, and defence switch-off
   runs: W2-1/W2-2. No live call, evidence-plan read or paid call was made.
 
-The report lists interface assumptions for the implementation agent and the
-orchestrator. Core, testkit, contracts and docs have not been edited.
+The report lists interface assumptions for whoever builds the
+crate. Core, testkit, contracts and docs have not been edited.

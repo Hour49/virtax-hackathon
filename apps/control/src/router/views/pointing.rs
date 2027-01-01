@@ -289,7 +289,7 @@ mod tests {
     use super::{Copied, place};
     use yours_pages::point::point;
 
-    /// A version that sends files of 5 MiB would fill our memory with what nobody ever sees. (Found by vx-read.)
+    /// A version that sends files of 5 MiB would fill our memory with what nobody ever sees. (Found in review.)
     #[test]
     fn a_style_that_no_copy_has_in_it_is_not_kept() {
         let page = point(b"<h1>Assignments</h1>", &["Assignments"])

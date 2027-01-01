@@ -2,6 +2,9 @@
 
 How many agents, from several people, work at the same time without waiting for each other or breaking each other's work. [ROADMAP.md](ROADMAP.md) has the dates and gates. Every package is one GitHub issue.
 
+**This was our plan.** We keep it because the numbers of its packages (W0-1 to W3-10) also stand in our code and our tests. What works today is in the
+[README](../README.md), and what doesn't is in [KNOWN.md](KNOWN.md).
+
 ## Rules that make it work
 
 1. **One package, one agent, one branch, one worktree.** The agent changes only the paths its package owns.
@@ -9,7 +12,7 @@ How many agents, from several people, work at the same time without waiting for 
 3. **A package starts when everything under "Needs" is merged,** not when a whole wave is finished.
 4. **Contracts first.** W0-1 to W0-4 merge the crates, types, ports, formats and fakes. After that, most packages need only those.
 5. **A contract change is its own small PR,** made by the integrator and announced in the issues that use it.
-6. **Shared files belong to the integrator:** every `Cargo.toml` and `Cargo.lock`, every `lib.rs` and `mod.rs`, `crates/core`, `apps/control/src/wiring.rs`, CI, `docs/HANDOFF.md`. W0-1 creates all crates and modules as empty files, so that builders rarely need to touch these. Others write what they need in their PR.
+6. **Shared files belong to the integrator:** every `Cargo.toml` and `Cargo.lock`, every `lib.rs` and `mod.rs`, `crates/core`, `apps/control/src/wiring.rs`, CI. W0-1 creates all crates and modules as empty files, so that builders rarely need to touch these. Others write what they need in their PR.
 7. **Everything is built on fakes first.** Only packages marked **live** need virtax.
 
 ## Roles
@@ -86,10 +89,10 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W2-13** | Comparing real pages: A against A2, then all four **(live)** | `evidence/compare/` | W0-10, W1-8, W1-10, W2-1 | M |
 | **W2-14** | The whole update, offline: **golden path 2** | `crates/updates/src/run/`, `apps/control/tests/golden_2/` | W1-10, W1-11, W2-5, W2-6, W2-7, W2-8 | M |
 | **W2-11** | The whole update on virtax, one version failing on purpose: **golden path 2 (live)** | `evidence/golden-2/` | W2-1, W2-12, W2-13, W2-14 | M |
-| **W2-15** | Real sides for the tests of an update: old version mixed with the new app, records of real people, releases (#108) | `crates/updates/src/old_version/`, `crates/updates/src/records/`, `apps/control/src/wiring/releases.rs` | W2-12, W2-14 | M |
-| **W2-16** | One person's saves must not make somebody else's list unreadable (#111, found by W2-2) | `crates/adapters/postgres/src/v1/`, the same rules in `crates/testkit/` | W2-8 | S |
-| **W2-17** | The owner starts an update, and it goes on by itself (#117) | `apps/control/src/updates/`, the owner's page in `apps/control/src/manage/` | W2-14, W2-15, W1-12 | M |
-| **W2-18** | Owner's checks and `release.json` for both releases of the class app (#124) | `releases/` | W2-15 | S |
+| **W2-15** | Real sides for the tests of an update: old version mixed with the new app, records of real people, releases | `crates/updates/src/old_version/`, `crates/updates/src/records/`, `apps/control/src/wiring/releases.rs` | W2-12, W2-14 | M |
+| **W2-16** | One person's saves must not make somebody else's list unreadable (found by W2-2) | `crates/adapters/postgres/src/v1/`, the same rules in `crates/testkit/` | W2-8 | S |
+| **W2-17** | The owner starts an update, and it goes on by itself | `apps/control/src/updates/`, the owner's page in `apps/control/src/manage/` | W2-14, W2-15, W1-12 | M |
+| **W2-18** | Owner's checks and `release.json` for both releases of the class app | `releases/` | W2-15 | S |
 
 ## Wave 3: sharing and proof
 

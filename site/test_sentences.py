@@ -29,6 +29,17 @@ def ok(words):
 
 
 SENTENCES = {
+    # The page of the film. Another AI agent read its words with the film; here they are held against the results.
+    "Wishtree in three minutes: what a person sees, and what runs behind it.": [("site/film.json", r'"seconds": 17\d\.')],
+    "Wishtree: apps that become yours": [("README.md", r"Wishtree: apps that become yours")],
+    "Wishtree is our entry for the virtax holiday hackathon. A person asks for a change to an app in plain words, an AI writes their own version of it, and each version runs in a virtual machine of its own on virtax. When the app itself gets a new release, every version meets it on forks of a snapshot of the running database, and nobody is switched to a version that failed its tests.": [("README.md", r"^For the hackathon of \[virtax\]"), ("docs/RESULTS.md", r"of the running database with its memory\. A \*fork\* is a new machine that goes on from there"), ("docs/RESULTS.md", r"Each person gets the new version, the old one if it \[passes our checks on a copy\]\([^)]*\) with the new data, or the normal app")],
+    "It opens with a drawing of the idea. Then Mira, a teacher, makes one wish in the panel beside the app, on virtax with the real AI, on 28 December 2026. A test program types and clicks. The film shows three pieces of that take and leaves out 72 seconds of waiting. On that day the AI’s check of the wish ran in three runs on virtax, and one of them is this take.": [(FILMED_2, ok("the AI was asked for the okay, and an answer has a cost")), (FILMED, ok("the AI was asked for the okay, and an answer has a cost")), (OKAY_RUN, ok("the AI was asked for the okay, and an answer has a cost")), ("demo/film/README.md", r"A test program types and clicks"), ("demo/film/README.md", r"The film shows three pieces of that take"), ("demo/film/README.md", r"leaves out 72 s of waiting"), ("demo/film/film.json", r"film-2026-12-28-203254\.mp4, three pieces")],
+    "Then the app gets an update. That is a replay of a stored run of 25 December. Mira’s version in it was built before, outside of our server, from the same sentence. The wish moves to the new app and breaks a page there, and its own test catches that. The AI writes it again, and the owner of the app, also a test program, says yes. We had chosen the wish and knew from earlier tests how it would end.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), ("site/src/phases.ts", r"from a stored update run of 25 December, and that version was built before it, outside of our server"), (STEPS, r'"owner":\{"by":"teacher-2","is_fine":true'), ("docs/RESULTS.md", r"\*\*We knew before how each of the four wishes in our update runs would end\.\*\*")],
+    "The switch and the kill are recordings of two other runs of 25 December. Everybody is switched at one moment, and one parent keeps the old version. Then we kill our own server in the middle of an update. Our script chose the moment and started the server again, and each save that was answered is there once. Another app comes for a moment: its picture is from containers. On virtax one wish went through there, at the second try. At the end, what goes against us: six of ten wishes survived our first update test, and we wanted nine. The comparison stopped seven of twenty harmless changes by mistake. Two attacks still work.": [("demo/film/compositions/switch.html", r"recorded, enlarged for the four windows · the filmed update, another run of 25 December 2026"), ("demo/film/compositions/kill.html", r"recorded · one piece of 15 seconds, nothing added, enlarged at first · run kill-switch-2026-12-25-051828"), ("demo/film/film.json", r"One parent keeps the old version"), ("evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt", ok("after going forward: each of 75 answered saves is there once")), ("demo/film/film.json", r"Our script chose the moment and started the server again\."), ("demo/film/film.json", r"Each save that was answered is there once\."), ("demo/film/compositions/package.html", r"recorded page, enlarged, in containers with a fake virtax · Tidewater, our second app.* on virtax one wish went through, at the second try"), ("docs/KNOWN.md", r"with the second app twice, and the first of these failed"), ("evidence/first-test-2/RESULT.md", r"6 of 10 wishes survived the update"), ("evidence/first-test-2/RESULT.md", r"The target was 9 of 10, so we missed it"), ("docs/KNOWN.md", r"the comparison stops 7 of 20 harmless changes by mistake"), ("docs/RESULTS.md", r"\[Two attacks still work\]")],
+    "The film shows each moment twice: what a person sees, and what runs behind it. Every shot says on the screen whether it is a recording, a replay of a stored run, or a drawing. The people in the recordings are test programs. Nobody else has used the app.": [("README.md", r"Only our scripts have used it, on one Linux PC"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet")],
+    "The voice is an AI voice (Kokoro, “af_heart”), made on our own computer. AI agents wrote the code, the film and this text.": [("README.md", r"^## Written by AI agents")],
+    "The subtitles are part of the picture. The player also has them as text, switched off at first.": [("site/public/film/wishtree-film.en.vtt", r"The film's subtitles are its spoken words \(an AI voice\)")],
+    "Code and raw results, failed runs too. Built on virtax 0.1.19.": [("docs/RESULTS.md", r"In our 0\.1\.19")],
     # The wish (golden path 1)
     "Everybody has the same school app. Iona, a parent, wants one thing more from it.": [(SAID, ok("everybody is on the main app, and nobody tries anything: wanted and got '0'"))],
     "One virtual machine runs the app for everybody. Another one keeps the data.": [(SAID, r"^ +machines, disks, networks, points: 2 2 2 2$")],
@@ -202,7 +213,7 @@ SENTENCES = {
     "Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python, git and the whole history.": [("docs/RESULTS.md", r"`evidence/check-readme` needs only Python `3\.10\+`, git and the whole history")],
     "This plants one fault and one harmless change, and you see what our tests notice. It needs Linux, Rust, gcc, Docker, uv and jq.": [("docs/RESULTS.md", r"`evidence/faults/run\.sh F01 H03` puts \[one fault and one harmless change\].*Linux, with Rust, gcc, Docker, uv and jq")],
     "Or try to get a mistake past us, in your browser": [("evidence/past-us/index.html", "Try to get a mistake past us")],
-    "Make a wish on your own computer. You need Linux, Docker, Rust and a C compiler, and no key. The code is public on 2 January.": [("site/README.md", r"The repository is public from 2 January"), ("README.md", r"without virtax or an AI key, on Linux with Docker, Rust and gcc")],
+    "Make a wish on your own computer. You need Linux, Docker, Rust and a C compiler, and no key.": [("README.md", r"without virtax or an AI key, on Linux with Docker, Rust and gcc")],
     "Containers stand in for virtax, and an AI’s stored answers to three wishes for the AI.": [("README.md", r"plays an AI's answers to \[three wishes\]")],
     "The code and the README": [("README.md", r"\S")],
 }
@@ -228,7 +239,7 @@ def on_the_page():
     text = phases_ts()
     phases = re.findall(r"\b(?:says|what|why|fails|title|text): '([^']+)'", text)
     found += [*phases, *re.findall(r"export const NOTHING_LEFT = '([^']+)'", text), *re.findall(r"export const (?:MADE|FROM|SHARED_MADE|SHARED_FROM) = '([^']+)'", text)]
-    text = (HERE / "index.html").read_text(encoding="utf-8")
+    text = "".join((HERE / page).read_text(encoding="utf-8") for page in ("index.html", "film/index.html"))
     plain = [re.sub(r"<[^>]+>", "", inside).strip() for inside in re.findall(r"<(?:p|h1)\b[^>]*>(.*?)</(?:p|h1)>", text, re.S)]
     found += re.findall(r'<details class="more"><summary>(.*?)</summary>', text)
     found += [*re.findall(r'<meta name="description" content="([^"]+)"', text), *(words for words in plain if words and words not in ("BeforeNextThe raw output", "The codeThe raw outputBack out"))]
@@ -275,6 +286,10 @@ class Links(unittest.TestCase):
         files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom + phases_ts()), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt", *re.findall(r"/blob/main/([^\"#]+)", (HERE / "index.html").read_text(encoding="utf-8"))}
         self.assertGreater(len(files), 10)
         self.assertEqual([file for file in files if not (ROOT / file).is_file()], [])
+
+    def test_no_page_says_any_more_that_the_code_will_be_public(self):
+        for page in ("index.html", "404.html", "film/index.html"):
+            self.assertNotRegex((HERE / page).read_text(encoding="utf-8"), r"public (on|from)|2 January", page)
 
     def test_the_repository_is_ours(self):
         text = "".join(path.read_text(encoding="utf-8") for path in (HERE / "index.html", HERE / "src/main.ts", HERE / "src/below.ts", HERE / "src/how.ts"))

@@ -7,7 +7,7 @@ Comments in `break-it-take.sh` ("row 2:02") and `switch-take.sh` ("row 0:00") na
 the scripts stay byte for byte, because the `.txt` beside each take records its script's sha256.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
-Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
+Two readers then found twelve mistakes in these copies, and they are repaired. A thirteenth showed in the
 first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
 process number for its windows, for `shut` and for the end of the script. The three test files ran on stand-ins
 (9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have run once with
@@ -203,7 +203,7 @@ the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`
 out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
 script is killed before the film; they begin only when the film's file is there; without the page nothing starts; the
 press and each turn have their own moments; the notes name the script and the page; only the script's own shell takes
-the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-read). The one about the script's own
+the stage down; and a second ctrl+c does not end the clean-up in its middle (found in review). The one about the script's own
 shell was found by the tests: a shell that bash has just forked still has the script's
 traps for a moment, and one that was ended in that moment took the stage down a second time.
 

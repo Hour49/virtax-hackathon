@@ -64,7 +64,7 @@ checks failed at a label, and nobody judged them there. With the new label in th
   wishes, the prompts and this page, had seen nothing of the update. We only knew from spec 05 that it changes the data format and may rename a
   data operation. The agent that directs us had read the plan for it (spec 07) and an early comment that named one page, and told us nothing.
 - **Who made the update:** one Codex agent. The agent that directs it and wrote its tasks checked its session logs, not only the tasks, just before
-  the last commit (comment 8014184297 on #19). Its worktree had no `evidence/` folder, no specs and no `contracts/check`, `failure`, `journey` or
+  the last commit. Its worktree had no `evidence/` folder, no specs and no `contracts/check`, `failure`, `journey` or
   `seed`. In all its sessions there, no command, output or message names `evidence/plans`, `faults.md` or `wishes.md`. **It was not locked out,
   though:** the whole repo was elsewhere on the same disk. It just never opened it. The directing agent had read our list of
   [planted faults](../plans/faults.md), which tells what each wish is about, but not the wishes. We don't know if that was before it wrote the

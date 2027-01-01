@@ -209,7 +209,7 @@ class Filmed(unittest.TestCase):
                 self.assertIn("FAILED  the owner has said yes on their page", run.said)
 
     def test_between_the_two_answers_the_update_asks_nobody_and_that_is_not_the_end_of_the_questions(self):
-        # vx-read's first must on #339: after the first yes it works for a moment, and then it asks the rest again.
+        # The first must of the review of #339: after the first yes it works for a moment, and then it asks the rest again.
         rest = "Migrated asks-the-owner put-away"
 
         def one_after_the_other(run):
@@ -312,7 +312,7 @@ class Around(unittest.TestCase):
         self.assertEqual(run.code, 0, "the other checks still run")
 
     def test_a_take_that_was_given_up_is_red_also_if_it_says_later_that_its_film_is_complete(self):
-        # vx-access's must on #452: what the pointer did after that was checked by nobody.
+        # The must of a review of #452: what the pointer did after that was checked by nobody.
         def comes_too_late(run):
             run.waits_for("lost")
             run.tells("filmed", "complete")

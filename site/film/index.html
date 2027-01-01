@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The film · Wishtree</title>
+<meta name="description" content="Wishtree in three minutes: what a person sees, and what runs behind it.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="cinema">
+<nav class="bar" aria-label="Page"><a class="name" href="/">Wishtree</a><a href="/">Back to the story</a></nav>
+<main>
+<h1>Wishtree: apps that become yours</h1>
+<video controls playsinline preload="metadata" width="1920" height="1080" poster="/film/wishtree-film-still.jpg" aria-label="The film, {{film-length}}. The picture before it starts: a drawing of a tree, the app that everybody uses. One amber branch is your version, and blue leaves on the tree and on the branch are an update. Beside it: Wishtree, apps that become yours, built on virtax.">
+<source vite-ignore src="{{film}}" type="video/mp4">
+<track vite-ignore kind="subtitles" srclang="en" label="English" src="/film/wishtree-film.en.vtt">
+<a href="{{film}}">The film as a file</a>
+</video>
+<div class="about">
+<div>
+<p>Wishtree is our entry for the virtax holiday hackathon. A person asks for a change to an app in plain words, an AI writes their own version of it, and each version runs in a virtual machine of its own on virtax. When the app itself gets a new release, every version meets it on forks of a snapshot of the running database, and nobody is switched to a version that failed its tests.</p>
+<p>It opens with a drawing of the idea. Then Mira, a teacher, makes one wish in the panel beside the app, on virtax with the real AI, on 28 December 2026. A test program types and clicks. The film shows three pieces of that take and leaves out 72 seconds of waiting. On that day the AI’s check of the wish ran in three runs on virtax, and one of them is this take.</p>
+<p>Then the app gets an update. That is a replay of a stored run of 25 December. Mira’s version in it was built before, outside of our server, from the same sentence. The wish moves to the new app and breaks a page there, and its own test catches that. The AI writes it again, and the owner of the app, also a test program, says yes. We had chosen the wish and knew from earlier tests how it would end.</p>
+</div>
+<div>
+<p>The switch and the kill are recordings of two other runs of 25 December. Everybody is switched at one moment, and one parent keeps the old version. Then we kill our own server in the middle of an update. Our script chose the moment and started the server again, and each save that was answered is there once. Another app comes for a moment: its picture is from containers. On virtax one wish went through there, at the second try. At the end, what goes against us: six of ten wishes survived our first update test, and we wanted nine. The comparison stopped seven of twenty harmless changes by mistake. Two attacks still work.</p>
+<p>The film shows each moment twice: what a person sees, and what runs behind it. Every shot says on the screen whether it is a recording, a replay of a stored run, or a drawing. The people in the recordings are test programs. Nobody else has used the app.</p>
+<p><b>The voice is an AI voice</b> (Kokoro, “af_heart”), made on our own computer. AI agents wrote the code, the film and this text.</p>
+<p class="small">The subtitles are part of the picture. The player also has them as text, switched off at first.</p>
+<p class="small"><a href="https://github.com/Hour49/virtax-hackathon">Code and raw results, failed runs too</a>. Built on virtax 0.1.19.</p>
+</div>
+</div>
+</main>
+</body>
+</html>

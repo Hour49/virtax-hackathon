@@ -35,10 +35,10 @@ awk: cannot open "/tmp/tmp.tYqZoCPOnR/seen" (No such file or directory)
  188567 ms  Copied works
  199691 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
 apps/control/tests/golden-2-live.sh: line 97: wait: pid 3485041 is not a child of this shell
-/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3545794 Killed                  "$program" "$work/live.json" serves "$wishes" "$work/releases" "$work" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
-/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3553588 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
-/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3565173 Killed                  "$program" saves "$PUBLIC" "$work/saves" "$@" 2>> "$work/savers.said"
-/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/in-the-vm.sh: line 145: wait: pid 3474680 is not a child of this shell
+<checkout>/apps/control/tests/live-helpers.sh: line 24: 3545794 Killed                  "$program" "$work/live.json" serves "$wishes" "$work/releases" "$work" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+<checkout>/apps/control/tests/live-helpers.sh: line 24: 3553588 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+<checkout>/apps/control/tests/live-helpers.sh: line 24: 3565173 Killed                  "$program" saves "$PUBLIC" "$work/saves" "$@" 2>> "$work/savers.said"
+<checkout>/apps/control/tests/in-the-vm.sh: line 145: wait: pid 3474680 is not a child of this shell
 cp: cannot stat '/tmp/tmp.tYqZoCPOnR/found': No such file or directory
 all checks passed, everything removed
 

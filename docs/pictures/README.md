@@ -20,11 +20,18 @@ has joined Mira's branch: sharing ran once on virtax, with another person's wish
 (`evidence/shared-branch/README.md`), and the picture says so under its fourth tree. Whose machine asks for whose
 rows in `request.svg` is our choice for the picture.
 
+`film.jpg` is no drawing of this folder. It is one frame of the film, 150.1 s into the cut of 30 December 2026 (174.5 s long),
+made smaller (1280 by 720), and the README shows it as the link to the film. The tree in that frame is a drawing. The window
+beside it shows the app as it was recorded on virtax on 28 December 2026, after an update in the same run, where a test program typed and
+clicked (`evidence/golden-1/results/film-2026-12-28-203254.txt`). The frame's own line says "drawing" and which take is in the window.
+For another cut, the last command below makes the frame again: change the second, and this paragraph.
+
 ```bash
 python3 docs/pictures/draw.py             # draws the three files and banner.svg again
 python3 docs/pictures/draw.py --check     # says which stored file differs, and changes nothing
 python3 docs/pictures/test_draw.py
 node docs/pictures/shapes.mjs --check     # says whether shapes.json is still what the website's two drawings give
+ffmpeg -ss 150.1 -i FILM.mp4 -frames:v 1 -vf scale=1280:720:flags=lanczos -q:v 4 docs/pictures/film.jpg   # the README's frame of the film
 ```
 
 `draw.py` needs only Python. It reads the tree and the diagrams from `shapes.json`, which `shapes.mjs` writes with
@@ -41,7 +48,7 @@ have five steps. The test holds the setting to that list.
 The test says that the stored files are what `draw.py` draws, that the steps in both pictures have the names and
 numbers of the lists in `docs/RESULTS.md`, that what `request.svg` says is in the runs' own files, and that a picture loads
 nothing from outside. Only AI agents have looked at them yet. The one that drew them did it on 28 December 2026 in a
-Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. The orchestrator saw
+Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. Another agent saw
 stills of 800 pixels on both colours, and a reader stills of 800 pixels on the dark one. How GitHub itself shows them was
 not seen: the repository is private.
 

@@ -6,7 +6,7 @@
 
 For each of the two builds and each release: are the product's files the same as those of the contract's Python (`contracts/rules.py`) and,
 on release 2, as those of `git merge`? Does the frozen check pass in two fresh worlds with them, and fail without the wish? Each check
-runs with the test's own stand_in.py and with the product's runner. Nobody is asked. vx-story, 24 December 2026, not part of the product."""
+runs with the test's own stand_in.py and with the product's runner. Nobody is asked. 24 December 2026, not part of the product."""
 import json
 import os
 import sys

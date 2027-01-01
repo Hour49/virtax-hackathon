@@ -33,7 +33,7 @@ One run, 51 checks, 0 failed, 382 s. It is the first stored run of `switch` that
 What this run does not show:
 
 - The unknown saves show that the gate held, not that an answered save survives a kill.
-- We did not see an answer of virtax get lost, so #364's repair is not proven.
+- We did not see an answer of virtax get lost, so the repair for that is not proven.
 
 ## 24 December 2026, 22:33, `copy` (`results/live-copy-2026-12-24-203353.txt`, commit 28955c4): passed
 
@@ -43,7 +43,7 @@ What this run does not show:
 - **The first try of the copy was given up,** because people had waited for too long (5.7 s). The second one took 0.9 s. A save waited for 6.0 s at most. That is what `control` should do on a slow server.
 - **A test world reaches nothing of the live system:** not the live database, not the internet, no name, and with the pass of the live app the doorman refuses it. The script also asks from places that do have a way, so
   "blocked" is not just a question that never got through.
-- **An address that is used again:** with the ID of the machine that is gone nobody is reached, and the new machine at its address was not asked. This is the first run on virtax with the stricter check of #310, which wants virtax's own answer that there is no such machine.
+- **An address that is used again:** with the ID of the machine that is gone nobody is reached, and the new machine at its address was not asked. This is the first run on virtax with the stricter check, which wants virtax's own answer that there is no such machine.
 - Everything of the update is gone at the end.
 
 ## 24 December 2026, 21:04, `switch` (`results/live-switch-2026-12-24-190446.txt`, commit 101a3e7): failed

@@ -13,4 +13,4 @@ Beside the second file: `-pool.txt` has the size of the storage every 10 seconds
 
 Storage is counted in places of 64 MiB, so all these numbers are multiples of 64. They say how much room a fork takes, and not how much is written in it.
 
-The program that measured this is not on this branch. It is `apps/bench/src/machines/run.sh`, called with `sleep small` at commit `73f893a5` (pull request #220) and with `often` at commit `5f44be55` (pull request #414, which builds on #220).
+The program that measured this is not in this repository. It was `apps/bench/src/machines/run.sh`, called with `sleep small` at commit `73f893a5` and with `often` at commit `5f44be55`, in two branches that were never merged.

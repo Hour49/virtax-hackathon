@@ -1,4 +1,4 @@
-# Doorman acceptance contract (W1-4 / #23)
+# Doorman acceptance contract (W1-4)
 
 **These tests were written before the code, and this text is from that day.** The code is there now. Where the text says "not built", it means that day.
 
@@ -10,7 +10,7 @@ already pass. No production proxy, pass verifier or control endpoint is supplied
 
 ## Traceability
 
-Every "Done when" line of issue #23:
+Every "Done when" line of work package W1-4:
 
 | Requirement | Test / level |
 | --- | --- |
