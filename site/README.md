@@ -40,11 +40,17 @@ The Python tests run in CI. `check.mjs` is by hand: it serves the folder with it
 
 It doesn't see words inside the drawing (SVG and canvas), and of the canvas it only knows whether something is drawn under a word. Look at those yourself.
 
-## Before it goes online, and on 2 January
+## Before it goes online
 
-The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so beside "Code" (`<small>` in `index.html`) and under "Run it yourself", because `git clone` fails until then. Take both out on 2 January, and the second one out of `test_sentences.py` too.
+The pages link to the code, so this version of the website goes online only when the repository is public (2 January 2027). Before that every link to it is a 404 and `git clone` fails.
 
-`site/folder.py FOLDER` puts everything together that goes online: the front page, `404.html`, `/end-it/`, `/past-us/`, `/break-it`, the licences of the fonts and one `_headers`. It takes a clean checkout, because the pages name their commit, and it publishes nothing. Walk it with `FOLDER=... node check.mjs` first. The three other pages keep their own builds and tests (`evidence/end-it`, `evidence/past-us`, `evidence/break-it`), and `/end-it/` and `/past-us/` share `evidence/end-it/look.css` with our colours and our font.
+`site/folder.py FOLDER --film FILM.mp4` puts everything together that goes online: the front page, `/film/`, `404.html`, `/end-it/`, `/past-us/`, `/break-it`, the licences of the fonts and one `_headers`. It takes a clean checkout, because the pages name their commit, and it publishes nothing. Walk it with `FOLDER=... node check.mjs` first. The three other pages keep their own builds and tests (`evidence/end-it`, `evidence/past-us`, `evidence/break-it`), and `/end-it/` and `/past-us/` share `evidence/end-it/look.css` with our colours and our font.
+
+## The page of the film
+
+`/film/` (`film/index.html`) needs no script. The film is not in git: `film.json` has its SHA-256 and its seconds, and `folder.py` refuses another file. The address (with the first signs of the SHA-256, so that a new cut never mixes with an old one in a cache), the length on the page and what `check.mjs` expects are made from it. Another cut: change `film.json`, `public/film/wishtree-film.en.vtt` and the still `public/film/wishtree-film-still.jpg`, and read the description and the still's words in `film/index.html` again. The subtitles are in the picture already, so the text track is off at first.
+
+One can only jump in the film if the server answers a part of a file with 206. Cloudflare Pages itself answers 200 ([its documentation](https://developers.cloudflare.com/pages/configuration/serving-pages/)). The cache before our own address answers 206, also at the first request, for the types that it keeps: measured on 28 December 2026 with `.png`, `.webp` and `.js`, and `.mp4` is on [its list](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). So look at the film's own answer after the deploy, and never link to the address at pages.dev.
 
 ## The film and the page
 
