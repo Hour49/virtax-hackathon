@@ -83,11 +83,13 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
   few signs of its own to the diagram, each with its word: a wall round the wish's machine, "no internet", "no
   database", the door with "only what Mira may see", and a red line for a version that asks for another person's
   data. That line ends at the door and says "refused": it never reaches the database.
-- **The phase "Checking your wish"** has run on virtax in three runs, all of 28 December 2026: the run of the first
+- **The phase "Checking your wish"** ran on virtax in three runs on 28 December 2026, the day of the take: the run of
+  the first
   shot's take, where its name stands in the panel while she waits, and two runs before it
   (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`, and `film-2026-12-28-185502.txt`, the earlier take).
-  The wish's line of origin says that. The update, the switch and the kill that the film shows, of 25 December, are
-  from before the check.
+  The wish's line of origin says that. It ran again in each of the ten runs of 30 December 2026
+  (`evidence/ten-wishes/live/`), which the film doesn't show. The update, the switch and the kill that the film
+  shows, of 25 December, are from before the check.
 - **The person on her branch** is a drawing. Sharing ran once on virtax, on 28 December 2026, with another person's
   wish, not with Mira's: one person with the same role joined, each had a virtual machine of their own, and all of
   them were test programs, the owner included, whose page showed the code; nobody judged it. So the drawing has one
