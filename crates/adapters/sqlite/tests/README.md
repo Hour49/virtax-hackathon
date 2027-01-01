@@ -2,7 +2,7 @@
 
 **These tests were written before the code, and this text is from that day.** The code is there now. Where the text says "not built", it means that day.
 
-Tests first for [issue #22](https://github.com/Hour49/virtax-hackathon/issues/22).
+Tests first for work package W1-3 ([WORK_PACKAGES.md](../../../../docs/WORK_PACKAGES.md)).
 The adapter is intentionally unbuilt. No test is ignored or expected to fail.
 
 ## Work and verification
@@ -48,7 +48,7 @@ adapter. Run them separately after building the example:
 cargo test -p yours-adapter-sqlite --test ledger tools_ -- --test-threads=8
 ```
 
-## Issue #22 coverage
+## W1-3: coverage
 
 | Done when (verbatim) | Test / evidence | Level |
 |---|---|---|

@@ -7,7 +7,7 @@ Comments in `break-it-take.sh` ("row 2:02") and `switch-take.sh` ("row 0:00") na
 the scripts stay byte for byte, because the `.txt` beside each take records its script's sha256.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
-Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
+Two readers then found twelve mistakes in these copies, and they are repaired. A thirteenth showed in the
 first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
 process number for its windows, for `shut` and for the end of the script. The three test files ran on stand-ins
 (9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have run once with

@@ -63,7 +63,7 @@ Up to 8 agents build at the same time, next to one **integrator**, who merges, a
 | **G4** | 27 Dec | Does one Pixelfed wish work? **Yes, 24 December:** the bakery wish passes the same check on v0.15.2 and, built again, on v0.16.0-beta1, in containers. On virtax, the same day, in two rounds: the pickup times saved on the old release are there after the real update in a fork, and the check refused the update without the wish. Pixelfed stays in the entry | Class app only |
 | **G5** | 30 Dec | Does golden path 2 work, live? **Yes, 24 December:** run 8, 42 checks, 0 failed | M4 is reduced to one shared version by hand. Everyone helps on M3 |
 
-**G1: yes. G2: yes,** both on 24 December, on virtax 0.1.19 in a nested VM and with a stand-in for the class app. 44 machines began 3,208 calls and 3,202 got an answer, none of them as another machine. One more fork added 22 MiB, one more whole machine 175. 30 forks of 256 MiB ran at once. Details: ticket #17. W1-13 measures again with the real app. **28 December:** not done yet.
+**G1: yes. G2: yes,** both on 24 December, on virtax 0.1.19 in a nested VM and with a stand-in for the class app. 44 machines began 3,208 calls and 3,202 got an answer, none of them as another machine. One more fork added 22 MiB, one more whole machine 175. 30 forks of 256 MiB ran at once. Details: [spikes/live](../spikes/live/README.md). W1-13 measures again with the real app. **28 December:** not done yet.
 
 G2 and G3 use our own thresholds. The team can change them, but **before** the tests run.
 

@@ -42,6 +42,8 @@ if sys.version_info < (3, 10):
 README, RESULTS = "README.md", "docs/RESULTS.md"
 HEADING = "## What ran, and what didn't pass"
 SHORT_HEADING = "## What ran"
+# The place of the long table, as a link in docs/RESULTS.md itself has it.
+TABLE_PLACE = "what-ran-and-what-didnt-pass"
 WORDS = {word: number for number, word in enumerate("one two three four five six seven eight nine ten".split(), 1)} | {"sixty": 60, "twice": 2}
 NUMBER = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b"
 RELEASE = r"\brelease \d+"
@@ -774,8 +776,22 @@ def ten_built(root):
     )
 
 
-def ten_wishes(root, _):
+def lines_for_each_thing(root, judged):
+    """How many lines the judges answered for each thing that has to be done in the wishes that came out."""
+    came_out = [int(folder.name[-2:]) for folder in files(root, TEN_WISHES) if data(folder / "result.json").get("end") == "checked"]
+    things = things_to_do(root)
+    wanted = sum(things[number] for number in came_out)
+    return 1 if int(judged) == wanted else f"{judged}/{wanted}", 'lines judged for each line below "Done when" of the wishes that came out', TEN_PLANS
+
+
+def ten_wishes(root, row):
     ten = ten_built(root)
+    # Until 1 January 2027 the README's own row said "one line for each thing to do". That row left, and its count holds this one:
+    # the lines that the row names have to be as many as the plan has things to do. If the judges have other lines, the row is red below.
+    if re.search(rf"\bof {(judged := ten.right[2][0])} lines right", plain(row)):
+        each, what, plan = lines_for_each_thing(root, judged)
+        if each != 1:
+            raise Wrong(f"{each}  {what}: {plan}")
     return [
         Count("{} wishes through our own builder", [ten.wishes]),
         Count("{} of {} came out", [ten.came_out, ten.wishes]),
@@ -1050,32 +1066,14 @@ def the_short_attacks(root, row, long):
     return the_same_words(of_the_long_row(long, "{} attack scenes"), "{} attack scenes", "{} stopped, and we show by what", "{} still work")
 
 
-def lines_for_each_thing(root, judged):
-    """How many lines the judges answered for each thing that has to be done in the wishes that came out."""
-    came_out = [int(folder.name[-2:]) for folder in files(root, TEN_WISHES) if data(folder / "result.json").get("end") == "checked"]
-    things = things_to_do(root)
-    wanted = sum(things[number] for number in came_out)
-    return 1 if int(judged) == wanted else f"{judged}/{wanted}", 'lines judged for each line below "Done when" of the wishes that came out', TEN_PLANS
-
-
 def ten_short_on_virtax(root, row, long):
+    """How the runs ended. What the judges found, and the earlier round in containers, left the README on 1 January 2027 (the owner): they stand in
+    docs/RESULTS.md, so this row has to link there, and both of its rows have to be countable."""
     its = of_the_long_row(long, "{} wishes on virtax")
-    return [*the_same_words(its, "{} wishes on virtax, {} run each", "Wish {} was not built: it changes only the looks, and our product refuses that"), Count("{} of {} were built, tried and kept", its["{} of {} were built, tried and kept, on {} December"][:2]),
-            Count("Only {} or {} of the {} were right in every line", its["but only {} or {} of the {} wishes were right in every line"]),
-            Count("{} AI judges each found {} of {} lines right, and {} of {} without wish {}", its["{} judges, both fresh AI agents, each found {} of {} lines right, and {} of {} without the lines of wish {}"])]
-
-
-def ten_short_wishes(root, row, long):
-    its = of_the_long_row(long, "{} wishes through our own builder")
-    return [*the_same_words(its, "{} wishes through our own builder", "{} of {} came out"),
-            Count("only {} or {} of the {} were right in every line", its["{} or {} of the {} wishes were right in every line"]),
-            Count("{} AI judges found {} and {} of {} lines right, {} line for each thing to do",
-                  its["{} judges"] + its["found {} and {} of {} lines right"] + [lines_for_each_thing(root, its["found {} and {} of {} lines right"][2][0])])]
-
-
-def the_short_first_test(root, row, long):
-    its = of_the_long_row(long, "The same {} sentences")
-    return [Count("{} of {} wishes survived", its["{} of {} survived"]), *the_same_words(its, "Our target was {}")]
+    of_the_long_row(long, "{} wishes through our own builder")
+    if f"](#{TABLE_PLACE})" not in row:
+        raise Wrong(f"the row does not link to the table of {RESULTS}, which has what the judges found")
+    return [*the_same_words(its, "{} wishes on virtax, {} run each", "Wish {} was not built: it changes only the looks, and our product refuses that"), Count("{} of {} were built, tried and kept", its["{} of {} were built, tried and kept, on {} December"][:2])]
 
 
 SHORT_ROWS = {
@@ -1084,8 +1082,6 @@ SHORT_ROWS = {
     "A hostile version": a_short_hostile_version,
     "{} attack scenes": the_short_attacks,
     "{} wishes on virtax": ten_short_on_virtax,
-    "{} wishes through our own builder": ten_short_wishes,
-    "Our first update test": the_short_first_test,
 }
 
 
@@ -1428,12 +1424,12 @@ def the_update_in_short(root):
     runs = updates(root)
     says_once_that_it_passed(runs, re.sub(r"\bin the [\w-]+ passes\b", "", line))
     moved, wishes = same(len(moved_of(run)[1]) for run in runs.passed), always_the_same(root, runs.passed, runs.since)
-    after = [runs.did_not_pass("after", "after the last that passed")]
+    not_passed = [runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.did_not_pass("earlier", "before the first that passed"),
+                  runs.did_not_pass("after", "after the last that passed")]
     return [
         Count("in the {} passes {} of the {} wishes came along", [runs.that_passed(), (moved, "wishes whose new version runs at the end, in each run that passed", GOLDEN_2), wishes]),
-        Count("{} runs between the passes, {} before them" + (" and {} after them did not pass" if runs.after else " did not pass"), [
-            runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.did_not_pass("earlier", "before the first that passed"), *(after if runs.after else []),
-        ]),
+        # How many did not pass left the README on 1 January 2027 (the owner): docs/RESULTS.md counts them, and the README has to say that there are some.
+        *([Count("Other update runs did not pass", [])] if any(count[0] for count in not_passed) else []),
     ]
 
 
@@ -1555,10 +1551,16 @@ def the_faults_in_short(root):
     noticed, faults = its["{} of {} faults noticed"]
     return [Count("Planted faults: of {} in versions of the school app, in containers, {} were noticed, {} only by a rule made afterwards, and {} stopped", [
         faults, noticed, *its["{} of them by a rule"], its["only {} of {} faulty versions are stopped"][0],
-    ]), Count("{} of {} harmless changes were stopped by mistake when we tested our comparison, and a person is asked about {} more", [
-        (sum(row["with"].startswith("stops") for row in rows), "harmless changes that the comparison stops", FAULTS), (len(rows), "harmless changes", FAULTS),
-        (sum(row["with"] == "asks" for row in rows), "harmless changes about which the comparison asks a person", FAULTS),
-    ])]
+    # How many harmless changes are stopped left the README on 1 January 2027 (the owner): docs/RESULTS.md counts them, and the README has to say that there are some.
+    ]), *([Count("Our comparison still stops some harmless changes", [])] if any(row["with"].startswith("stops") for row in rows) else [])]
+
+
+def the_ten_at_the_top(root):
+    """The ten wishes on virtax at the top of the README: how the runs ended, and no more. What the judges found stands in docs/RESULTS.md,
+    so the README has to keep the sentence that says so."""
+    ten = ten_live(root)
+    return [Count("On virtax, an AI got {} wishes, {} run each: {} of {} were built, tried and kept", [ten.wishes, ten.each, ten.kept, ten.wishes]),
+            Count("A wish that was kept isn't always right in every detail", [])]
 
 
 def the_sleeps_in_short(root):
@@ -1566,7 +1568,7 @@ def the_sleeps_in_short(root):
     return [Count("That ran {}, with the machines of {} people", [home["runs"], home["people"]])]
 
 
-SHORT_OUTSIDE = (the_kill_at_the_top, the_merges_in_short, the_update_in_short, the_last_failure, the_attacks_in_short, the_faults_in_short, the_sleeps_in_short)
+SHORT_OUTSIDE = (the_kill_at_the_top, the_ten_at_the_top, the_merges_in_short, the_update_in_short, the_last_failure, the_attacks_in_short, the_faults_in_short, the_sleeps_in_short)
 
 
 def the_pages_memory(root):

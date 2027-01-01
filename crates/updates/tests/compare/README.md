@@ -206,7 +206,7 @@ rarely.
 ## The planted faults
 
 `evidence.rs` has a small recording for each line of [faults.md](../../../../evidence/plans/faults.md), written by hand.
-How many a real update shows is measured later (#53).
+How many a real update shows is measured later.
 
 | Verdict | Planted faults | Harmless changes |
 |---|---|---|

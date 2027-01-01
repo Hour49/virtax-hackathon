@@ -4,11 +4,17 @@
 
 **In three runs we killed our server in the middle of an update. Each save that it had confirmed was still there, exactly once.**
 
-[Website](https://wishtree.bogdantruta.com/) · [Results](docs/RESULTS.md) · [How it is built](docs/ARCHITECTURE.md) · [What doesn't work](#what-doesnt-work)
+**On virtax, an AI got ten wishes, one run each: [9 of 10 were built, tried and kept](evidence/ten-wishes/live/TABLE.md), by test programs.**
+
+[Video](https://youtu.be/PFHHIlKzfb0) · [Website](https://wishtree.bogdantruta.com/) · [Results](docs/RESULTS.md) · [How it is built](docs/ARCHITECTURE.md) · [What doesn't work](#what-doesnt-work)
 
 ![Mira types a wish in the panel beside the app, reads We are on it, tries the change, presses Keep it, and opens the new page Missed two deadlines in a row](docs/pictures/wish.gif)
 
 *Recorded on virtax on 28 December 2026 ([the run](evidence/golden-1/README.md#the-second-film-run-of-28-december)). A test program types and clicks. Waiting is left out, and the view moves closer.*
+
+[![The three-minute film, AI voice](docs/pictures/film.jpg)](https://youtu.be/PFHHIlKzfb0)
+
+*One frame of the film, which has an AI voice. The tree is a drawing, and the window shows Mira's app as it was recorded on virtax.*
 
 One app has ten people, four of them with a version of their own that an AI wrote. While six of the ten (test programs) save, an update moves all ten at one moment, or nobody. Our script killed our server, `control`, in the middle of it:
 
@@ -27,9 +33,6 @@ One app has ten people, four of them with a version of their own that an AI wrot
 **What a plain merge can do:** in containers, git merged 4 of our 10 wishes into a new release without a conflict, and [3 of these 4](evidence/first-test-2/RESULT.md) broke a page, all by one renamed field.
 
 **The price:** the kill runs all had the same four wishes and release, our script chose the moments and helped the kills to hit. No AI wrote during them, so [only one of the four versions](evidence/kill-switch/README.md) came along and the other three people kept their old one. [Updates still fail sometimes](#what-doesnt-work).
-
-<!-- MISSING: [![...](STILL)](LINK) -->
-*Missing: the video.*
 
 For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
@@ -73,11 +76,9 @@ Test programs played the people in all of these.
 | **An update** with a real AI | virtax | [Passed six times](evidence/golden-2/README.md), always with the same four wishes and release. Other runs did not pass, see below |
 | **A hostile version** asks for another person's data in six ways | virtax | [It gets nothing](evidence/golden-3/README.md), in each of three runs |
 | **31 attack scenes** | virtax, and without it | [26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). [Two still work](evidence/attacks/README.md) |
-| **Ten wishes on virtax,** one run each, with a real AI | virtax, the school app | [9 of 10 were built, tried and kept](evidence/ten-wishes/live/TABLE.md). Wish 6 was not built: it changes only the looks, and our product refuses that. [Only 3 or 4 of the ten](evidence/ten-wishes/live/README.md) were right in every line. Two AI judges each found 31 of 45 lines right, and 31 of 40 without wish 6, in containers and on the same files. The next row is an earlier run with the same builder. A few lines of difference say nothing |
-| **Ten wishes** through our own builder | Containers | 9 of 10 came out, but [only 2 or 3 of the ten](evidence/ten-wishes/README.md) were right in every line. Two AI judges found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, one line for each thing to do |
-| **Our first update test,** by scripts | Containers | [6 of 10 wishes survived](evidence/first-test-2/RESULT.md). Our target was 9 |
+| **Ten wishes on virtax,** one run each, with a real AI | virtax, the school app | [9 of 10 were built, tried and kept](evidence/ten-wishes/live/TABLE.md). Wish 6 was not built: it changes only the looks, and our product refuses that. [What AI judges found in them, and an earlier round in containers](docs/RESULTS.md#what-ran-and-what-didnt-pass) |
 
-- **The update:** in the six passes three of the four wishes came along, and we knew before how each would end. Two runs between the passes, 7 before them and one after them did not pass. The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
+- **The update:** in the six passes three of the four wishes came along, and we knew before how each would end. Other update runs [did not pass](evidence/golden-2/README.md). The newest run, counted apart, [passed too](docs/RESULTS.md#what-doesnt-work).
 - **The attacks:** 15 on virtax, 15 without it, one not tried in these runs. 3 were stopped or not tried, and we can't show by what.
 - **Planted faults:** of 20 in versions of the school app, in containers, [19 were noticed](evidence/faults/README.md), two only by a rule made afterwards, and 18 stopped.
 
@@ -89,7 +90,8 @@ Test programs played the people in all of these.
 - Two attacks still work: two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click.
 - A version may do what its person may, so a bad one can save something in their name.
 - A passed test shows that the app does what the AI understood, not what the person meant.
-- 7 of 20 harmless changes were stopped by mistake when we tested our comparison, and a person is asked about 12 more.
+- A wish that was kept isn't always right in every detail: [what AI judges found](docs/RESULTS.md#what-ran-and-what-didnt-pass).
+- Our comparison still stops some harmless changes ([how many](docs/RESULTS.md#what-ran-and-what-didnt-pass)).
 - Updates still fail sometimes. In the last run that failed, one page was an error page, and why is not proven.
 - Idle machines sleep and wake when their person comes back. That ran once, with the machines of four people (test programs), and it saved little memory.
 - A power cut of the server can take back saves we had answered.
@@ -97,13 +99,17 @@ Test programs played the people in all of these.
 
 [More on each](docs/RESULTS.md#what-doesnt-work), and [all known limits](docs/KNOWN.md)
 
-## Written by AI agents, and what checks them
+## How we build
 
-Coding agents wrote most of the code, tests and texts. People set goals and took the large decisions.
-Our rule: an agent other than the author reads each change, since 24 December one from the same AI provider. You can't check most of this on GitHub: many pull requests have no comment. We know of no person who has read all of it.
+Coding agents wrote most of the code, tests and texts. People set the goals and took the large decisions.
 
+- **Size:** on the evening of 24 December, two thirds of our Rust lines were tests and fakes ([counted in the history](docs/RESULTS.md#what-is-new)).
+- **Our rule: no change goes in alone.** An agent that didn't write it reads it, since 24 December one from the same AI provider. You can't check this on GitHub: our pull requests and issues are not public.
+- **`main` moves only after our check of exactly that commit,** on our own computer: fmt, clippy, the Rust tests, [a whole wish](apps/control/tests/whole-wish.sh) and [a whole update](apps/control/tests/whole-update.sh) with stand-ins, [the other tests](scripts-test/run) and a search for keys.
+- **A bug fix starts with a test that fails without it** ([our rules](CLAUDE.md)). [Guesses](evidence/faults/EXPECTED-3.md) are committed before a run, and the raw output is stored, [failed runs](evidence/golden-2/README.md) too: `evidence/check-readme` counts this page's numbers from it.
 - [A test](crates/layers/src/lib.rs) fails if a crate uses one that it may not, and most real parts and their fakes pass [the same tests](crates/testkit/src/suite).
-- `evidence/check-readme` counts the results on this page again from the raw output, which is in the repository: [`evidence`](evidence) and [`spikes/live/results`](spikes/live/results), with [failed runs](evidence/golden-2/README.md) and [guesses](evidence/faults/EXPECTED-3.md) committed before the runs.
+
+We know of no person who has read all of the code.
 
 ## How to run it
 

@@ -6,7 +6,7 @@ One command, in the VM of [infra](../../infra/README.md), and nobody else may be
 AI=claude COMES="missed-deadlines put-away this-week handed-in" apps/control/tests/golden-2-live.sh
 ```
 
-`this-week` stands in `COMES` since release 2 names its renamed label (#144). It came along in run 17, the first one with it, which is red for another reason, and in run 18, which passed. Runs 8 to 16 ran without it.
+`this-week` stands in `COMES` since release 2 names its renamed label. It came along in run 17, the first one with it, which is red for another reason, and in run 18, which passed. Runs 8 to 16 ran without it.
 
 The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
@@ -16,8 +16,8 @@ The times are of a nested VM on a busy desktop and not for publishing.
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
 Runs 9, 12 and 17 failed. **Run 18 passed, on 28 December,** and is counted apart from the six, for the reason below. Before run 8, seven runs without a planted mistake did not pass.
 
-**What counts in run 18, written down on 28 December 2026, before it began** (#511, commit 6c16927e, which is also the commit that ran)**.** It is the first one with the rule about lists that are read in smaller pieces (#472), with the new limits of the owner's part (#507) and
-with a test program that locks the ledger (#510).
+**What counts in run 18, written down on 28 December 2026, before it began** (commit 6c16927e, which is also the commit that ran)**.** It is the first one with the rule about lists that are read in smaller pieces, with the new limits of the owner's part and
+with a test program that locks the ledger.
 
 - It is started once. Whatever comes out is stored here with all its raw files, and gets a sentence in the main README. If it breaks off early, that is a red run too.
 - It passes if it gets to its end by itself, every check is ok and all four wishes come along. If `this-week` stays behind, it is red.
@@ -45,7 +45,7 @@ not with a browser.
 - **The wishes** ended as in run 17. `handed-in` by git alone; `missed-deadlines` at the second try, `put-away` at the first and `this-week` at the second, each with one answer of the AI, and each after the owner's yes to four pairs of pages.
   A test program gave these yeses, also for what was not shown. The old versions of these three were tested with the new data as safe.
 - **`this-week`** has the entry `"Deadline": "Due date and time"` in its check again (`.ledger`, `versions`), and that check passed. Git's version failed it first, in scene 1 with a 502, as before.
-- **The live database stood still while the switch took its point** (#381), as in runs 16 and 17: "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Nothing went back, so this doesn't show that the pause was needed.
+- **The live database stood still while the switch took its point**, as in runs 16 and 17: "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Nothing went back, so this doesn't show that the pause was needed.
 - **No version may only have read a list in smaller pieces.** So this run has its sentence in the main README.
 - **Pages:** 565 looks of the five people. None was broken, and none took over 2 s.
 - **Saves:** 31 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 154 pages with messages, 1,493 times a finished save had to be on one, 276 of them
@@ -56,14 +56,14 @@ not with a browser.
   (`-load.txt`).
 - **What it does not show:**
   - That the cause of run 17's error page is gone. The computer was calmer this time.
-  - Whether the new limits of the owner's part (#507) or the rule about lists in smaller pieces (#472) were needed. They were in it, and nothing in the output says so.
+  - Whether the new limits of the owner's part or the rule about lists in smaller pieces were needed. They were in it, and nothing in the output says so.
   - Cai's page with something on it. The invented school has no schoolwork for his child in the week of 28 December, so the page that was kept of it says "No schoolwork this week". The tests of his version use a fixed day, 23 December.
   - Other wishes. These are the same four, whose ends we knew before.
 
 ## Run 17, red, 25 December 2026, 11:12 (`results/golden-2-2026-12-25-091235*`, commit 1484743b)
 
 **48 checks, 1 failed: one page of 755 was our "taking longer than usual" (503).** The script went on to its end by itself, and cleared everything up. Nothing was planted, and nothing was filmed.
-It is the first run in which release 2 names its renamed label (#144), and it counts as failed.
+It is the first run in which release 2 names its renamed label, and it counts as failed.
 
 - **The wishes: all four came along, `this-week` for the first time.** `handed-in` by git alone; `missed-deadlines` at the second try, `put-away` at the first and `this-week` at the second, each with one answer of the AI, and each
   after the owner's yes to four pairs of pages.
@@ -76,7 +76,7 @@ It is the first run in which release 2 names its renamed label (#144), and it co
   earlier runs with such a file, the longest gap is 2.4 s. `control`'s own look into the ledger, due every 0.2 s, paused for 2,953 ms from 11:16:32.3 and for 2,016 ms from 11:16:49.2 (`-reads.txt`; 449 ms at most otherwise). In the 8 seconds
   from 11:16:28 on, at least one program on this desktop waited for memory for 6.9 s and for the disk for 7.0 s, and our look at the load, due every 2 seconds, came after 8 (`-load.txt`). In the four earlier runs with that file (13 to 16)
   the longest such wait in one look is 0.5 s for memory and 1.1 s for the disk. Two things are open: the times inside the VM come from its own clock, which nobody has compared with the desktop's, and no file says which program took
-  the memory. (One agent found the gaps in the VM and another one those in `control`, both in the review of #473.)
+  the memory. (One agent found the gaps in the VM and another one those in `control`, both in the review of this run.)
 - **This is not the cause of run 12.** There a data request waited for our ledger. Here the ledger was quick.
 - **Saves:** 33 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 194 pages with messages, 1,931 times a finished save had to be on one, 290 of them
   across the switch (`-history.txt`).
@@ -93,25 +93,25 @@ requests to them and not with a browser. It is the first run with what was built
   four pairs of pages. `this-week` stayed on its old version, which was tested with the new data as safe.
 - **Why `this-week` stays behind, each time.** Its own check has a teacher who sets a task and types into the field "Deadline". Release 2 calls that field "Due date and time", so the step can't be done, whatever the AI writes
   for the parent's page. The AI heard which step failed and that something was not found on `/new-assignment`. It did not hear which label, and gave the same text twice, as in runs 10 to 15. **So this is not the
-  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text (#144). In run 17, which failed by an error page, the wish came along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
+  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text. In run 17, which failed by an error page, the wish came along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
   step that failed, also if it was a 502 (but not if a page gave no answer at all), and for the AI's text it was this one. Git's version stopped earlier in those three runs, in the first scene, with a 502.
   A check plays all its scenes, also after one has failed. So the last scene, which looks at the finished page, ran too, but we store only the first failure and not what that scene said. It can't have passed: it looks
   for the task that the failed step should have set. So up to run 16 nobody had shown that the page is right to the end. In run 17 this check passed, with all its scenes.
 - **New, and on virtax for the first time in an update:**
-  - *The live database stands still while the switch takes its point* (#381). The steps "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Eleven saves came during the switch, and none was refused or given back.
-  - *The tests of a wish are split* (#374). Its own check and the owner's checks ran in the invented school of the new release, and only the owner's checks that read ran on the copy of the live data too.
-  - *The owner's yes says that it also counts for what was not shown* (#446). Both yeses were given in these words.
-  - *The script asks the history checker itself* (#344). No rule broken in 165 pages with messages, 1,614 times a finished save had to be on one, 283 of them across the switch (`-history.txt`).
+  - *The live database stands still while the switch takes its point*. The steps "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Eleven saves came during the switch, and none was refused or given back.
+  - *The tests of a wish are split*. Its own check and the owner's checks ran in the invented school of the new release, and only the owner's checks that read ran on the copy of the live data too.
+  - *The owner's yes says that it also counts for what was not shown*. Both yeses were given in these words.
+  - *The script asks the history checker itself*. No rule broken in 165 pages with messages, 1,614 times a finished save had to be on one, 283 of them across the switch (`-history.txt`).
 - **Pages:** 620 looks of the five people. None was broken, and none took over 2 s. One of the five and the four who save were each told once that the app is newer now.
 - **Saves:** 32 were answered with "saved", and each is in the database once.
 - **The kept pages of the five people** (`-shown/`), compared as text with those of run 15: only the times and the test messages differ. Nobody looked at them in a browser this time.
 - **The AI:** four questions, 0.76 dollars at list prices.
 - **The computer:** no other job of ours ran beside it (the head of the output names the light ones that were allowed). Other programs of the computer's owner did (`-load.txt`).
 - **What it does not show:**
-  - A second copy for somebody who saves during the tests (#292). Nobody's small records changed meanwhile, so the update took one copy.
+  - A second copy for somebody who saves during the tests. Nobody's small records changed meanwhile, so the update took one copy.
   - "I have read this" (`/updates/have-read`). No wish needed it, so the button was never on the page.
-  - The warning before a yes to a wish (#436). That is golden path 1, and nobody has seen it on virtax yet.
-  - A wish that is built on another wish (#396). All four are built on the main app.
+  - The warning before a yes to a wish. That is golden path 1, and nobody has seen it on virtax yet.
+  - A wish that is built on another wish. All four are built on the main app.
   - That the pause was needed. It guards against a point whose disk is older than its memory, and nobody has seen one here.
   - It is one run more with the same four wishes, whose ends we knew before.
 
@@ -160,14 +160,14 @@ It ran right after the switch with its kills had passed at the same commit (`evi
   wish 1 is another text.
 - **The computer:** the run began only when the load had been under 40 for two minutes. During it, it was 14 to 37 on 16 processors (`-load.txt`), of other programs. No build and no merge check of ours ran beside it. In its
   first two minutes, before the update began, one small job of ours did, a Python test of the README's numbers (34 s, no build and no Rust test), and a few short commands (the count of those numbers, and commits).
-- **New against run 13:** the commit. It has the changes of batches 14 and 15 in it. Three of them touch what this run does: files of a wish are no longer asked from another wish's machine (#290), a version keeps the check that fits its
-  release (#345, which had nothing to rename here), and pages of the app can't run scripts (#378, which no browser tried here). The checks, the end of each wish and the number of questions are the same.
+- **New against run 13:** the commit. It has the changes of batches 14 and 15 in it. Three of them touch what this run does: files of a wish are no longer asked from another wish's machine, a version keeps the check that fits its
+  release (which had nothing to rename here), and pages of the app can't run scripts (which no browser tried here). The checks, the end of each wish and the number of questions are the same.
 - **What it does not show:** it is one run more, with the same four wishes, whose ends we knew before. It is the second normal run in a row that passed with the repair for the error page of run 12, both with the ledger on
   the other disk. So we still don't know which of the two helped.
 
 ## Run 13, 24 December 2026, 23:04 (`results/golden-2-2026-12-24-210426*`, commit 28955c4)
 
-**47 checks, 0 failed.** The first normal run with the repair for the error page of run 12: commit 311ef5a (#319), which 28955c4 has in it. The script ended by itself after 555 s; the update took 375 s of that, from "Begin" to the end. "Begin" and both yeses
+**47 checks, 0 failed.** The first normal run with the repair for the error page of run 12: commit 311ef5a, which 28955c4 has in it. The script ended by itself after 555 s; the update took 375 s of that, from "Begin" to the end. "Begin" and both yeses
 went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
 
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git

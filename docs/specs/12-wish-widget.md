@@ -172,7 +172,7 @@ What comes out is always a word of our own list and never a piece of the page. I
 1. **Part 1:** the panel with the whole way. It can be merged alone, and "Show us the place" isn't there then.
 2. **Part 2a:** the list. **Part 2b:** the click. If 2b isn't green by 30 December, 14:00, it stays out, and we say so.
 
-Both parts were merged on 28 December (#521 and #530), and the film was recorded on virtax that evening.
+Both parts were merged on 28 December, and the film was recorded on virtax that evening.
 
 ## Done when
 
