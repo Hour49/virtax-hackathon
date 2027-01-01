@@ -767,7 +767,8 @@ CHANGES = {
     "one judge calls a line less right": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["1"][4].update(right=False), "second"), []),
     "one judge calls a wish less right in every line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["10"][2].update(right=False), "first"), [-1]),
     "a third judge": ([ON_VIRTAX], lambda: {f"{LIVE_JUDGES}/{judge}/answers.json": read(f"{LIVE_JUDGES}/first/answers.json") for judge in ("first", "third")}, [1]),
-    "a line more in the plan of a wish": ([ON_VIRTAX], a_line_was_added_to_wish_2, [1, 1]),
+    # Since 1 January 2027 the row of the round in containers holds "one line for each thing to do", which the README's own row held before.
+    "a line more in the plan of a wish": ([ON_VIRTAX, BUILDER], a_line_was_added_to_wish_2, [1, 1]),
     "a judge left out a line": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"].pop(), "second"), []),
     "both judges left out a line that is wrong": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["6"].pop()), []),
     "a judge gave an answer that is neither": ([ON_VIRTAX], lambda: judged_live(lambda wishes: wishes["8"][0].update(right="close"), "second"), []),
