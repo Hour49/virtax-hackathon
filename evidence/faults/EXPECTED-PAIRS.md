@@ -1,6 +1,6 @@
 # What one pair for each difference has to reach, written before it runs
 
-> This file is from [#334](https://github.com/Hour49/virtax-hackathon/pull/334), a change that we dropped, so it was never in the main branch. It was written in commit [357292c5](https://github.com/Hour49/virtax-hackathon/pull/334/commits/357292c555a0e71a7fa6892748cccd8451fea3e6) (24 December 2026, 22:22, Romanian time) and last changed in [0cb27eba](https://github.com/Hour49/virtax-hackathon/pull/334/commits/0cb27eba555a2d364db4e6315b2767e07846e9cd), five minutes later.
+> This file is from a change that we dropped, so it was never in the main branch, and its commits are not there either. It was written in commit 357292c5 (24 December 2026, 22:22, Romanian time) and last changed in 0cb27eba, five minutes later.
 > The run that it judges is from 25 December ([result](results/2026-12-25-055325.json)), on commit 12897f60, which already has this file. On 28 December we copied the file here with [`pairs.py`](pairs.py), without a change below this note. What came out is in the [README](README.md).
 
 24 December 2026, by the AI agent that wrote the lines and the text (spec 05, "Side by side"). Another agent builds it. The three conditions were in the

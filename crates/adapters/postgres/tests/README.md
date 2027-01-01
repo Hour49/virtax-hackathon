@@ -103,14 +103,14 @@ displayed `\n` is two JSON escape bytes, not a literal newline):
 
 Expected hex: `6e2a3a9b7137ffc93bc9f8dc3018c21125347d81d89175d013e9c382744b34ba`.
 
-## Ticket #25 traceability
+## W1-6: traceability
 
 `P(name)` below means the existing case in `yours_testkit::suite::live`, invoked by
 `live_store_and_release_state_port_suite`. `I(name)` means a new test in
 `cases/concurrency.rs` or `cases/data.rs`. Both levels run against real Postgres.
 `U(name)` means an existing core unit/integration test; it is not newly added here.
 
-| Done when (each ticket line) | Test or explicit limit | Level |
+| Done when (each line of the work package) | Test or explicit limit | Level |
 |---|---|---|
 | Save transaction on real Postgres, not only fake | `live_store_and_release_state_port_suite`; I(`mutation_and_repeat_answer_roll_back_together_on_commit_failure`) | Port integration + Postgres integration |
 | Old epoch refused, also concurrent with switch | P(`only_the_current_version_and_epoch_may_save`); I(`a_save_waiting_for_the_access_row_refuses_the_newly_stale_epoch`), I(`a_save_holds_the_access_row_until_its_commit`), I(`a_release_switch_fences_a_save_already_in_flight`) | Port + concurrent Postgres integration |
