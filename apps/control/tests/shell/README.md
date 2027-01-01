@@ -1,6 +1,6 @@
 # W1-12: the tests for the `control` program
 
-From issue #31, docs/ARCHITECTURE.md ("Settings", "Watching it run", "Failure rules"), specs 02 and 03, and
+From work package W1-12, docs/ARCHITECTURE.md ("Settings", "Watching it run", "Failure rules"), specs 02 and 03, and
 `contracts/class-app-v1`. Everything runs on fakes. Connections are in memory and tokio's clock stands still until
 everything waits, so there are no sleeps in real time. Only `program.rs` starts a process and uses sockets.
 
@@ -8,11 +8,11 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 
 | Rule | Test | Level |
 |---|---|---|
-| **#31:** starts with `offline`, without keys or virtax | `the_offline_profile_starts_answers_a_page_and_stops` | program |
-| **#31:** a wrong setting is named | `settings::every_missing_field_is_named`, `every_wrong_value_is_named`, `an_unknown_field_is_named`; `a_wrong_start_names_the_setting` | rule, program |
-| **#31:** the data endpoint accepts only the doorman | `data::only_the_doorman_is_answered`, `serve::pages_and_data_have_their_own_listeners` | rule, shell |
-| **#31:** background work stops cleanly | `work::a_stop_waits_for_the_work_to_end`, `work_that_does_not_listen_is_dropped_after_the_limit`, `nothing_is_started_again_during_a_stop`; `jobs::a_stop_ends_the_running_job_and_starts_no_other` | rule |
-| **#31:** and starts again after a crash | `work::work_is_started_again_after_an_error_and_after_a_panic`; `jobs::a_restart_goes_on_with_the_jobs_that_wait` | rule |
+| **W1-12:** starts with `offline`, without keys or virtax | `the_offline_profile_starts_answers_a_page_and_stops` | program |
+| **W1-12:** a wrong setting is named | `settings::every_missing_field_is_named`, `every_wrong_value_is_named`, `an_unknown_field_is_named`; `a_wrong_start_names_the_setting` | rule, program |
+| **W1-12:** the data endpoint accepts only the doorman | `data::only_the_doorman_is_answered`, `serve::pages_and_data_have_their_own_listeners` | rule, shell |
+| **W1-12:** background work stops cleanly | `work::a_stop_waits_for_the_work_to_end`, `work_that_does_not_listen_is_dropped_after_the_limit`, `nothing_is_started_again_during_a_stop`; `jobs::a_stop_ends_the_running_job_and_starts_no_other` | rule |
+| **W1-12:** and starts again after a crash | `work::work_is_started_again_after_an_error_and_after_a_panic`; `jobs::a_restart_goes_on_with_the_jobs_that_wait` | rule |
 | **Settings:** one typed struct, two committed profiles | `settings::the_offline_profile_needs_no_keys_and_asks_for_none`, `the_live_profile_gets_its_secrets_from_the_environment` | rule |
 | `school` picks what a new live database begins with (spec 07) | `settings::a_profile_can_ask_for_the_school_of_the_demo`, `school::offline_begins_with_the_school_of_the_profile`; `live-database.sh` for `first-database` | rule, program |
 | A field that is there twice, restarts that never run out | `settings::a_field_that_is_there_twice_is_named`, `every_wrong_value_is_named`, `the_shortest_window_that_can_fill_and_an_address_without_a_port_are_fine` | rule |

@@ -21,7 +21,7 @@ State them plainly. The README and the video script are written from this file.
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
   looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
-  of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not been moved to it again, also not when they ran on virtax on 30 December, so the number of this test stays. "Moved"
+  of the release. Since 25 December release 2 has this entry. The ten wishes have not been moved to it again, also not when they ran on virtax on 30 December, so the number of this test stays. "Moved"
   doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - **Ten wishes on virtax, 30 December, one run each: nine were built, tried and kept, and wish 6 was not built. That doesn't mean right:** two judges each call 31 of the 40 lines of these nine right (31 of 45, if the five lines of wish 6 count as wrong). 3 or 4 of 10 wishes are right in every line.
   On 24 December, in containers, it was 2 or 3 of 10 (next entry). These are two draws of the same builder and not a before and after. The first judge counts wishes 4, 5, 7 and 10, the second 4, 5 and 7. They differ in two lines.
@@ -98,7 +98,7 @@ State them plainly. The README and the video script are written from this file.
   *A test program in its place* (4100bce4, `evidence/copy-switch/`): three times a test program made of `control`'s parts was killed around the switch, and the real
   `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. In that run the real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
   there once. A save that was under way at a kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survives a kill. We did not see an answer of virtax get lost, so the
-  repair for that (#364) is not proven there. The two stored runs before it (24 December) failed. The first one stopped early, by mistakes of our script. The second one got to its end, with each of 90 answered saves there
+  repair for that is not proven there. The two stored runs before it (24 December) failed. The first one stopped early, by mistakes of our script. The second one got to its end, with each of 90 answered saves there
   once, but for a while the app of an update that had gone back was left over, until the next start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. The script
   lets `control` clear up each one now. A test shows this only on a small model of `control` (`apps/control/tests/test_switch_clears_up.py`). On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
@@ -252,8 +252,8 @@ State them plainly. The README and the video script are written from this file.
   "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
   compare with. Counted without it, our tests stop 18 of the 20 faulty versions and 7 of the 20 harmless ones, and ask a person about 2 and 12 more.
 - **On 24 December the comparison stopped 11 of these harmless changes and asked about 8 more.** Of the four that it no
-  longer stops, three were stopped only because of one renamed label, and release 2 says now what the new one is (#144). The fourth reads a list in smaller
-  pieces, and has a rule of its own now (#260). We had seen all four stopped before we made these repairs, so this is no proof for changes that we have not
+  longer stops, three were stopped only because of one renamed label, and release 2 says now what the new one is. The fourth reads a list in smaller
+  pieces, and has a rule of its own now. We had seen all four stopped before we made these repairs, so this is no proof for changes that we have not
   seen. **It has a price:** before, our tests stopped 19 of the 20 faulty versions. The wrong order was stopped only by accident, because of that label, and now a
   person is asked about it. The other half of the price is further down: a version that forgets a class is no longer stopped.
 - **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
@@ -273,7 +273,7 @@ State them plainly. The README and the video script are written from this file.
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the seven false alarms come only from this
-  (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
+  (H07 and H18). A rule that asks a person there is written with its tests, and its code has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
 - **Whether a new wish will come along at the next update is only a guess.** Before the yes, the owner's checks of today's release run on it, and
   if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
@@ -450,7 +450,7 @@ State them plainly. The README and the video script are written from this file.
   says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
   the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
-- **An installation from before the rules for sharing (#185) can't be brought along.** Its live database and the stored point of the invented
+- **An installation from before the rules for sharing can't be brought along.** Its live database and the stored point of the invented
   school have an old table of people, and nobody can change a point. Only a new ledger together with a new live database helps, and that begins
   without the old data. `control` and `first-database` refuse a ledger file of the older format at the start, say so, and leave the file as it is.
   An older `control` can go on with it. It can't open a ledger that the new one has made.
@@ -580,7 +580,7 @@ State them plainly. The README and the video script are written from this file.
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed six times (runs 8, 10, 13, 14, 15 and 16), with 42, 46, 47, 47, 50 and 48 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
   a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. Five normal runs with this repair have passed (runs 13, 14, 15, 16 and 18, no page over 2 s). Their ledger was on another disk than that of run 12, so they don't show which of the two helped, or that the repair is enough on a slow disk. **Run 17 failed as well:** 1 of 755 pages was our error page (503), before the switch. The ledger was quick this time. The database answered late, and why is not proven. **Run 18, on 28 December, passed with 48 checks,** and all four wishes came along. It is counted apart from the six, because release 2 had named its new label since. It doesn't show that the cause of run 17 is gone: this desktop was calmer. A page that wakes or starts a machine still waits for the disk. Seven passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
-  buttons call, in runs 10, 11, 13, 14, 16 and 18 it used the owner's pages, and in run 15, the filmed one, a script pressed the buttons there with a pointer in a browser. One of the four wishes stayed on its old version each time, as expected, in runs 8 and 10 to 16 at the same step. That was our gap and not the AI's: the wish's own check typed into the field "Deadline", which release 2 calls "Due date and time", and the product couldn't take over a renamed label then. Now it can, and release 2 names this one (#144). In run 17, the first one with it, the wish came along at its second try, with the owner's yes. That run failed for the other reason above. In run 18 it came along in the same way, and that run passed. Two runs are few. The AI hears that a step failed, but not which label it looked for. With the AI's text the three scenes of the check before that step passed; git's version stopped in the first scene in runs 8, 10 and 11, with a 502. The last scene, which looks at the finished page, ran each time, but what it said is not stored. It can't have passed, because it looks for the task that the failed step should have set. So up to run 16 nobody had shown that the page is right to the end. In runs 17 and 18 this check passed, with all its scenes. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  buttons call, in runs 10, 11, 13, 14, 16 and 18 it used the owner's pages, and in run 15, the filmed one, a script pressed the buttons there with a pointer in a browser. One of the four wishes stayed on its old version each time, as expected, in runs 8 and 10 to 16 at the same step. That was our gap and not the AI's: the wish's own check typed into the field "Deadline", which release 2 calls "Due date and time", and the product couldn't take over a renamed label then. Now it can, and release 2 names this one. In run 17, the first one with it, the wish came along at its second try, with the owner's yes. That run failed for the other reason above. In run 18 it came along in the same way, and that run passed. Two runs are few. The AI hears that a step failed, but not which label it looked for. With the AI's text the three scenes of the check before that step passed; git's version stopped in the first scene in runs 8, 10 and 11, with a 502. The last scene, which looks at the finished page, ran each time, but what it said is not stored. It can't have passed, because it looks for the task that the failed step should have set. So up to run 16 nobody had shown that the page is right to the end. In runs 17 and 18 this check passed, with all its scenes. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -642,7 +642,7 @@ State them plainly. The README and the video script are written from this file.
   cases our old guesses (10 minutes, 24 hours) cost less than the rule, and in another one always deleting did
   (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
-  say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
+  say so yet. Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
 - **One person can still stop an update for everybody with long messages.** All pages that our tests open in one copy may have 32 MiB together.
   A list that one person has filled in six days (see above) can be a page of 2.5 MiB, if the text is all quotation marks, which take six bytes
@@ -727,7 +727,7 @@ State them plainly. The README and the video script are written from this file.
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
-  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back.
   - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors (output not stored). `demo/test` passed
     in its one run without the wishes and in its two runs with them, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right
     in Firefox 153.9 and Chromium 156, and it made, tried and kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we

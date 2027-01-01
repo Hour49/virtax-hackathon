@@ -136,8 +136,8 @@ It stands on "Your wish is ready to try" and on "Keep this version?", above what
 
 - **Cost:** no question to the AI and no money. One more test world for each wish, and a second one if a check fails, one after the other, so no more memory. A wish that changes one place has four today. We give no number for the time on virtax.
 - **If the check is the outdated one:** if it doesn't fit the live release, it fails in the normal app too, and nobody is warned. If the owner changes it for the next release, the warning was wrong, so it says "probably". An update asks only the checks of the new release.
-- **"What the AI decided for you" (#391):** the cards come after this and hear nothing of it. The warning stands above them. The owner's checks run inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
-- **The check that a version keeps (#345)** is the wish's own. The owner's checks are read from the release each time and are in no build, so no label has to be exchanged in them.
+- **"What the AI decided for you":** the cards come after this and hear nothing of it. The warning stands above them. The owner's checks run inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
+- **The check that a version keeps** is the wish's own. The owner's checks are read from the release each time and are in no build, so no label has to be exchanged in them.
 - **What it can't do:** an update also runs checks of the owner on a copy of the live data ([05](05-update-tester.md) says which), so one can still fail there. The comparison and people's records can stop a version too. The person hears of the first failure only, and the owner hears nothing.
 
 ## What the person reads
@@ -150,7 +150,7 @@ Three pages say less, or something else, than one would expect. The words of all
 
 ## What the AI decided for you
 
-*Built (#179), tested on fakes, and run on virtax with a real AI, where test programs were the people: no person has seen a card yet.*
+*Built, tested on fakes, and run on virtax with a real AI, where test programs were the people: no person has seen a card yet.*
 
 **Why.** Words never say everything, and a check covers only what its writer thought of. The builder has made nine of the ten frozen wishes twice. Of the 40 lines of what we had asked for, one judge called 7 wrong and another one 10 after the runs [in containers](../../evidence/ten-wishes/README.md) on 24 December, and two others 9 each after those [on virtax](../../evidence/ten-wishes/live/README.md) on 30 December. No check noticed one of them. Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 
